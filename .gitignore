@@ -1,0 +1,9 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# These files are binary imported translations generated from CSV files.
+*.translation
+
+# Visual Studio ignores
+.vs/
