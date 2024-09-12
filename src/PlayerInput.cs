@@ -1,3 +1,4 @@
+using BrewStone.Card;
 using Godot;
 using System;
 
@@ -5,6 +6,8 @@ namespace BrewStone.Player.Input;
 
 public partial class PlayerInput : Node
 {
+	private const uint IGNORE_COLLISION_MASK = 0b0001; // Ignore layer 1
+
 	// Singleton
 	public static PlayerInput Instance { get; private set; }
 
@@ -15,16 +18,28 @@ public partial class PlayerInput : Node
 		// Setup singleton for use
 		Instance = this;
 
-		_mainCamera = GetNode<Camera3D>("%MainCamera");
+		var sceneTree = GetTree();
+		_mainCamera = (Camera3D)sceneTree.GetFirstNodeInGroup("Camera");
 	}
 
-	public Vector3 GetWorldMousePosition()
+    public override void _Input(InputEvent @event)
+    {
+       
+    }
+
+    public Vector3 TryGetCardFromMouse()
 	{
-		var position2D = GetViewport().GetMousePosition();
-		var dropPlane  = new Plane(new Vector3(0, 0, 10), 5);
-		var position3D = dropPlane.IntersectsRay(_mainCamera.ProjectRayOrigin(position2D),
-												 _mainCamera.ProjectRayNormal(position2D));
-		
-		return position3D.Value;
+		if (_mainCamera == null)
+			return Vector3.Zero;
+
+		var screenMousePosition = GetViewport().GetMousePosition();
+
+		// Form a raycast
+		var origin = _mainCamera.ProjectRayOrigin(screenMousePosition);
+		var worldMousePostion = origin + _mainCamera.ProjectRayNormal(screenMousePosition);
+
+        return worldMousePostion;
 	}
+
+
 }

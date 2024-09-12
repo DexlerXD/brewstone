@@ -27,3 +27,12 @@ window/size/viewport_height=1080
 [dotnet]
 
 project/assembly_name="BrewStone"
+
+[global_group]
+
+Camera="A player's camera. Should be only one at one scene."
+Card="Represents a physical card in the game world"
+
+[layer_names]
+
+3d_physics/layer_2="card"
