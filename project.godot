@@ -12,8 +12,17 @@ config_version=5
 
 config/name="BrewStone"
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.3", "Forward Plus")
+config/features=PackedStringArray("4.3", "C#", "Forward Plus")
 config/icon="res://assets/icon.svg"
+
+[autoload]
+
+PlayerInput="*res://src/PlayerInput.cs"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
 
 [dotnet]
 
