@@ -1,0 +1,25 @@
+[gd_scene load_steps=5 format=3 uid="uid://cehud3o5qih6b"]
+
+[ext_resource type="Script" path="res://scenes/PhysicalCard.cs" id="1_dr1xm"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d5yfd"]
+albedo_color = Color(0.492083, 0.289096, 0.0630867, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_kq7yh"]
+material = SubResource("StandardMaterial3D_d5yfd")
+size = Vector2(0.45, 0.75)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_65ybp"]
+size = Vector3(0.515768, 0.0670243, 0.776566)
+
+[node name="Card" type="StaticBody3D" groups=["Card"]]
+transform = Transform3D(0.33, 0, 0, 0, 0.33, 0, 0, 0, 0.33, 0.0107099, 0.523983, 0.00650865)
+collision_mask = 2
+script = ExtResource("1_dr1xm")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_kq7yh")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.00545028, 0.0160346, 0.00395886)
+shape = SubResource("BoxShape3D_65ybp")

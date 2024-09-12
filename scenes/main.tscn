@@ -1,3 +1,32 @@
-[gd_scene format=3 uid="uid://cg2wlkmmhg78m"]
+[gd_scene load_steps=4 format=3 uid="uid://cg2wlkmmhg78m"]
 
-[node name="Node" type="Node"]
+[ext_resource type="PackedScene" uid="uid://cehud3o5qih6b" path="res://scenes/card.tscn" id="1_5eqbw"]
+[ext_resource type="Script" path="res://scenes/MainCamera.cs" id="2_wka0c"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_rgyn3"]
+size = Vector2(3.165, 2.33)
+
+[node name="Main" type="Node"]
+
+[node name="Background" type="StaticBody3D" parent="."]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Background"]
+mesh = SubResource("PlaneMesh_rgyn3")
+
+[node name="Card" parent="." instance=ExtResource("1_5eqbw")]
+text = "roma"
+
+[node name="Card2" parent="." instance=ExtResource("1_5eqbw")]
+transform = Transform3D(0.33, 0, 0, 0, 0.33, 0, 0, 0, 0.33, 0.31011, 0.523983, 0.00650865)
+text = "leha"
+
+[node name="Layers" type="Node3D" parent="."]
+
+[node name="MainCamera" type="Camera3D" parent="." groups=["Camera"]]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 1, 0)
+projection = 1
+script = ExtResource("2_wka0c")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.37114e-08, 1, 0, -1, -4.37114e-08, 0, 2.57596, 0)
