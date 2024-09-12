@@ -14,9 +14,11 @@ size = Vector2(3.165, 2.33)
 mesh = SubResource("PlaneMesh_rgyn3")
 
 [node name="Card" parent="." instance=ExtResource("1_5eqbw")]
+text = "roma"
 
 [node name="Card2" parent="." instance=ExtResource("1_5eqbw")]
 transform = Transform3D(0.33, 0, 0, 0, 0.33, 0, 0, 0, 0.33, 0.31011, 0.523983, 0.00650865)
+text = "leha"
 
 [node name="Layers" type="Node3D" parent="."]
 
