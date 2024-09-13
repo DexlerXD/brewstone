@@ -29,31 +29,33 @@ public partial class PlayerInput : Node
     {
         // Simple function to move and snap card for now.
         // Will be heavy reworked later.
+        if (@event is InputEventMouseMotion)
+        {
+            if (_heldCard == null)
+                return;
+
+            var mousePosition = GetCursorWorldPosition(out _);
+            // That's surely a hack to Vector3 not being nullable
+            if (mousePosition == Vector3.Zero)
+                return;
+
+            // We don't want to move card by y for now
+            var newPosition = new Vector3(mousePosition.X, _heldCard.Position.Y, mousePosition.Z);
+            _heldCard.Position = newPosition;
+            return;
+        }
+
+        if (@event is not InputEventMouseButton mouseButton)
+            return;
+
         if (!TryGetCardFromMouse(out var card))
             return;
 
-        switch (@event)
-        {
-            case InputEventMouseButton mouseButton:
-                if (!mouseButton.Pressed ||
-                    mouseButton.ButtonIndex != MouseButton.Left)
-                    break;
+        if (!mouseButton.Pressed ||
+            mouseButton.ButtonIndex != MouseButton.Left)
+            return;
 
-                _heldCard = _heldCard == null ? card : null;
-                break;
-            case InputEventMouseMotion mouseMotion:
-                if (_heldCard == null)
-                    break;
-
-                var mousePosition = GetCursorWorldPosition(out _);
-                if (mousePosition != Vector3.Zero)
-                {
-                    // We don't want to move card by y for now
-                    var newPosition = new Vector3(mousePosition.X, _heldCard.Position.Y, mousePosition.Z);
-                    _heldCard.Position = newPosition;
-                }
-                break;
-        }
+        _heldCard = _heldCard == null ? card : null;
     }
 
     /// <summary>
