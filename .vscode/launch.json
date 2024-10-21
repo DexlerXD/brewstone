@@ -6,10 +6,11 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${env:GODOT4}",
+            "program": "${config:godotTools.editorPath.godot4}",
             "args": [],
             "cwd": "${workspaceFolder}",
             "stopAtEntry": false,
+            "envFile": "${workspaceFolder}/.env",
         }
     ]
 }
