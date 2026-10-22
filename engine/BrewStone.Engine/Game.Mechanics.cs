@@ -239,7 +239,10 @@ public sealed partial class Game
         return SummonFromCard(card, boardPosition);
     }
 
-    private Minion SummonFromCard(Card card, int position)
+    /// <param name="fireSummoned">
+    /// False when a minion is played from hand: "after you summon" triggers fire only after its battlecry.
+    /// </param>
+    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true)
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
@@ -249,7 +252,8 @@ public sealed partial class Game
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 
         RefreshAuras();
-        Fire(TriggerEvent.MinionSummoned, minion);
+        if (fireSummoned)
+            Fire(TriggerEvent.MinionSummoned, minion);
         return minion;
     }
 
@@ -265,6 +269,7 @@ public sealed partial class Game
         replacement.IsSummoningSick = minion.IsSummoningSick;
 
         player.Board[position] = replacement;
+        _transformedInto[minion] = replacement;
         Raise(new MinionTransformed(player.Index, minion.Id, replacement.Id, into.Id));
         RefreshAuras();
         return replacement;
@@ -293,6 +298,12 @@ public sealed partial class Game
         Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
             position: index >= 0 ? index + 1 : null);
     }
+
+    /// <summary>The minion that took this one's place if it was transformed, or the minion itself.</summary>
+    private Minion LastSummonedFrom(Minion minion) =>
+        _transformedInto.TryGetValue(minion, out var replacement) ? LastSummonedFrom(replacement) : minion;
+
+    private readonly Dictionary<Minion, Minion> _transformedInto = new();
 
     /// <summary>The minion summoned most recently, for the "lastSummoned" selector.</summary>
     internal Minion? LastSummoned { get; private set; }

@@ -47,7 +47,12 @@ public sealed partial class Game
         player.Overload += definition.Overload;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
-        // "Whenever you play a card" resolves before the card does.
+        // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
+        Minion? placed = null;
+        if (definition.Type == CardType.Minion)
+            placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
+
+        // "Whenever you play a card" resolves before the card's own effects.
         Fire(TriggerEvent.CardPlayed, card);
         ResolvePending();
 
@@ -55,9 +60,9 @@ public sealed partial class Game
         {
             case CardType.Minion:
             {
-                var boardPosition = Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count);
-                var minion = SummonFromCard(card, boardPosition);
-                RunEffects(played.OnPlay, new EffectContext(this, player, minion, target));
+                RunEffects(played.OnPlay, new EffectContext(this, player, placed!, target));
+                // A battlecry may have transformed it (Druid of the Claw): the board has the new minion.
+                Fire(TriggerEvent.MinionSummoned, LastSummonedFrom(placed!));
                 break;
             }
             case CardType.Weapon:
@@ -191,7 +196,8 @@ public sealed partial class Game
         Raise(new AttackRedirected(attack.Attacker.Id, newDefender.Id));
     }
 
-    public ActionResult UseHeroPower(int? targetId = null)
+    /// <param name="option">For Choose One hero powers: index of the chosen option.</param>
+    public ActionResult UseHeroPower(int? targetId = null, int? option = null)
     {
         if (!IsPlaying(out var notPlaying))
             return notPlaying;
@@ -204,14 +210,18 @@ public sealed partial class Game
         if (heroPower.Cost > player.Mana)
             return ActionResult.Fail("Not enough mana.");
 
-        var targetCheck = ResolveTarget(heroPower, player, targetId, out var target);
+        var optionCheck = ResolveOption(heroPower, option, out var power);
+        if (!optionCheck.Success)
+            return optionCheck;
+
+        var targetCheck = ResolveTarget(power, player, targetId, out var target);
         if (!targetCheck.Success)
             return targetCheck;
 
         player.Mana -= heroPower.Cost;
         player.HeroPowerUsedThisTurn = true;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
-        RunEffects(heroPower.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true });
+        RunEffects(power.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true });
 
         Settle();
         return ActionResult.Ok();

@@ -82,7 +82,7 @@ internal static class PlayCommand
             {
                 "play" or "p" when Arg(1) is { } id => Play(game, id, Arg(2), Arg(3)),
                 "attack" or "a" when Arg(1) is { } attacker && Arg(2) is { } defender => game.Attack(attacker, defender),
-                "power" or "hp" => game.UseHeroPower(Arg(1)),
+                "power" or "hp" => Power(game, Arg(1)),
                 "end" or "e" => game.EndTurn(),
                 "quit" or "q" => null,
                 _ => ActionResult.Fail(Help),
@@ -111,6 +111,20 @@ internal static class PlayCommand
             Console.WriteLine($"   {i + 1}) {options[i].Name} — {options[i].Text}");
         var option = ConsoleChoices.AskNumber(options.Count);
         return option is null ? null : game.PlayCard(cardId, target, position, option - 1);
+    }
+
+    /// <summary>Uses the hero power, asking for the option first if it's a Choose One power.</summary>
+    private static ActionResult? Power(Game game, int? target)
+    {
+        var options = game.GetOptions(game.CurrentPlayer.HeroPower);
+        if (options.Count == 0)
+            return game.UseHeroPower(target);
+
+        Console.WriteLine("  Choose One:");
+        for (var i = 0; i < options.Count; i++)
+            Console.WriteLine($"   {i + 1}) {options[i].Name} — {options[i].Text}");
+        var option = ConsoleChoices.AskNumber(options.Count);
+        return option is null ? null : game.UseHeroPower(target, option - 1);
     }
 
     private static PlayerSetup Deck(string name, string playerName, CardDatabase cards) => name.ToLowerInvariant() switch

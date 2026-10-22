@@ -85,6 +85,9 @@ public static class CardScripts
             ["forbiddenRitual"] = BuiltInScripts.ForbiddenRitual,
             ["voidTerror"] = BuiltInScripts.VoidTerror,
             ["doom"] = BuiltInScripts.Doom,
+            ["forbiddenAncient"] = BuiltInScripts.ForbiddenAncient,
+            ["pilferedPower"] = BuiltInScripts.PilferedPower,
+            ["spreadingPlague"] = BuiltInScripts.SpreadingPlague,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -153,6 +156,31 @@ internal static class BuiltInScripts
             ctx.Game.Destroy(minion);
         for (var i = 0; i < count; i++)
             ctx.Game.DrawCard(ctx.Controller);
+    }
+
+    /// <summary>Forbidden Ancient: spend all your mana, gain +1/+1 for each.</summary>
+    public static void ForbiddenAncient(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        if (ctx.Source is Minion self && mana > 0)
+            ctx.Game.Buff(self, mana, mana);
+    }
+
+    /// <summary>Pilfered Power: an empty mana crystal for each friendly minion.</summary>
+    public static void PilferedPower(EffectContext ctx) =>
+        ctx.Game.GainManaCrystals(ctx.Controller, ctx.Controller.Board.Count, empty: true);
+
+    /// <summary>Spreading Plague: summon a 1/5 Taunt Scarab; repeat while the opponent has more minions.</summary>
+    public static void SpreadingPlague(EffectContext ctx)
+    {
+        var scarab = ctx.Game.Cards.Get("ICC_832t4");
+        var me = ctx.Controller;
+        do
+        {
+            if (ctx.Game.Summon(me, scarab) is null)
+                return;
+        } while (me.Opponent.Board.Count > me.Board.Count);
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

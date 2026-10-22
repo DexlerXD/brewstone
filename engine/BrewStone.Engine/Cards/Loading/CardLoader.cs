@@ -50,7 +50,7 @@ internal sealed class CardLoader
         "summonRemembered", "recruit", "addToHand", "addRandomToHand", "copyToHand", "shuffleIntoDeck",
         "transform", "returnToHand", "summonFromHand", "resurrect", "summonThis", "changeControl",
         "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle", "transformInHand",
-        "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload",
+        "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload", "refreshMana",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -422,7 +422,13 @@ internal sealed class CardLoader
             },
             "discard" => new DiscardEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "gainMana" => new GainManaEffect { Amount = f.Int("amount", required: true), Player = PlayerOf(f), If = condition },
-            "gainArmor" => new GainArmorEffect { Amount = f.Int("amount", required: true), Player = PlayerOf(f), If = condition },
+            "gainArmor" => new GainArmorEffect
+            {
+                Amount = f.Int("amount", required: !f.Has("amountFrom")),
+                AmountFrom = f.Has("amountFrom") ? f.Enum("amountFrom", AmountSource.TargetAttack) : null,
+                Player = PlayerOf(f),
+                If = condition,
+            },
             "gainManaCrystals" => new GainManaCrystalsEffect
             {
                 Amount = f.Int("amount", 1),
@@ -507,6 +513,7 @@ internal sealed class CardLoader
             "redirectAttack" => new RedirectAttackEffect { To = ParseSelector(f, "to", Selector.LastSummoned), If = condition },
             "summonJade" => new SummonJadeEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "unlockOverload" => new UnlockOverloadEffect { If = condition },
+            "refreshMana" => new RefreshManaEffect { If = condition },
             "transformInHand" => new TransformInHandEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "becomeCopy" => new BecomeCopyEffect { Of = ParseSelector(f, "of", Selector.Target), If = condition },
             "triggerDeathrattle" => new TriggerDeathrattleEffect { To = To(f), If = condition },
@@ -627,6 +634,8 @@ internal sealed class CardLoader
             "playedLastTurn" => new PlayedLastTurnCondition { Filter = ParseFilter(f.Child(key)) },
             "target" => ParseTargetCondition(f.Child(key)),
             "heroHealth" => ParseHeroHealth(f.Child(key)),
+            "armor" => ParseRange(f.Child(key), (min, max) => new ArmorCondition { Min = min, Max = max }),
+            "manaCrystals" => ParseRange(f.Child(key), (min, max) => new ManaCrystalsCondition { Min = min, Max = max }),
             "discardedThisGame" => ParseDiscarded(f.Child(key)),
             "control" or "enemyControls" => ParseControl(f.Child(key), key == "enemyControls"),
             "handSize" or "enemyHandSize" => ParseHandSize(f.Child(key), key == "enemyHandSize"),
@@ -668,6 +677,14 @@ internal sealed class CardLoader
         var filter = ReadFilter(f);
         f.CheckUnknownFields();
         return new TargetMatchesCondition { Filter = filter, Friendly = friendly };
+    }
+
+    private static Condition ParseRange(JsonFields f, Func<int?, int?, Condition> create)
+    {
+        int? min = f.Has("min") ? f.Int("min") : null;
+        int? max = f.Has("max") ? f.Int("max") : null;
+        f.CheckUnknownFields();
+        return create(min, max);
     }
 
     private static Condition ParseHeroHealth(JsonFields f)

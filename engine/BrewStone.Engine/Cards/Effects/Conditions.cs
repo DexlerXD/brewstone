@@ -181,3 +181,31 @@ public sealed class OverloadedCondition : Condition
     public override bool IsMet(EffectContext context) =>
         context.Controller.Overload > 0 || context.Controller.LockedMana > 0;
 }
+
+/// <summary>{"armor": { "min": 3 }}: your hero's armor is in range (Ironwood Golem).</summary>
+public sealed class ArmorCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var armor = context.Controller.Hero.Armor;
+        return (Min is null || armor >= Min) && (Max is null || armor <= Max);
+    }
+}
+
+/// <summary>{"manaCrystals": { "min": 10 }}: how many mana crystals you have (Wild Growth at 10).</summary>
+public sealed class ManaCrystalsCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var crystals = context.Controller.MaxMana;
+        return (Min is null || crystals >= Min) && (Max is null || crystals <= Max);
+    }
+}

@@ -133,6 +133,9 @@ public enum Selector
     /// <summary>During an attack: the character being attacked.</summary>
     Defender,
 
+    /// <summary>Enemy characters except the chosen target (Swipe).</summary>
+    OtherEnemyCharacters,
+
     /// <summary>The minion summoned most recently (Noble Sacrifice's defender).</summary>
     LastSummoned,
 }

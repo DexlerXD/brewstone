@@ -24,6 +24,13 @@ internal static class ReportCommand
                     Console.WriteLine($"  {difference}");
             }
 
+            if (dataReport.Broken.Count > 0)
+            {
+                Console.WriteLine($"Behaviour that doesn't fit this data (the cards stay unimplemented): {dataReport.Broken.Count}");
+                foreach (var broken in dataReport.Broken)
+                    Console.WriteLine($"  {broken.Card.Id} ({broken.Card.Name}): {broken.Error}");
+            }
+
             if (dataReport.WithoutData.Count > 0)
             {
                 Console.WriteLine($"Behaviour without card data (wrong id or another build): {dataReport.WithoutData.Count}");

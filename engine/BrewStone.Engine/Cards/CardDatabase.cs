@@ -31,7 +31,16 @@ public sealed record CardDataReport(
     IReadOnlyList<CardDefinition> Added,
     IReadOnlyList<CardDefinition> Updated,
     IReadOnlyList<StatDifference> Differences,
-    IReadOnlyList<CardDefinition> WithoutData);
+    IReadOnlyList<CardDefinition> WithoutData)
+{
+    /// <summary>
+    /// Built-in behaviour that doesn't fit the data (e.g. it summons a token id the data doesn't have).
+    /// These cards are left unimplemented instead of failing the whole import.
+    /// </summary>
+    public IReadOnlyList<BrokenCard> Broken { get; init; } = Array.Empty<BrokenCard>();
+}
+
+public sealed record BrokenCard(CardDefinition Card, string Error);
 
 /// <summary>
 /// An immutable set of card definitions.
@@ -199,10 +208,25 @@ public sealed class CardDatabase
         }
 
         // Behaviour-only cards that got their data are checked again, now strictly:
-        // the tokens they summon must exist in the data too.
-        var database = Build(cards, added.Concat(updated), errors, hasCardData: true);
+        // the tokens they summon must exist in the data too. A wrong id in built-in behaviour
+        // only disables that card; anything else wrong in the data fails the import.
+        var checking = new CardDatabase(cards, hasCardData: true);
+        var broken = new List<BrokenCard>();
+        foreach (var card in updated.Where(c => c.IsBehaviourOnly).ToList())
+        {
+            var cardErrors = checking.Check(card).ToList();
+            if (cardErrors.Count == 0)
+                continue;
+
+            var disabled = card with { IsImplemented = false };
+            cards[card.Id] = disabled;
+            updated[updated.IndexOf(card)] = disabled;
+            broken.Add(new BrokenCard(disabled, string.Join("; ", cardErrors)));
+        }
+
+        var database = Build(cards, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, hasCardData: true);
         var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        return (database, new CardDataReport(added, updated, differences, withoutData));
+        return (database, new CardDataReport(added, updated, differences, withoutData) { Broken = broken });
     }
 
     /// <summary>Applies every *.json data file in a directory, see <see cref="WithCardData"/>.</summary>

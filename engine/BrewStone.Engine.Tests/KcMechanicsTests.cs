@@ -54,6 +54,8 @@ public class KcMechanicsTests
         { "id": "T_BLAST_TRAP", "name": "Blast Trap", "type": "spell", "cost": 2, "keywords": ["secret"],
           "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
 
+        { "id": "T_FLAME_LORD", "name": "Flame Lord", "type": "minion", "cost": 3, "attack": 2, "health": 2,
+          "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "summon", "card": "T_RECRUIT" } ] } ] },
         { "id": "CFM_712_t01", "name": "Jade Golem", "type": "minion", "cost": 1, "attack": 1, "health": 1, "collectible": false },
         { "id": "T_JADE_CALL", "name": "Jade Call", "type": "spell", "cost": 2,
           "effects": [ { "do": "summonJade", "count": 2 } ] }
@@ -335,6 +337,21 @@ public class KcMechanicsTests
     }
 
     #endregion
+
+    [Fact]
+    public void PlayedMinion_KeepsItsPlace_WhenAPlayTriggerSummons()
+    {
+        var game = Start();
+        game.PutOnBoard(game.P1(), Card("T_FLAME_LORD"));
+        for (var i = 0; i < 5; i++)
+            game.PutOnBoard(game.P1(), TestCards.Mote);
+
+        game.Play(TestCards.Brute).AssertOk();
+
+        Assert.Equal(7, game.P1().Board.Count);
+        Assert.Contains(game.P1().Board, m => m.Definition == TestCards.Brute);
+        Assert.DoesNotContain(game.P1().Board, m => m.Definition.Id == "T_RECRUIT");
+    }
 
     [Fact]
     public void JadeGolems_GrowEachTime()

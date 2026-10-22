@@ -212,15 +212,29 @@ public sealed class GainManaEffect : EffectSpec
 /// <summary>{"do": "gainArmor", "amount": 2}</summary>
 public sealed class GainArmorEffect : EffectSpec
 {
-    public required int Amount { get; init; }
+    public int Amount { get; init; }
+
+    /// <summary>{"amountFrom": "targetAttack"} instead of a fixed amount (Earthen Scales).</summary>
+    public AmountSource? AmountFrom { get; init; }
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
     protected override void Run(EffectContext ctx)
     {
+        var amount = AmountFrom switch
+        {
+            AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
+            AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
+            AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
+            _ => Amount,
+        };
+
         foreach (var player in ctx.Players(Player))
-            ctx.Game.GainArmor(player, Amount);
+            ctx.Game.GainArmor(player, amount);
     }
+
+    internal override IEnumerable<Selector> UsedSelectors =>
+        AmountFrom == AmountSource.TargetAttack ? new[] { Selector.Target } : Array.Empty<Selector>();
 }
 
 /// <summary>
@@ -551,6 +565,7 @@ public sealed class DamageFromAttackEffect : EffectSpec
         {
             AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
+            AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
             _ => 0,
         };
 
@@ -566,6 +581,9 @@ public enum AmountSource
 {
     TargetAttack,
     SelfAttack,
+
+    /// <summary>Your hero's attack (Savagery).</summary>
+    HeroAttack,
 }
 
 /// <summary>
@@ -841,20 +859,25 @@ public sealed class AdaptEffect : EffectSpec
         if (available.Count == 0)
             return;
 
-        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
-        {
-            for (var i = 0; i < Times; i++)
-            {
-                var left = available.ToList();
-                var options = new List<CardDefinition>();
-                while (options.Count < 3 && left.Count > 0)
-                {
-                    var option = game.Rng.Pick(left);
-                    left.Remove(option);
-                    options.Add(option);
-                }
+        // "Adapt your minions" is one choice applied to all of them.
+        var minions = Selectors.Resolve(To, ctx).OfType<Minion>().ToList();
+        if (minions.Count == 0)
+            return;
 
-                var chosen = game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Adapt, options, minion));
+        for (var i = 0; i < Times; i++)
+        {
+            var left = available.ToList();
+            var options = new List<CardDefinition>();
+            while (options.Count < 3 && left.Count > 0)
+            {
+                var option = game.Rng.Pick(left);
+                left.Remove(option);
+                options.Add(option);
+            }
+
+            var chosen = game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Adapt, options, minions[0]));
+            foreach (var minion in minions)
+            {
                 var adaptContext = ctx with { Target = minion };
                 foreach (var effect in chosen.OnPlay)
                     effect.Execute(adaptContext);
@@ -944,6 +967,12 @@ public sealed class SummonJadeEffect : EffectSpec
             }
         }
     }
+}
+
+/// <summary>{"do": "refreshMana"} — refills your mana crystals (Kun the Forgotten King).</summary>
+public sealed class RefreshManaEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx) => ctx.Controller.Mana = Math.Max(ctx.Controller.Mana, ctx.Controller.MaxMana);
 }
 
 /// <summary>{"do": "unlockOverload"} — unlocks your Overloaded mana crystals (Lava Shock).</summary>
