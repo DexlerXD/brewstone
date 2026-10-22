@@ -338,6 +338,70 @@ public class DeckTests
     }
 
     [Fact]
+    public void DeckCode_FromTodaysGame_UsesThe2017Cards()
+    {
+        var cards = Sample();
+        // Today's ids: a Mage hero portrait, Core Fireball (69501) and Core Loot Hoarder (69821).
+        var code = DeckCode.Encode(new DeckList(DeckList.FormatWild, new[] { 57765 },
+            new[] { (69501, 2), (69821, 1), (1311, 2) }));
+
+        var import = DeckImport.Read(code, cards, "P1");
+
+        Assert.Equal("HERO_08", import.Setup.Hero.Id);
+        Assert.True(import.HeroSkinReplaced);
+        Assert.Equal(3, import.Remapped);
+        Assert.Equal(2, import.Setup.Deck.Count(c => c.Id == "CS2_029"));
+        Assert.Contains(import.Setup.Deck, c => c.Id == "EX1_029");
+        Assert.Equal(new[] { (315, 2), (658, 1), (1311, 2) }.OrderBy(c => c.Item1),
+            DeckCode.Decode(import.Code).Cards.OrderBy(c => c.DbfId));
+    }
+
+    [Fact]
+    public void DeckCode_WithoutPaddingOrWithSpaces_StillReads()
+    {
+        var code = DeckCode.Encode(new DeckList(DeckList.FormatStandard, new[] { 637 }, new[] { (315, 2), (576, 1) }));
+
+        Assert.Equal(2, DeckCode.Decode(code.TrimEnd('=')).Cards.Count);
+        Assert.Equal(2, DeckCode.Decode(" " + code[..10] + " " + code[10..] + " ").Cards.Count);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void DamagedDeckCode_IsRepaired(int damage)
+    {
+        var cards = Sample();
+        var deck = new DeckList(DeckList.FormatStandard, new[] { 637 }, new[] { (315, 2), (576, 2), (1311, 26) });
+        var code = DeckCode.Encode(deck);
+
+        // Misread look-alike letters, like from a photo: swap the case of letters inside the card list.
+        var chars = code.ToCharArray();
+        var changed = 0;
+        for (var i = 12; i < chars.Length && changed < damage; i += 3)
+        {
+            if (!char.IsLetter(chars[i]))
+                continue;
+            chars[i] = char.IsUpper(chars[i]) ? char.ToLowerInvariant(chars[i]) : char.ToUpperInvariant(chars[i]);
+            changed++;
+        }
+
+        var damaged = new string(chars);
+        Assert.NotEqual(code, damaged);
+
+        var import = DeckImport.Read(damaged, cards, "P1");
+
+        Assert.Equal(30, import.Setup.Deck.Count);
+        Assert.Equal(code.TrimEnd('='), import.RepairedCode);
+        Assert.Equal(damage, import.RepairedCharacters);
+    }
+
+    [Fact]
+    public void HopelessDeckCode_IsRejected()
+    {
+        Assert.Throws<FormatException>(() => DeckImport.Read("AAECAZ8F/////////////////////////////w", Sample(), "P1"));
+    }
+
+    [Fact]
     public void BrokenDeckCode_IsRejected()
     {
         Assert.Throws<FormatException>(() => DeckCode.Decode("definitely not a deck code!"));
