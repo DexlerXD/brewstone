@@ -22,6 +22,9 @@ public sealed record EndTurnCommand : Command;
 
 public sealed record ConcedeCommand : Command;
 
+/// <summary>Asks for fresh views (and the pending prompt, if any) without doing anything.</summary>
+public sealed record RefreshCommand : Command;
+
 /// <summary>Answer to a <see cref="MulliganPrompt"/>: ids of the cards to replace.</summary>
 public sealed record MulliganAnswer(IReadOnlyList<int> Replace) : Command;
 

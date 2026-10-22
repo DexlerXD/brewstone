@@ -1,3 +1,4 @@
+#nullable disable
 using BrewStone.Card;
 using Godot;
 using System.Diagnostics.CodeAnalysis;

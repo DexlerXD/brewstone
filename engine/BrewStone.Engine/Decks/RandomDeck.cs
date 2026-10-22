@@ -5,12 +5,17 @@ namespace BrewStone.Engine.Decks;
 /// <summary>Random legal decks of implemented cards, for testing a lot of cards quickly.</summary>
 public static class RandomDeck
 {
-    /// <summary>The basic hero of a class (the one with a hero power and no cost).</summary>
+    /// <summary>
+    /// The basic hero of a class: a starting hero (no cost) with a hero power, preferring the
+    /// collectible one, so Lord Jaraxxus (EX1_323h) never stands in for Gul'dan.
+    /// </summary>
     public static CardDefinition? HeroFor(CardDatabase cards, CardClass heroClass) =>
         cards.All
             .Where(h => h.Type == CardType.Hero && h.Class == heroClass && h.HeroPowerId is not null && h.Cost == 0
                         && h.IsImplemented && !h.IsAwaitingData)
-            .OrderBy(h => h.Id, StringComparer.Ordinal)
+            .OrderByDescending(h => h.Collectible)
+            .ThenByDescending(h => h.Id.StartsWith("HERO_", StringComparison.Ordinal))
+            .ThenBy(h => h.Id, StringComparer.Ordinal)
             .FirstOrDefault();
 
     /// <summary>

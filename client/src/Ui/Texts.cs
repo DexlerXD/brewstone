@@ -1,0 +1,167 @@
+using System.Text.RegularExpressions;
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Hosting;
+
+namespace BrewStone.Client.Ui;
+
+/// <summary>Russian names for the engine's enums, card text formatting and error messages.</summary>
+public static partial class Texts
+{
+    public static string ClassName(CardClass cardClass) => cardClass switch
+    {
+        CardClass.Druid => "Друид",
+        CardClass.Hunter => "Охотник",
+        CardClass.Mage => "Маг",
+        CardClass.Paladin => "Паладин",
+        CardClass.Priest => "Жрец",
+        CardClass.Rogue => "Разбойник",
+        CardClass.Shaman => "Шаман",
+        CardClass.Warlock => "Чернокнижник",
+        CardClass.Warrior => "Воин",
+        _ => "Нейтральная",
+    };
+
+    public static string RaceName(Race race) => race switch
+    {
+        Race.Beast => "Зверь",
+        Race.Demon => "Демон",
+        Race.Dragon => "Дракон",
+        Race.Elemental => "Элементаль",
+        Race.Mechanical => "Механизм",
+        Race.Murloc => "Мурлок",
+        Race.Pirate => "Пират",
+        Race.Totem => "Тотем",
+        Race.All => "Все",
+        _ => "",
+    };
+
+    public static string TypeName(CardType type) => type switch
+    {
+        CardType.Minion => "Существо",
+        CardType.Spell => "Заклинание",
+        CardType.Weapon => "Оружие",
+        CardType.HeroPower => "Сила героя",
+        CardType.Hero => "Герой",
+        _ => "",
+    };
+
+    public static IEnumerable<string> KeywordNames(Keyword keywords)
+    {
+        if (keywords.HasFlag(Keyword.Taunt)) yield return "Провокация";
+        if (keywords.HasFlag(Keyword.Charge)) yield return "Рывок";
+        if (keywords.HasFlag(Keyword.DivineShield)) yield return "Божественный щит";
+        if (keywords.HasFlag(Keyword.Windfury)) yield return "Неистовство ветра";
+        if (keywords.HasFlag(Keyword.Stealth)) yield return "Маскировка";
+        if (keywords.HasFlag(Keyword.Poisonous)) yield return "Яд";
+        if (keywords.HasFlag(Keyword.Lifesteal)) yield return "Похищение жизни";
+        if (keywords.HasFlag(Keyword.Freeze)) yield return "Заморозка";
+        if (keywords.HasFlag(Keyword.CantAttack)) yield return "Не может атаковать";
+        if (keywords.HasFlag(Keyword.Elusive)) yield return "Неуязвимо для заклинаний";
+    }
+
+    /// <summary>
+    /// Card text as BBCode: non-breaking spaces from the localized data, Jade Golem sizes
+    /// and keywords in bold.
+    /// </summary>
+    public static string CardText(CardInfo card, PlayerView? owner = null)
+    {
+        var text = card.Text.Replace('_', '\u00a0');
+
+        // "@" splits the text into a version with numbers filled in ({0}: the next Jade Golem)
+        // and a plain one; elsewhere (Spellstones) it starts the upgrade hint.
+        var at = text.IndexOf('@');
+        if (at >= 0)
+        {
+            text = text.Contains('{')
+                ? owner is not null ? text[..at] : text[(at + 1)..]
+                : text.Replace("@", " ");
+        }
+
+        text = Escape(text);
+        if (owner is not null)
+            text = text.Replace("{0}", $"{owner.NextJade}/{owner.NextJade}").Replace("{1}", $"{owner.NextJade}/{owner.NextJade}");
+
+        text = Keywords.Replace(text, "[b]$1[/b]");
+
+        return text.Trim();
+    }
+
+    private static readonly string[] BoldWords =
+    {
+        "Боевой клич", "Предсмертный хрип", "Провокация", "Провокацией", "Рывок", "Рывком",
+        "Божественный щит", "Божественным щитом", "Неистовство ветра", "Маскировка", "Маскировкой",
+        "Похищение жизни", "Яд", "Секрет", "Серия приемов", "Перегрузка", "Выберите эффект",
+        "Исступление", "Задача", "Награда", "Раскопайте", "Адаптируется", "Адаптация",
+        "Battlecry", "Deathrattle", "Taunt", "Charge", "Divine Shield", "Windfury", "Stealth",
+        "Poisonous", "Lifesteal", "Secret", "Combo", "Overload", "Choose One", "Enrage", "Discover", "Adapt",
+    };
+
+    private static readonly Regex Keywords = new(
+        @"\b(" + string.Join("|", BoldWords.OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")\b",
+        RegexOptions.Compiled);
+
+    /// <summary>Makes text safe to put into BBCode.</summary>
+    public static string Escape(string text)
+    {
+        var builder = new System.Text.StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            builder.Append(c switch
+            {
+                '[' => "[lb]",
+                ']' => "[rb]",
+                _ => c.ToString(),
+            });
+        }
+
+        return builder.ToString();
+    }
+
+    /// <summary>Engine messages are in English; the common ones get a translation.</summary>
+    public static string Error(string message)
+    {
+        if (Errors.TryGetValue(message, out var translated))
+            return translated;
+        if (message.StartsWith("Engine error", StringComparison.Ordinal))
+            return "Ошибка движка: " + message["Engine error: ".Length..];
+        if (message.Contains("isn't implemented yet"))
+            return message.Replace(" isn't implemented yet.", " ещё не реализована.");
+        return message;
+    }
+
+    private static readonly Dictionary<string, string> Errors = new()
+    {
+        ["Not enough mana."] = "Недостаточно маны.",
+        ["Your board is full."] = "На столе нет места.",
+        ["The board is full."] = "На столе нет места.",
+        ["There are no valid targets."] = "Нет подходящих целей.",
+        ["Choose a target."] = "Выберите цель.",
+        ["Invalid target."] = "Неподходящая цель.",
+        ["You can't target a minion with Stealth."] = "Нельзя выбрать целью существо с «Маскировкой».",
+        ["You already have that Secret."] = "Такой секрет уже есть.",
+        ["You can't have more Secrets."] = "Больше секретов нельзя.",
+        ["That card is not in your hand."] = "Этой карты нет в руке.",
+        ["This card doesn't take a target."] = "Эта карта не выбирает цель.",
+        ["You have already used your Hero Power this turn."] = "Сила героя уже использована.",
+        ["That character is frozen."] = "Персонаж заморожен.",
+        ["That character has no attack."] = "У персонажа нет атаки.",
+        ["That character has already attacked this turn."] = "Персонаж уже атаковал в этом ходу.",
+        ["That minion can't attack this turn."] = "Существо не может атаковать в этом ходу.",
+        ["That character can't attack."] = "Персонаж не может атаковать.",
+        ["You can only attack enemy characters."] = "Атаковать можно только противника.",
+        ["You can't attack a minion with Stealth."] = "Нельзя атаковать существо с «Маскировкой».",
+        ["It's not your turn."] = "Сейчас не ваш ход.",
+        ["The game is over."] = "Игра окончена.",
+        ["Make your choice first."] = "Сначала сделайте выбор.",
+        ["Finish the choice first."] = "Сначала нужно закончить выбор.",
+        ["Waiting for the other player's choice."] = "Ждём выбора другого игрока.",
+        ["Cheats are off in this game."] = "Читы в этой партии выключены.",
+        ["That player is controlled by a bot."] = "Этим игроком управляет бот.",
+        ["Hero powers can't be put into a hand."] = "Силу героя нельзя взять в руку.",
+    };
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    public static string OneLine(string text) => Spaces().Replace(text.Replace('_', ' '), " ").Trim();
+}

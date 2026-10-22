@@ -15,24 +15,25 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="BrewStone"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://assets/icon.svg"
-
-[autoload]
-
-PlayerInput="*res://src/PlayerInput.cs"
-NetworkManager="*res://src/network/NetworkManager.cs"
 
 [display]
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [dotnet]
 
 project/assembly_name="BrewStone"
 project/solution_directory="../"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/DejaVuSans.ttf"
 
 [global_group]
 

@@ -1,4 +1,5 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
 using BrewStone.Engine.Events;
 using BrewStone.Engine.Hosting;
 
@@ -250,5 +251,29 @@ public class SessionTests
 
         session.Send(new ConcedeCommand { Player = 1 });
         Assert.Contains("bot", Next<CommandFailed>(session).Error);
+    }
+}
+
+/// <summary>Random decks for quick tests, and picking a class's basic hero.</summary>
+public class RandomDeckTests
+{
+    [Fact]
+    public void The_collectible_hero_wins_over_a_token_hero_of_the_same_class()
+    {
+        var cards = TestCards.With("""
+            { "id": "A_TOKEN_HERO", "name": "Demon Lord", "type": "hero", "class": "warlock", "health": 15, "heroPower": "T_HP_PACT", "collectible": false },
+            { "id": "T_REAL_HERO", "name": "Real Warlock", "type": "hero", "class": "warlock", "health": 30, "heroPower": "T_HP_PACT", "collectible": true }
+            """);
+
+        Assert.Equal("T_REAL_HERO", RandomDeck.HeroFor(cards, CardClass.Warlock)!.Id);
+    }
+
+    [Fact]
+    public void Random_decks_are_legal()
+    {
+        var deck = RandomDeck.Build(TestCards.Database, CardClass.Mage, "P1", format: null, seed: 7);
+
+        Assert.Equal(DeckRules.DeckSize, deck.Deck.Count);
+        Assert.Empty(DeckRules.Validate(deck.Hero, deck.Deck));
     }
 }

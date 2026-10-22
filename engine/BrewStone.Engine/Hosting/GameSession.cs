@@ -41,10 +41,12 @@ public sealed class GameSession : IDisposable
     private readonly SessionOptions _options;
     private Thread? _thread;
     private Prompt? _prompt;
+    private volatile bool _revealAll;
 
     public GameSession(GameSetup setup, SessionOptions? options = null)
     {
         _options = options ?? new SessionOptions();
+        _revealAll = _options.RevealAll;
         Game = new Game(setup with { Choices = new SessionChoices(this) });
         Game.EventRaised += OnEvent;
     }
@@ -56,6 +58,20 @@ public sealed class GameSession : IDisposable
     public Game Game { get; }
 
     public SessionOptions Options => _options;
+
+    /// <summary>
+    /// Show both hands and all secrets in the views (see <see cref="SessionOptions.RevealAll"/>).
+    /// Can be switched during the game; the next update has the new views.
+    /// </summary>
+    public bool RevealAll
+    {
+        get => _revealAll;
+        set
+        {
+            _revealAll = value;
+            Send(new RefreshCommand { Player = 0 });
+        }
+    }
 
     /// <summary>Raised on the session thread whenever an update is queued.</summary>
     public event Action? UpdateQueued;
@@ -161,11 +177,13 @@ public sealed class GameSession : IDisposable
 
     private ActionResult Apply(Command command, bool fromBot)
     {
-        if (!fromBot && _options.Bots.ContainsKey(command.Player) && command is not DebugCommand)
+        if (!fromBot && _options.Bots.ContainsKey(command.Player) && command is not (DebugCommand or RefreshCommand))
             return ActionResult.Fail("That player is controlled by a bot.");
 
         switch (command)
         {
+            case RefreshCommand:
+                return ActionResult.Ok();
             case ConcedeCommand:
                 return Game.Concede(command.Player);
             case DebugCommand debug:
@@ -222,6 +240,11 @@ public sealed class GameSession : IDisposable
                 var command = _commands.Take(_stop.Token);
                 if (command.Player == prompt.Player && answer(command) is { } result)
                     return result;
+                if (command is RefreshCommand)
+                {
+                    Queue(new PromptUpdate(prompt) { Views = BuildViews() });
+                    continue;
+                }
 
                 var error = command is DebugCommand
                     ? "Finish the choice first."
@@ -281,7 +304,7 @@ public sealed class GameSession : IDisposable
     }
 
     private IReadOnlyList<GameView> BuildViews() =>
-        Game.Players.Select(p => GameView.Build(Game, p.Index, _options.RevealAll)).ToList();
+        Game.Players.Select(p => GameView.Build(Game, p.Index, _revealAll)).ToList();
 
     private void Queue(SessionUpdate update)
     {

@@ -144,10 +144,7 @@ public static class DeckCode
 
         if (hero.HeroPowerId is null)
         {
-            hero = cards.All
-                .Where(h => h.Type == CardType.Hero && h.Class == hero.Class && h.HeroPowerId is not null && h.Cost == 0)
-                .OrderBy(h => h.Id, StringComparer.Ordinal)
-                .FirstOrDefault()
+            hero = RandomDeck.HeroFor(cards, hero.Class)
                 ?? throw new ArgumentException($"No playable {hero.Class} hero.");
         }
 
