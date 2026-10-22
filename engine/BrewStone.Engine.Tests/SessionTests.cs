@@ -1,0 +1,279 @@
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
+using BrewStone.Engine.Events;
+using BrewStone.Engine.Hosting;
+
+namespace BrewStone.Engine.Tests;
+
+/// <summary>The threaded game session the client (and later the server) runs games with.</summary>
+public class SessionTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private const string ExtraCards = """
+        { "id": "T_SEEKER", "name": "Seeker", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+          "battlecry": [ { "do": "discover", "where": { "type": "spell" } } ] },
+        { "id": "T_SPLIT_SPELL", "name": "Split Spell", "type": "spell", "cost": 1, "chooseOne": ["T_SPLIT_A", "T_SPLIT_B"] },
+        { "id": "T_SPLIT_A", "name": "Big Hit", "type": "spell", "cost": 1, "collectible": false, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
+        { "id": "T_SPLIT_B", "name": "Draw", "type": "spell", "cost": 1, "collectible": false,
+          "effects": [ { "do": "draw" } ] }
+        """;
+
+    private static GameSession NewSession(SessionOptions? options = null, CardDatabase? cards = null) => new(
+        new GameSetup
+        {
+            First = TestDecks.Mage("Alice"),
+            Second = TestDecks.Warlock("Bob"),
+            Seed = 5,
+            Cards = cards ?? TestCards.Database,
+            CoinId = TestCards.CoinId,
+        },
+        options);
+
+    private static T Next<T>(GameSession session) where T : SessionUpdate
+    {
+        while (true)
+        {
+            var update = session.WaitForUpdate(Timeout) ?? throw new TimeoutException($"No {typeof(T).Name}.");
+            if (update is SessionCrashed crash)
+                throw new InvalidOperationException(crash.Error);
+            if (update is T wanted)
+                return wanted;
+        }
+    }
+
+    private static GameView StartGame(GameSession session)
+    {
+        session.Start();
+        var first = Next<PromptUpdate>(session);
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = first.Prompt.Player });
+        var second = Next<PromptUpdate>(session);
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = second.Prompt.Player });
+        return Next<EventsUpdate>(session).Views[0];
+    }
+
+    [Fact]
+    public void Mulligans_are_asked_one_player_after_the_other()
+    {
+        using var session = NewSession();
+        session.Start();
+
+        var first = Next<PromptUpdate>(session);
+        var mulligan = Assert.IsType<MulliganPrompt>(first.Prompt);
+        Assert.Equal(0, mulligan.Player);
+        Assert.Equal(3, mulligan.CardIds.Count);
+
+        // The second player can't answer the first player's mulligan.
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 1 });
+        Assert.Contains("other player", Next<CommandFailed>(session).Error);
+
+        session.Send(new MulliganAnswer(new[] { mulligan.CardIds[0] }) { Player = 0 });
+        var second = Assert.IsType<MulliganPrompt>(Next<PromptUpdate>(session).Prompt);
+        Assert.Equal(1, second.Player);
+        Assert.Equal(4, second.CardIds.Count);
+
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 1 });
+        var started = Next<EventsUpdate>(session);
+        Assert.Contains(started.Events, e => e is TurnStarted { PlayerIndex: 0, Turn: 1 });
+        Assert.True(started.Views[0].IsMyTurn);
+    }
+
+    [Fact]
+    public void Views_hide_the_opponents_hand_and_secrets()
+    {
+        using var session = NewSession();
+        var view = StartGame(session);
+
+        Assert.All(view.Me.Hand, card => Assert.NotNull(card.Card));
+        Assert.All(view.Opponent.Hand, card => Assert.Null(card.Card));
+        Assert.Equal(5, view.Opponent.Hand.Count); // 4 cards and The Coin
+    }
+
+    [Fact]
+    public void Revealing_shows_both_hands()
+    {
+        using var session = NewSession(new SessionOptions { RevealAll = true });
+        var view = StartGame(session);
+
+        Assert.All(view.Opponent.Hand, card => Assert.NotNull(card.Card));
+    }
+
+    [Fact]
+    public void Commands_from_the_wrong_player_are_refused()
+    {
+        using var session = NewSession();
+        StartGame(session);
+
+        session.Send(new EndTurnCommand { Player = 1 });
+        Assert.Contains("not your turn", Next<CommandFailed>(session).Error);
+
+        session.Send(new EndTurnCommand { Player = 0 });
+        var update = Next<EventsUpdate>(session);
+        Assert.Contains(update.Events, e => e is TurnStarted { PlayerIndex: 1 });
+        Assert.True(update.Views[1].IsMyTurn);
+    }
+
+    [Fact]
+    public void Playable_cards_and_their_targets_are_in_the_view()
+    {
+        var cards = TestCards.With(ExtraCards);
+        using var session = NewSession(new SessionOptions { AllowCheats = true }, cards);
+        StartGame(session);
+
+        session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        Next<EventsUpdate>(session);
+        session.Send(new DebugCommand(DebugAction.Summon, "T_FOOTMAN", TargetPlayer: 1) { Player = 0 });
+        Next<EventsUpdate>(session);
+        session.Send(new DebugCommand(DebugAction.AddToHand, "T_SPLIT_SPELL") { Player = 0 });
+        var view = Next<EventsUpdate>(session).Views[0];
+
+        var split = view.Me.Hand.Single(c => c.Card?.Id == "T_SPLIT_SPELL");
+        Assert.True(split.Playable);
+        Assert.Equal(2, split.Options.Count);
+        Assert.True(split.Options[0].Targeting.TakesTarget);
+        Assert.Equal(new[] { view.Opponent.Board[0].Id }, split.Options[0].Targeting.Targets);
+        Assert.False(split.Options[1].Targeting.TakesTarget);
+
+        var footman = view.Opponent.Board[0];
+        session.Send(new PlayCardCommand(split.Id, footman.Id, Option: 0) { Player = 0 });
+        var after = Next<EventsUpdate>(session);
+        Assert.Contains(after.Events, e => e is DamageDealt { Amount: 3 } d && d.TargetId == footman.Id);
+        Assert.Equal("Footman", after.Names[footman.Id]);
+        Assert.True(after.Views[0].CheatsUsed);
+    }
+
+    [Fact]
+    public void Cheats_are_refused_unless_allowed()
+    {
+        using var session = NewSession();
+        StartGame(session);
+
+        session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        Assert.Contains("Cheats are off", Next<CommandFailed>(session).Error);
+    }
+
+    [Fact]
+    public void Discover_waits_for_the_players_pick()
+    {
+        var cards = TestCards.With(ExtraCards);
+        using var session = NewSession(new SessionOptions { AllowCheats = true }, cards);
+        StartGame(session);
+
+        session.Send(new DebugCommand(DebugAction.AddToHand, "T_SEEKER") { Player = 0 });
+        var seeker = Next<EventsUpdate>(session).Views[0].Me.Hand.Single(c => c.Card?.Id == "T_SEEKER");
+        var handBefore = PlayAndWait(session, seeker.Id).Views[0].Me.Hand.Count;
+
+        session.Send(new ChoiceAnswer(1) { Player = 0 });
+        var after = Next<EventsUpdate>(session);
+        Assert.Contains(after.Events, e => e is ChoiceMade { Chosen: 1 });
+        Assert.Equal(handBefore + 1, after.Views[0].Me.Hand.Count);
+    }
+
+    private static PromptUpdate PlayAndWait(GameSession session, int cardId)
+    {
+        session.Send(new PlayCardCommand(cardId) { Player = 0 });
+        var update = Next<PromptUpdate>(session);
+        var prompt = Assert.IsType<ChoicePrompt>(update.Prompt);
+        Assert.Equal(ChoiceKind.Discover, prompt.Kind);
+        Assert.Equal("Seeker", prompt.SourceName);
+        Assert.Equal(3, prompt.Options.Count);
+
+        // Other commands wait until the choice is made.
+        session.Send(new EndTurnCommand { Player = 0 });
+        Assert.Contains("choice first", Next<CommandFailed>(session).Error);
+        return update;
+    }
+
+    [Fact]
+    public void Concede_ends_the_game_on_any_turn()
+    {
+        using var session = NewSession();
+        StartGame(session);
+
+        session.Send(new ConcedeCommand { Player = 1 });
+        var update = Next<EventsUpdate>(session);
+        Assert.Contains(update.Events, e => e is GameOver { WinnerIndex: 0 });
+        Assert.Equal(GamePhase.Over, update.Views[0].Phase);
+        Assert.Equal(0, update.Views[1].Winner);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Two_bots_finish_a_game(int seed)
+    {
+        using var session = new GameSession(
+            new GameSetup
+            {
+                First = TestDecks.Warrior("Bot 1"),
+                Second = TestDecks.Warlock("Bot 2"),
+                Seed = (ulong)seed,
+                Cards = TestCards.Database,
+                CoinId = TestCards.CoinId,
+            },
+            new SessionOptions
+            {
+                Bots = new Dictionary<int, IBot> { [0] = new SimpleBot(seed), [1] = new SimpleBot(seed + 100) },
+                BotDelay = TimeSpan.Zero,
+            });
+        session.Start();
+
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            var update = session.WaitForUpdate(Timeout) ?? throw new TimeoutException("The bots got stuck.");
+            if (update is SessionCrashed crash)
+                throw new InvalidOperationException(crash.Error);
+            Assert.False(update is CommandFailed { Error: var error } && error.StartsWith("Engine error"), (update as CommandFailed)?.Error);
+            if (update.Views[0].Phase == GamePhase.Over)
+                return;
+        }
+
+        throw new TimeoutException("The game didn't end.");
+    }
+
+    [Fact]
+    public void Human_commands_for_a_bot_player_are_refused()
+    {
+        using var session = NewSession(new SessionOptions
+        {
+            Bots = new Dictionary<int, IBot> { [1] = new SimpleBot() },
+            BotDelay = TimeSpan.Zero,
+        });
+        session.Start();
+
+        var mulligan = Next<PromptUpdate>(session);
+        Assert.Equal(0, mulligan.Prompt.Player);
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 0 });
+        Next<EventsUpdate>(session);
+
+        session.Send(new ConcedeCommand { Player = 1 });
+        Assert.Contains("bot", Next<CommandFailed>(session).Error);
+    }
+}
+
+/// <summary>Random decks for quick tests, and picking a class's basic hero.</summary>
+public class RandomDeckTests
+{
+    [Fact]
+    public void The_collectible_hero_wins_over_a_token_hero_of_the_same_class()
+    {
+        var cards = TestCards.With("""
+            { "id": "A_TOKEN_HERO", "name": "Demon Lord", "type": "hero", "class": "warlock", "health": 15, "heroPower": "T_HP_PACT", "collectible": false },
+            { "id": "T_REAL_HERO", "name": "Real Warlock", "type": "hero", "class": "warlock", "health": 30, "heroPower": "T_HP_PACT", "collectible": true }
+            """);
+
+        Assert.Equal("T_REAL_HERO", RandomDeck.HeroFor(cards, CardClass.Warlock)!.Id);
+    }
+
+    [Fact]
+    public void Random_decks_are_legal()
+    {
+        var deck = RandomDeck.Build(TestCards.Database, CardClass.Mage, "P1", format: null, seed: 7);
+
+        Assert.Equal(DeckRules.DeckSize, deck.Deck.Count);
+        Assert.Empty(DeckRules.Validate(deck.Hero, deck.Deck));
+    }
+}

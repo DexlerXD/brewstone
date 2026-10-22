@@ -238,6 +238,20 @@ public sealed partial class Game
         return ActionResult.Ok();
     }
 
+    /// <summary>The player gives up; the opponent wins. Can be done on either player's turn.</summary>
+    public ActionResult Concede(int playerIndex)
+    {
+        if (!IsPlaying(out var notPlaying))
+            return notPlaying;
+        if (playerIndex < 0 || playerIndex >= Players.Count)
+            return ActionResult.Fail("No such player.");
+
+        Phase = GamePhase.Over;
+        Winner = Players[playerIndex].Opponent;
+        Raise(new GameOver(Winner.Index));
+        return ActionResult.Ok();
+    }
+
     public ActionResult EndTurn()
     {
         if (!IsPlaying(out var notPlaying))
@@ -316,6 +330,42 @@ public sealed partial class Game
         return ActionResult.Ok();
     }
 
+    /// <summary>
+    /// What the player would pick from when playing this card from hand (with the given Choose One
+    /// option): whether it takes a target right now and which characters are valid.
+    /// For the UI; the actual check happens in <see cref="PlayCard"/>.
+    /// </summary>
+    public Targeting GetPlayTargeting(int cardId, int? option = null)
+    {
+        var card = CurrentPlayer.Hand.FirstOrDefault(c => c.Id == cardId);
+        if (card is null || Phase != GamePhase.Playing)
+            return Targeting.None;
+        return GetTargeting(card.Definition, CurrentPlayer, option);
+    }
+
+    /// <summary>Like <see cref="GetPlayTargeting"/>, for the current player's hero power.</summary>
+    public Targeting GetHeroPowerTargeting(int? option = null) =>
+        Phase == GamePhase.Playing ? GetTargeting(CurrentPlayer.HeroPower, CurrentPlayer, option) : Targeting.None;
+
+    private Targeting GetTargeting(CardDefinition definition, Player controller, int? option)
+    {
+        if (definition.ChooseOne.Count > 0 && option is null)
+            return Targeting.None;
+        if (!ResolveOption(definition, option, out var played).Success)
+            return Targeting.None;
+
+        var takesTarget = played.Target != TargetType.None
+            && (played.TargetIf is null
+                || played.TargetIf.IsMet(new EffectContext(this, controller, controller.Hero, Target: null)));
+        if (!takesTarget)
+            return Targeting.None;
+
+        var targets = GetValidTargets(played, controller);
+        // Battlecries with nothing to hit are simply skipped; spells and hero powers need a target.
+        var required = played.Type is CardType.Spell or CardType.HeroPower;
+        return new Targeting(true, required, targets.Select(t => t.Id).ToList());
+    }
+
     /// <summary>The option cards of a Choose One card (empty for other cards).</summary>
     public IReadOnlyList<CardDefinition> GetOptions(CardDefinition definition) =>
         definition.ChooseOne.Select(id => Cards.TryGet(id, out var option) ? option : null)
@@ -381,3 +431,16 @@ public sealed partial class Game
             effect.Execute(context);
     }
 }
+
+/// <summary>Whether playing a card (or using a hero power) asks for a target, and which ones are valid.</summary>
+/// <param name="TakesTarget">The player picks a target.</param>
+/// <param name="Required">Without a valid target it can't be played at all (spells, hero powers).</param>
+/// <param name="Targets">Ids of the valid targets.</param>
+public sealed record Targeting(bool TakesTarget, bool Required, IReadOnlyList<int> Targets)
+{
+    public static readonly Targeting None = new(false, false, Array.Empty<int>());
+
+    /// <summary>Can be played with these targets: either a target exists or none is needed.</summary>
+    public bool IsPossible => !TakesTarget || !Required || Targets.Count > 0;
+}
+

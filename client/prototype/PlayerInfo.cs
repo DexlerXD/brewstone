@@ -1,3 +1,4 @@
+#nullable disable
 ﻿namespace BrewStone.Network;
 
 public record class PlayerInfo

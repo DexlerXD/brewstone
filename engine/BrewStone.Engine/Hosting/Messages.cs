@@ -1,0 +1,78 @@
+using BrewStone.Engine.Events;
+
+namespace BrewStone.Engine.Hosting;
+
+/// <summary>
+/// Something a player asks the game to do. Commands are plain data so they can come
+/// from the UI on another thread, from a bot, or over the network.
+/// </summary>
+public abstract record Command
+{
+    /// <summary>Who sends it. The session refuses commands from the wrong player.</summary>
+    public required int Player { get; init; }
+}
+
+public sealed record PlayCardCommand(int CardId, int? TargetId = null, int? Position = null, int? Option = null) : Command;
+
+public sealed record AttackCommand(int AttackerId, int DefenderId) : Command;
+
+public sealed record HeroPowerCommand(int? TargetId = null, int? Option = null) : Command;
+
+public sealed record EndTurnCommand : Command;
+
+public sealed record ConcedeCommand : Command;
+
+/// <summary>Asks for fresh views (and the pending prompt, if any) without doing anything.</summary>
+public sealed record RefreshCommand : Command;
+
+/// <summary>Answer to a <see cref="MulliganPrompt"/>: ids of the cards to replace.</summary>
+public sealed record MulliganAnswer(IReadOnlyList<int> Replace) : Command;
+
+/// <summary>Answer to a <see cref="ChoicePrompt"/>: index of the picked option.</summary>
+public sealed record ChoiceAnswer(int Index) : Command;
+
+public enum DebugAction
+{
+    AddToHand,
+    Summon,
+    FillMana,
+    Draw,
+}
+
+/// <summary>Debug actions; only accepted when the session allows cheats.</summary>
+public sealed record DebugCommand(DebugAction Action, string? CardId = null, int? TargetPlayer = null) : Command;
+
+/// <summary>A decision the game is waiting for in the middle of things.</summary>
+public abstract record Prompt
+{
+    public required int Player { get; init; }
+}
+
+/// <summary>Pick the cards of the starting hand to replace.</summary>
+public sealed record MulliganPrompt(IReadOnlyList<CardInfo> Cards, IReadOnlyList<int> CardIds) : Prompt;
+
+/// <summary>Discover, Adapt: pick one of the options.</summary>
+/// <param name="SourceName">The card the choice comes from.</param>
+public sealed record ChoicePrompt(ChoiceKind Kind, IReadOnlyList<CardInfo> Options, string SourceName) : Prompt;
+
+/// <summary>What the session tells its viewers.</summary>
+public abstract record SessionUpdate
+{
+    /// <summary>The state after the update, one view per player (index = viewer).</summary>
+    public required IReadOnlyList<GameView> Views { get; init; }
+}
+
+/// <summary>
+/// Things happened. <see cref="Names"/> has the name of every entity the events mention,
+/// taken when they happened (a minion that died is gone from the views).
+/// </summary>
+public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDictionary<int, string> Names) : SessionUpdate;
+
+/// <summary>The game waits for a player's decision.</summary>
+public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate;
+
+/// <summary>A command was refused; nothing changed.</summary>
+public sealed record CommandFailed(int Player, string Error) : SessionUpdate;
+
+/// <summary>The engine crashed on a command. The game can't go on.</summary>
+public sealed record SessionCrashed(string Error) : SessionUpdate;

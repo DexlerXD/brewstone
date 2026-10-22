@@ -1,0 +1,276 @@
+using BrewStone.Client.Ui;
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Hosting;
+using Godot;
+
+namespace BrewStone.Client.Match;
+
+/// <summary>Something on the table that can be clicked and hovered.</summary>
+public partial class Widget : Control
+{
+    private StyleBoxFlat? _glowStyle;
+    private Panel? _glow;
+
+    /// <summary>Left or right click.</summary>
+    public event Action<MouseButton>? Clicked;
+
+    /// <summary>The card to show enlarged while hovering, if any.</summary>
+    public Func<Control?>? Preview { get; set; }
+
+    public Widget()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        GuiInput += OnGuiInput;
+    }
+
+    private void OnGuiInput(InputEvent input)
+    {
+        if (input is InputEventMouseButton { Pressed: true } button
+            && button.ButtonIndex is MouseButton.Left or MouseButton.Right)
+        {
+            AcceptEvent();
+            Clicked?.Invoke(button.ButtonIndex);
+        }
+    }
+
+    /// <summary>Adds a glow behind the widget, <paramref name="spread"/> px larger on each side.</summary>
+    protected void AddGlow(float spread, int radius)
+    {
+        _glowStyle = Palette.Box(Palette.Ready, radius: radius);
+        _glow = Palette.Decor(new Vector2(-spread, -spread), Size + new Vector2(spread, spread) * 2, _glowStyle);
+        _glow.Visible = false;
+        AddChild(_glow);
+    }
+
+    public void SetGlow(Color? color)
+    {
+        if (_glow is null || _glowStyle is null)
+            return;
+        _glow.Visible = color is not null;
+        if (color is { } c)
+            _glowStyle.BgColor = c;
+    }
+
+    public Vector2 Center => GlobalPosition + Size / 2;
+}
+
+/// <summary>A card in a hand (face up or down).</summary>
+public partial class HandCardWidget : Widget
+{
+    private CardFace? _face;
+
+    public HandCardView Card { get; private set; } = null!;
+
+    public static HandCardWidget Create(HandCardView card, float scale, PlayerView owner)
+    {
+        var widget = new HandCardWidget { Card = card, Size = CardFace.BaseSize * scale };
+        if (card.Card is { } info)
+        {
+            widget._face = CardFace.Create(info, scale, card.Cost, card.Attack, card.Health, owner);
+            widget.AddChild(widget._face);
+            widget.Preview = () => CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
+        }
+        else
+        {
+            widget.AddChild(CardFace.Back(scale));
+        }
+
+        return widget;
+    }
+
+    public void Highlight(Color? color) => _face?.SetGlow(color);
+}
+
+/// <summary>A minion on the board.</summary>
+public partial class MinionWidget : Widget
+{
+    public static readonly Vector2 TokenSize = new(130, 170);
+
+    public MinionView Minion { get; private set; } = null!;
+
+    public static MinionWidget Create(MinionView minion, PlayerView owner)
+    {
+        var widget = new MinionWidget { Minion = minion, Size = TokenSize };
+        widget.Build(owner);
+        return widget;
+    }
+
+    private void Build(PlayerView owner)
+    {
+        var m = Minion;
+        var size = TokenSize;
+        AddGlow(7, 62);
+
+        if (m.Keywords.HasFlag(Keyword.Taunt))
+        {
+            // A heavy grey frame around the token, like a shield.
+            AddChild(Palette.Decor(new Vector2(-5, -5), size + new Vector2(10, 10),
+                Palette.Box(new Color("7d7d7d"), new Color("2b2b2b"), 4, 18)));
+        }
+
+        var body = Palette.Box(Palette.ClassColor(m.Card.Class).Darkened(0.35f), Colors.Black, 3, 58);
+        if (m.Keywords.HasFlag(Keyword.DivineShield))
+            Palette.SetBorder(body, Palette.Shield, 6);
+        var bodyPanel = Palette.Decor(Vector2.Zero, size, body);
+        AddChild(bodyPanel);
+        if (m.Keywords.HasFlag(Keyword.Stealth))
+            bodyPanel.Modulate = new Color(1, 1, 1, 0.55f);
+
+        var name = Palette.MakeLabel(m.Card.Name, 13, m.Silenced ? Palette.TextDim : Palette.Text, Palette.CondensedBold,
+            HorizontalAlignment.Center, outline: 3);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.Position = new Vector2(8, 22);
+        name.Size = new Vector2(size.X - 16, 52);
+        AddChild(name);
+
+        var icons = new List<string>();
+        if (m.HasDeathrattle) icons.Add("☠");
+        if (m.HasTrigger) icons.Add("⚡");
+        if (m.Keywords.HasFlag(Keyword.Poisonous)) icons.Add("☣");
+        if (m.Keywords.HasFlag(Keyword.Lifesteal)) icons.Add("♥");
+        if (m.Keywords.HasFlag(Keyword.Windfury)) icons.Add("≡");
+        if (m.Keywords.HasFlag(Keyword.Elusive)) icons.Add("◆");
+        if (m.SpellDamage > 0) icons.Add($"✦{m.SpellDamage}");
+        if (m.Immune) icons.Add("∞");
+        if (m.Silenced) icons.Add("✖");
+        AddChild(Palette.Placed(string.Join(" ", icons), 18, new Vector2(0, 78), new Vector2(size.X, 30), Palette.Selected, Palette.Bold, 3));
+
+        if (m.Sleeping)
+            AddChild(Palette.Placed("z z", 16, new Vector2(0, 104), new Vector2(size.X, 22), Palette.TextDim, Palette.Bold, 2));
+
+        if (m.Frozen)
+        {
+            AddChild(Palette.Decor(Vector2.Zero, size, Palette.Box(new Color(0.55f, 0.82f, 1f, 0.45f), Palette.Frozen, 3, 58)));
+            AddChild(Palette.Placed("❄", 40, new Vector2(0, 40), new Vector2(size.X, 60), Colors.White, Palette.Bold, 4));
+        }
+
+        var attackColor = m.Attack > m.Card.Attack ? Palette.Buffed : m.Attack < m.Card.Attack ? Palette.Damaged : (Color?)null;
+        var healthColor = m.IsDamaged ? Palette.Damaged : m.MaxHealth > m.Card.Health ? Palette.Buffed : (Color?)null;
+        AddChild(Palette.Badge(m.Attack.ToString(), Palette.AttackColor, new Vector2(22, size.Y - 20), 42, 22, attackColor));
+        AddChild(Palette.Badge(m.Health.ToString(), Palette.HealthColor, new Vector2(size.X - 22, size.Y - 20), 42, 22, healthColor));
+
+        var keywords = Texts.KeywordNames(m.Keywords).ToList();
+        if (m.Frozen) keywords.Add("Заморожено");
+        if (m.Silenced) keywords.Add("Немота");
+        if (m.Immune) keywords.Add("Неуязвимость");
+        if (m.Sleeping) keywords.Add("Только что призвано");
+        TooltipText = keywords.Count > 0 ? string.Join(", ", keywords) : "";
+
+        var card = m.Card;
+        var attack = m.Attack;
+        var health = m.Health;
+        Preview = () => CardFace.Create(card, 1.3f, null, attack, health, owner);
+    }
+}
+
+/// <summary>A hero portrait with health, armor and attack.</summary>
+public partial class HeroWidget : Widget
+{
+    public static readonly Vector2 PortraitSize = new(160, 160);
+
+    public HeroView Hero { get; private set; } = null!;
+
+    public static HeroWidget Create(HeroView hero, PlayerView owner)
+    {
+        var widget = new HeroWidget { Hero = hero, Size = PortraitSize };
+        widget.Build(owner);
+        return widget;
+    }
+
+    private void Build(PlayerView owner)
+    {
+        var h = Hero;
+        AddGlow(7, 30);
+
+        var style = Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26);
+        if (h.Immune)
+            Palette.SetBorder(style, Colors.White, 6);
+        AddChild(Palette.Decor(Vector2.Zero, Size, style));
+        AddChild(Palette.Decor(new Vector2(12, 12), Size - new Vector2(24, 52), Palette.Box(Palette.ClassColor(h.Card.Class).Darkened(0.45f), radius: 20)));
+
+        var name = Palette.MakeLabel(h.Card.Name, 15, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 3);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.Position = new Vector2(10, 18);
+        name.Size = new Vector2(Size.X - 20, 50);
+        AddChild(name);
+        AddChild(Palette.Placed(owner.Name, 13, new Vector2(10, 68), new Vector2(Size.X - 20, 22), Palette.TextDim, Palette.Condensed, 2));
+
+        if (h.Frozen)
+        {
+            AddChild(Palette.Decor(Vector2.Zero, Size, Palette.Box(new Color(0.55f, 0.82f, 1f, 0.45f), Palette.Frozen, 3, 26)));
+            AddChild(Palette.Placed("❄", 44, new Vector2(0, 30), new Vector2(Size.X, 60), Colors.White, Palette.Bold, 4));
+        }
+
+        AddChild(Palette.Badge(h.Health.ToString(), Palette.HealthColor, new Vector2(Size.X - 20, Size.Y - 22), 48, 24,
+            h.IsDamaged ? Palette.Damaged : null));
+        if (h.Attack > 0)
+            AddChild(Palette.Badge(h.Attack.ToString(), Palette.AttackColor, new Vector2(20, Size.Y - 22), 48, 24));
+        if (h.Armor > 0)
+            AddChild(Palette.Badge(h.Armor.ToString(), Palette.ArmorColor, new Vector2(Size.X - 20, Size.Y - 70), 40, 20));
+
+        TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : "";
+        var card = h.Card;
+        Preview = () => CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner);
+    }
+}
+
+/// <summary>Round hero power button.</summary>
+public partial class HeroPowerWidget : Widget
+{
+    public static HeroPowerWidget Create(HeroPowerView power, PlayerView owner)
+    {
+        var widget = new HeroPowerWidget { Size = new Vector2(96, 96) };
+        widget.AddGlow(6, 54);
+        var style = Palette.Box(power.UsedThisTurn ? new Color("2b2620") : new Color("4a3b2a"), Palette.AttackColor.Darkened(0.3f), 3, 48);
+        widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, style));
+        var name = Palette.MakeLabel(power.Card.Name, 10, power.UsedThisTurn ? Palette.TextDim : Palette.Text, Palette.CondensedBold,
+            HorizontalAlignment.Center, outline: 2);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.Position = new Vector2(8, 34);
+        name.Size = new Vector2(80, 50);
+        widget.AddChild(name);
+        widget.AddChild(Palette.Badge(power.Cost.ToString(), Palette.Mana, new Vector2(48, 6), 32, 17));
+        if (power.UsedThisTurn)
+            widget.AddChild(Palette.Placed("✔", 26, new Vector2(0, 50), new Vector2(96, 40), Palette.TextDim, Palette.Bold, 2));
+
+        var card = power.Card;
+        widget.Preview = () => CardFace.Create(card, 1.3f, power.Cost, owner: owner);
+        return widget;
+    }
+}
+
+public partial class WeaponWidget : Widget
+{
+    public static WeaponWidget Create(WeaponView weapon, PlayerView owner)
+    {
+        var widget = new WeaponWidget { Size = new Vector2(104, 104) };
+        widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, Palette.Box(new Color("3b3b40"), Colors.Black, 3, 52)));
+        var name = Palette.MakeLabel(weapon.Card.Name, 11, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 2);
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.Position = new Vector2(8, 16);
+        name.Size = new Vector2(88, 50);
+        widget.AddChild(name);
+        widget.AddChild(Palette.Badge(weapon.Attack.ToString(), Palette.AttackColor, new Vector2(20, 84), 38, 20,
+            weapon.Attack > weapon.Card.Attack ? Palette.Buffed : null));
+        widget.AddChild(Palette.Badge(weapon.Durability.ToString(), Palette.ArmorColor, new Vector2(84, 84), 38, 20,
+            weapon.Durability < weapon.Card.Durability ? Palette.Damaged : weapon.Durability > weapon.Card.Durability ? Palette.Buffed : null));
+        widget.TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
+        widget.Preview = () => CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner);
+        return widget;
+    }
+}
+
+/// <summary>A secret: "?" in the class color, or the card if the viewer may see it.</summary>
+public partial class SecretWidget : Widget
+{
+    public static SecretWidget Create(SecretView secret, PlayerView owner)
+    {
+        var widget = new SecretWidget { Size = new Vector2(38, 38) };
+        widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, Palette.Box(Palette.ClassColor(secret.Class), Palette.Selected, 2, 19)));
+        widget.AddChild(Palette.Placed(secret.Card is null ? "?" : "!", 20, Vector2.Zero, widget.Size, Palette.Selected, Palette.Bold, 3));
+        widget.TooltipText = secret.Card is null ? $"Секрет ({Texts.ClassName(secret.Class)})" : "";
+        if (secret.Card is { } card)
+            widget.Preview = () => CardFace.Create(card, 1.3f, owner: owner);
+        return widget;
+    }
+}

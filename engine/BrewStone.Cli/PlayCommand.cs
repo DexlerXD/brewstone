@@ -9,7 +9,7 @@ namespace BrewStone.Cli;
 
 /// <summary>
 /// Hotseat text game: both players share one terminal.
-/// Options: --seed N, --p1/--p2 (mage | warlock | warrior | a deck code),
+/// Options: --seed N, --p1/--p2 (mage | warlock | warrior | random-&lt;class&gt; | a deck code),
 /// --cards DIR (custom cards), --data FILE|DIR (card data), --format ID (check decks).
 /// </summary>
 internal static class PlayCommand
@@ -32,8 +32,8 @@ internal static class PlayCommand
 
         var format = options.Get("format") is { } formatId ? GameFormat.Get(formatId) : null;
 
-        var first = Deck(options.Get("p1", "mage"), "Player 1", cards);
-        var second = Deck(options.Get("p2", "warlock"), "Player 2", cards);
+        var first = Deck(options.Get("p1", "mage"), "Player 1", cards, format, seed);
+        var second = Deck(options.Get("p2", "warlock"), "Player 2", cards, format, seed + 1);
 
         foreach (var setup in new[] { first, second })
         {
@@ -127,13 +127,17 @@ internal static class PlayCommand
         return option is null ? null : game.UseHeroPower(target, option - 1);
     }
 
-    private static PlayerSetup Deck(string name, string playerName, CardDatabase cards) => name.ToLowerInvariant() switch
-    {
-        "mage" => StarterDecks.Mage(playerName, cards),
-        "warlock" => StarterDecks.Warlock(playerName, cards),
-        "warrior" => StarterDecks.Warrior(playerName, cards),
-        _ => DeckCode.ToPlayerSetup(name, cards, playerName),
-    };
+    /// <summary>mage | warlock | warrior (starter decks), random-&lt;class&gt; (random implemented cards) or a deck code.</summary>
+    private static PlayerSetup Deck(string name, string playerName, CardDatabase cards, GameFormat? format, ulong seed) =>
+        name.ToLowerInvariant() switch
+        {
+            "mage" => StarterDecks.Mage(playerName, cards),
+            "warlock" => StarterDecks.Warlock(playerName, cards),
+            "warrior" => StarterDecks.Warrior(playerName, cards),
+            var random when random.StartsWith("random-") && Enum.TryParse<CardClass>(random[7..], true, out var heroClass) =>
+                RandomDeck.Build(cards, heroClass, playerName, format, (int)(seed % int.MaxValue)),
+            _ => DeckCode.ToPlayerSetup(name, cards, playerName),
+        };
 
     private static void PrintState(Game game)
     {
