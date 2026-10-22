@@ -127,6 +127,15 @@ public static class CardScripts
             ["knuckles"] = BuiltInScripts.Knuckles,
             ["seepingOozeling"] = BuiltInScripts.SeepingOozeling,
             ["crushingWalls"] = BuiltInScripts.CrushingWalls,
+            ["kingsbane"] = BuiltInScripts.Kingsbane,
+            ["doomerang"] = BuiltInScripts.Doomerang,
+            ["rollTheBones"] = BuiltInScripts.RollTheBones,
+            ["betrayal"] = BuiltInScripts.Betrayal,
+            ["mimicPod"] = BuiltInScripts.MimicPod,
+            ["thistleTea"] = BuiltInScripts.ThistleTea,
+            ["koboldIllusionist"] = BuiltInScripts.KoboldIllusionist,
+            ["bladeFlurry"] = BuiltInScripts.BladeFlurry,
+            ["etherealPeddler"] = BuiltInScripts.EtherealPeddler,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -563,6 +572,95 @@ internal static class BuiltInScripts
             return;
         ctx.Game.Destroy(board[0]);
         ctx.Game.Destroy(board[^1]);
+    }
+
+    /// <summary>Kingsbane: shuffle this weapon into your deck, keeping its attack bonuses and keywords.</summary>
+    public static void Kingsbane(EffectContext ctx)
+    {
+        if (ctx.Source is not Weapon weapon)
+            return;
+
+        var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, weapon.Definition);
+        card.BuffAttack = weapon.Attack - weapon.Definition.Attack;
+        card.ExtraKeywords = weapon.ExtraKeywords;
+    }
+
+    /// <summary>Doomerang: your weapon hits a minion, then returns to your hand.</summary>
+    public static void Doomerang(EffectContext ctx)
+    {
+        if (ctx.Controller.Weapon is not { } weapon || ctx.Target is not { } target)
+            return;
+
+        ctx.Game.DealDamage(weapon, target, weapon.Attack);
+        var definition = weapon.Definition;
+        ctx.Game.DestroyWeapon(ctx.Controller, triggerDeathrattle: false);
+        ctx.Game.AddToHand(ctx.Controller, definition);
+    }
+
+    /// <summary>Roll the Bones: draw a card; if it has Deathrattle, do it again.</summary>
+    public static void RollTheBones(EffectContext ctx)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var card = ctx.Game.DrawCard(ctx.Controller);
+            if (card is null || card.Definition.Deathrattle.Count == 0)
+                return;
+        }
+    }
+
+    /// <summary>Betrayal: an enemy minion deals its damage to the minions next to it.</summary>
+    public static void Betrayal(EffectContext ctx)
+    {
+        if (ctx.Target is not Minion traitor)
+            return;
+
+        foreach (var neighbour in Selectors.Resolve(Selector.AdjacentToTarget, ctx).ToList())
+            ctx.Game.DealDamage(traitor, neighbour, traitor.Attack);
+    }
+
+    /// <summary>Mimic Pod: draw a card and add a copy of it.</summary>
+    public static void MimicPod(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is { } card)
+            ctx.Game.AddToHand(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Thistle Tea: draw a card and add 2 copies of it.</summary>
+    public static void ThistleTea(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is not { } card)
+            return;
+        ctx.Game.AddToHand(ctx.Controller, card.Definition);
+        ctx.Game.AddToHand(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Kobold Illusionist: summon a 1/1 copy of a minion from your hand.</summary>
+    public static void KoboldIllusionist(EffectContext ctx)
+    {
+        var minions = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (minions.Count == 0)
+            return;
+        if (ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition, ctx.Position) is { } copy)
+            ctx.Game.SetStats(copy, 1, 1);
+    }
+
+    /// <summary>Blade Flurry: destroy your weapon and deal its damage to all enemy minions.</summary>
+    public static void BladeFlurry(EffectContext ctx)
+    {
+        if (ctx.Controller.Weapon is not { } weapon)
+            return;
+
+        var damage = weapon.Attack + ctx.Controller.SpellDamage;
+        ctx.Game.DestroyWeapon(ctx.Controller);
+        foreach (var minion in ctx.Controller.Opponent.Board.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, damage);
+    }
+
+    /// <summary>Ethereal Peddler: your cards from other classes (not Rogue) cost (2) less.</summary>
+    public static void EtherealPeddler(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.Where(c => c.Definition.Class is not (CardClass.Neutral or CardClass.Rogue)))
+            ctx.Game.ChangeCost(card, -2);
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

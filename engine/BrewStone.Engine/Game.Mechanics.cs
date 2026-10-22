@@ -242,6 +242,14 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        if (card.Definition.CastWhenDrawn && Phase == GamePhase.Playing)
+        {
+            player.Hand.Remove(card);
+            Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
+            RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null));
+            return card;
+        }
+
         if (Phase == GamePhase.Playing && Turn > 0)
             Fire(TriggerEvent.CardDrawn, card);
         return card;
@@ -595,11 +603,15 @@ public sealed partial class Game
     }
 
     /// <summary>Puts a new card into a random place in the deck.</summary>
-    public void ShuffleIntoDeck(Player player, CardDefinition definition)
+    public void ShuffleIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition);
+
+    /// <summary>Shuffles a new card into the deck and returns it (to give it bonuses, like Kingsbane).</summary>
+    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition)
     {
         var card = Register(new Card(NextId(), definition, player));
         player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
         Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
+        return card;
     }
 
     /// <summary>Gains mana crystals; empty ones fill up next turn. Capped at 10.</summary>
@@ -789,6 +801,9 @@ public sealed partial class Game
 
         // Like minions, the weapon keeps the card's id.
         var weapon = Register(new Weapon(card.Id, player, card.Definition));
+        weapon.Attack += card.BuffAttack;
+        weapon.Durability += card.BuffHealth;
+        weapon.ExtraKeywords = card.ExtraKeywords;
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
         RefreshAuras(); // "while you have a weapon"
@@ -803,7 +818,8 @@ public sealed partial class Game
             DestroyWeapon(weapon.Owner);
     }
 
-    public void DestroyWeapon(Player player)
+    /// <param name="triggerDeathrattle">False when the weapon leaves without breaking (Doomerang).</param>
+    public void DestroyWeapon(Player player, bool triggerDeathrattle = true)
     {
         if (player.Weapon is not { } weapon)
             return;
@@ -811,7 +827,8 @@ public sealed partial class Game
         player.Weapon = null;
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
         RefreshAuras();
-        Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
+        if (triggerDeathrattle)
+            Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
     }
 
     #endregion
@@ -819,8 +836,8 @@ public sealed partial class Game
     private static Keyword KeywordsOf(Entity? source) => source switch
     {
         Minion minion => minion.AllKeywords,
-        Hero hero => hero.Controller.Weapon?.Definition.Keywords ?? Keyword.None,
-        Weapon weapon => weapon.Definition.Keywords,
+        Hero hero => hero.Controller.Weapon?.Keywords ?? Keyword.None,
+        Weapon weapon => weapon.Keywords,
         Card card => card.Definition.Keywords,
         _ => Keyword.None,
     };

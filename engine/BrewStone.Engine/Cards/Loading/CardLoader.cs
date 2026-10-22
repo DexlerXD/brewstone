@@ -48,7 +48,7 @@ internal sealed class CardLoader
         "setStats", "doubleAttack", "buffHand", "replaceHeroPower", "resummon",
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
-        "loseImmune", "destroySecrets", "summonOneOf", "attack",
+        "loseImmune", "destroySecrets", "summonOneOf", "attack", "giveWeaponKeywords", "returnNextTurn", "addOneOf",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -196,6 +196,7 @@ internal sealed class CardLoader
             Triggers = triggers,
             Auras = auras,
             OnDiscard = onDiscard,
+            CastWhenDrawn = f.Bool("castWhenDrawn"),
             HandTriggers = handTriggers,
             DeckTriggers = deckTriggers,
             CostModifiers = costModifiers,
@@ -398,7 +399,13 @@ internal sealed class CardLoader
                 To = ParseSelector(f, "to", Selector.EnemyMinions),
                 If = condition,
             },
-            "damage" => new DamageEffect { Amount = f.Int("amount", required: true), To = To(f), If = condition },
+            "damage" => new DamageEffect
+            {
+                Amount = f.Int("amount", required: true),
+                To = To(f),
+                Per = f.Enum("per", CostCounter.None),
+                If = condition,
+            },
             "splitDamage" => new SplitDamageEffect
             {
                 Amount = f.Int("amount", required: true),
@@ -480,6 +487,7 @@ internal sealed class CardLoader
                 Where = Where(f),
                 Count = f.Int("count", 1),
                 Player = PlayerOf(f),
+                OpponentClass = f.Bool("opponentClass"),
                 If = condition,
             },
             "copyToHand" => new CopyToHandEffect
@@ -488,6 +496,9 @@ internal sealed class CardLoader
                 Player = PlayerOf(f),
                 Count = f.Int("count", 1),
                 Cost = f.Has("cost") ? f.Int("cost") : null,
+                CostChange = f.Int("costChange"),
+                Attack = f.Has("attack") ? f.Int("attack") : null,
+                Health = f.Has("health") ? f.Int("health") : null,
                 If = condition,
             },
             "shuffleIntoDeck" => new ShuffleIntoDeckEffect
@@ -533,6 +544,7 @@ internal sealed class CardLoader
                 CostChange = f.Int("costChange"),
                 BuffHealth = f.Int("buffHealth"),
                 Classes = f.EnumList<CardClass>("classes"),
+                OpponentClass = f.Bool("opponentClass"),
                 From = f.Enum("from", DiscoverSource.Pool),
                 Summon = f.Bool("summon"),
                 If = condition,
@@ -594,6 +606,9 @@ internal sealed class CardLoader
                 All = f.Bool("all"),
                 If = condition,
             },
+            "giveWeaponKeywords" => new GiveWeaponKeywordsEffect { Keywords = f.Keywords("keywords"), If = condition },
+            "returnNextTurn" => new ReturnNextTurnEffect { If = condition },
+            "addOneOf" => new AddOneOfEffect { Cards = f.StringList("cards"), Count = f.Int("count", 1), If = condition },
             "attack" => new ForceAttackEffect { To = ParseSelector(f, "to", Selector.EventSubject), If = condition },
             "grantKeywords" => new GrantKeywordsEffect { Keywords = f.Keywords("keywords"), Where = Where(f) ?? new Filter(), If = condition },
             "loseKeywords" => new LoseKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
@@ -761,6 +776,7 @@ internal sealed class CardLoader
             "playedThisTurn" => ParsePlayedThisTurn(f.Child(key)),
             "chance" => new ChanceCondition { Percent = f.Int(key) },
             "armor" => ParseRange(f.Child(key), (min, max) => new ArmorCondition { Min = min, Max = max }),
+            "weaponAttack" => ParseRange(f.Child(key), (min, max) => new WeaponAttackCondition { Min = min, Max = max }),
             "manaCrystals" => ParseRange(f.Child(key), (min, max) => new ManaCrystalsCondition { Min = min, Max = max }),
             "discardedThisGame" => ParseDiscarded(f.Child(key)),
             "control" or "enemyControls" => ParseControl(f.Child(key), key == "enemyControls"),

@@ -266,3 +266,16 @@ public sealed class AllCondition : Condition
 
     internal override bool UsesTarget => Conditions.Any(c => c.UsesTarget);
 }
+
+/// <summary>{"weaponAttack": { "min": 3 }}: your weapon's attack is in range (Luckydo Buccaneer). False without a weapon.</summary>
+public sealed class WeaponAttackCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.Weapon is { } weapon
+        && (Min is null || weapon.Attack >= Min)
+        && (Max is null || weapon.Attack <= Max);
+}

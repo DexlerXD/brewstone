@@ -59,6 +59,12 @@ public sealed class Player
 
     public int SecretsPlayedThisGame { get; internal set; }
 
+    /// <summary>Every card this player played from hand this game (Obsidian Shard).</summary>
+    public List<CardDefinition> CardsPlayedThisGame { get; } = new();
+
+    /// <summary>Cards that go into the hand at the start of this player's next turn (Headcrack).</summary>
+    public List<CardDefinition> CardsForNextTurn { get; } = new();
+
     /// <summary>
     /// Temporary cost changes for the player's next cards: "the next Secret you play this turn costs (0)"
     /// (Kirin Tor Mage), Preparation, Millhouse Manastorm.

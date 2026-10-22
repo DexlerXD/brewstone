@@ -114,6 +114,9 @@ public sealed record CardDefinition
     /// <summary>Triggers that work while the card is in its owner's hand (Spellstones).</summary>
     public IReadOnlyList<TriggerSpec> HandTriggers { get; init; } = Array.Empty<TriggerSpec>();
 
+    /// <summary>The card is cast as soon as it is drawn (Spider Ambush!).</summary>
+    public bool CastWhenDrawn { get; init; }
+
     /// <summary>Triggers that work while the card is in its owner's deck (Patches the Pirate).</summary>
     public IReadOnlyList<TriggerSpec> DeckTriggers { get; init; } = Array.Empty<TriggerSpec>();
 
@@ -228,6 +231,12 @@ public enum CostCounter
 
     /// <summary>The attack of the minion the effect comes from (Rat Pack).</summary>
     SelfAttack,
+
+    /// <summary>Other cards you played this turn (Edwin VanCleef).</summary>
+    CardsPlayedThisTurn,
+
+    /// <summary>Cards from another class you played this game (Obsidian Shard).</summary>
+    OtherClassCardsPlayed,
 }
 
 /// <summary>

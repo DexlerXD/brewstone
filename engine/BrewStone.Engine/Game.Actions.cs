@@ -110,6 +110,7 @@ public sealed partial class Game
 
         // Added after the card resolves, so "Combo" means "you played another card before this one".
         player.CardsPlayedThisTurn.Add(definition);
+        player.CardsPlayedThisGame.Add(definition);
 
         Settle();
         return ActionResult.Ok();

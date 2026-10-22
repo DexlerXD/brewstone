@@ -283,6 +283,9 @@ public sealed partial class Game
             return;
 
         DrawCard(player);
+        foreach (var delayed in player.CardsForNextTurn.ToList())
+            AddToHand(player, delayed);
+        player.CardsForNextTurn.Clear();
         Settle();
     }
 

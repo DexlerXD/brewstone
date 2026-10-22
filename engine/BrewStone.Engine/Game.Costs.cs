@@ -94,6 +94,9 @@ public sealed partial class Game
         CostCounter.SpellsCastThisGame => where is null ? owner.SpellsCastThisGame : owner.SpellsCast.Count(where.Matches),
         CostCounter.SecretsPlayedThisGame => owner.SecretsPlayedThisGame,
         CostCounter.SelfAttack => (self as Character)?.Attack ?? 0,
+        CostCounter.CardsPlayedThisTurn => owner.CardsPlayedThisTurn.Count,
+        CostCounter.OtherClassCardsPlayed => owner.CardsPlayedThisGame.Count(c =>
+            c.Class != CardClass.Neutral && c.Class != owner.Hero.Definition.Class),
         CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,
         CostCounter.WeaponDurability => owner.Weapon?.Durability ?? 0,
         CostCounter.EnemyMinions => owner.Opponent.Board.Count(m => where is null || where.Matches(m)),

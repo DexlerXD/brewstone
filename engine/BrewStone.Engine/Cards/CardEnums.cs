@@ -136,6 +136,9 @@ public enum Selector
     /// <summary>The minions next to the chosen target (Meteor, Explosive Shot).</summary>
     AdjacentToTarget,
 
+    /// <summary>During an attack: the minions next to the attacker (Sudden Betrayal).</summary>
+    AdjacentToAttacker,
+
     /// <summary>During an attack: the minions next to the defender (Cave Hydra).</summary>
     AdjacentToDefender,
 
