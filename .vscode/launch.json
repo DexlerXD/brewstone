@@ -7,7 +7,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             "program": "${config:godotTools.editorPath.godot4}",
-            "args": ["--path", "${workspaceFolder}/game"],
+            "args": ["--path", "${workspaceFolder}/client"],
             "cwd": "${workspaceFolder}",
             "stopAtEntry": false,
             "envFile": "${workspaceFolder}/.env",

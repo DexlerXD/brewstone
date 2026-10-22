@@ -1,6 +1,6 @@
 ﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio 2012
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BrewStone", "game\BrewStone.csproj", "{39B84E5E-841D-4CCC-8890-42F18ACC1342}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BrewStone", "client\BrewStone.csproj", "{39B84E5E-841D-4CCC-8890-42F18ACC1342}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "engine", "engine", "{A769D613-6051-4782-B66D-7D81AD6031A5}"
 EndProject
