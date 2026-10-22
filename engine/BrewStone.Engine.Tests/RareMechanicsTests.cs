@@ -83,6 +83,16 @@ public class RareMechanicsTests
         { "id": "T_FORGER", "name": "Smith", "type": "minion", "cost": 5, "attack": 4, "health": 6, "auras": [ { "weaponAttack": 2, "while": "damaged" } ] },
         { "id": "T_BIG_SPELL", "name": "Big Spell", "type": "spell", "cost": 1, "target": "anyMinion",
           "effects": [ { "do": "buff", "attack": 2, "health": 2, "to": "target" } ] },
+        { "id": "T_STONE_1", "name": "Small Stone", "type": "spell", "cost": 1, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 2, "to": "target" } ],
+          "handTriggers": [ { "on": "armorGained", "effects": [ { "do": "transformInHand", "card": "T_STONE_2", "after": 3, "byAmount": true } ] } ] },
+        { "id": "T_STONE_2", "name": "Stone", "type": "spell", "cost": 1, "collectible": false, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 4, "to": "target" } ],
+          "handTriggers": [ { "on": "armorGained", "effects": [ { "do": "transformInHand", "card": "T_STONE_3", "after": 3, "byAmount": true } ] } ] },
+        { "id": "T_STONE_3", "name": "Big Stone", "type": "spell", "cost": 1, "collectible": false, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
+        { "id": "T_DOUBLE_ARMOR", "name": "Double Armor", "type": "spell", "cost": 1,
+          "effects": [ { "do": "gainArmor", "amount": 2 }, { "do": "gainArmor", "amount": 2 } ] },
         { "id": "T_FLAME", "name": "Flame", "type": "spell", "cost": 4, "target": "anyCharacter",
           "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
         { "id": "T_TWIN_SOUL", "name": "Twin Soul", "type": "minion", "cost": 7, "attack": 1, "health": 1,
@@ -574,6 +584,80 @@ public class RareMechanicsTests
         var twin = game.P1().Board.Single(m => m.Definition.Id == "T_TWIN_SOUL");
         Assert.Equal(5, twin.Attack);
         Assert.Equal(5, twin.Health);
+    }
+
+    #endregion
+
+    #region Fixes found in play
+
+    [Fact]
+    public void Spellstone_UpgradesThroughEveryStage()
+    {
+        var game = Start();
+        var stone = game.Give(game.P1(), Card("T_STONE_1"));
+        game.GainArmor(game.P1(), 2);
+        game.Settle();
+        Assert.Equal("T_STONE_1", Assert.Single(game.P1().Hand).Definition.Id);
+
+        game.GainArmor(game.P1(), 1);
+        game.Settle();
+        Assert.Equal("T_STONE_2", Assert.Single(game.P1().Hand).Definition.Id);
+
+        game.GainArmor(game.P1(), 3);
+        game.Settle();
+        Assert.Equal("T_STONE_3", Assert.Single(game.P1().Hand).Definition.Id);
+    }
+
+    [Fact]
+    public void Spellstone_BigGainSkipsAStage_AndQueuedGainsAllCount()
+    {
+        var game = Start();
+        game.Give(game.P1(), Card("T_STONE_1"));
+        game.GainArmor(game.P1(), 6);
+        game.Settle();
+        Assert.Equal("T_STONE_3", Assert.Single(game.P1().Hand).Definition.Id);
+
+        game.P1().Hand.Clear();
+        game.Give(game.P1(), Card("T_STONE_1"));
+        game.Play(Card("T_DOUBLE_ARMOR")).AssertOk();  // two gains of 2 before the triggers resolve
+        Assert.Equal("T_STONE_2", Assert.Single(game.P1().Hand).Definition.Id);
+        Assert.Equal(1, game.P1().Hand[0].Progress);
+    }
+
+    [Fact]
+    public void SummoningHeroPower_NeedsASpaceOnTheBoard()
+    {
+        var game = Start();
+        game.ReplaceHeroPower(game.P1(), TestCards.Database.Get("T_HP_RECRUIT"));
+        for (var i = 0; i < 7; i++)
+            game.PutOnBoard(game.P1(), TestCards.Mote);
+        game.P1().SetMana(10);
+
+        game.UseHeroPower().AssertFails("board is full");
+        Assert.False(BrewStone.Engine.Hosting.GameView.Build(game, 0, false).Players[0].HeroPower.Usable);
+
+        game.Destroy(game.P1().Board[0]);
+        game.Settle();
+        game.UseHeroPower().AssertOk();
+    }
+
+    [Fact]
+    public void UnidentifiedCards_AreIdentifiedWhenDrawnInTheMulligan()
+    {
+        var deck = TestGame.Motes(4).Concat(Enumerable.Repeat(Card("T_MYSTERY"), 26));
+        var game = new Game(new GameSetup
+        {
+            First = new PlayerSetup { Name = "P1", Hero = TestCards.MageHero, Deck = deck.ToList() },
+            Second = new PlayerSetup { Name = "P2", Hero = TestCards.WarlockHero, Deck = TestGame.Motes(30).ToList() },
+            ShuffleDecks = false,
+            Cards = Cards,
+            CoinId = TestCards.CoinId,
+            Choices = new ScriptedChoices { OnMulligan = (player, hand) => player.Index == 0 ? hand.Select(c => c.Id) : Array.Empty<int>() },
+        });
+        game.Start();
+
+        Assert.DoesNotContain(game.P1().Hand, c => c.Definition.Id == "T_MYSTERY");
+        Assert.Contains(game.P1().Hand, c => c.Definition.Id == "T_BOX_ARMOR");
     }
 
     #endregion

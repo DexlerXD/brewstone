@@ -181,7 +181,7 @@ public sealed class ExtraTurnEffect : EffectSpec
     }
 }
 
-/// <summary>{"do": "setHeroPowerCost", "cost": 1} — for the rest of the game (Raza the Chained).</summary>
+/// <summary>{"do": "setHeroPowerCost", "cost": 0} — for the rest of the game (Raza the Chained).</summary>
 public sealed class SetHeroPowerCostEffect : EffectSpec
 {
     public int Cost { get; init; }

@@ -126,7 +126,8 @@ internal static class RandomGame
                 moves.Add(g => g.Attack(attacker.Id, defender.Id));
         }
 
-        if (!player.HeroPowerUsedThisTurn && player.Mana >= player.HeroPower.Cost)
+        if (!player.HeroPowerUsedThisTurn && player.Mana >= player.HeroPower.Cost
+            && !(Game.NeedsBoardSpace(player.HeroPower) && player.IsBoardFull))
         {
             var targets = TargetsFor(game, player.HeroPower, player);
             if (player.HeroPower.Target == TargetType.None)

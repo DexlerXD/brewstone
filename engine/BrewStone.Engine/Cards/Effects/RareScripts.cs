@@ -696,9 +696,12 @@ internal static partial class BuiltInScripts
         if (opponent.StartingDeck.Count == 0)
             return;
 
+        // The right card started in their deck; the other two are cards of their class that
+        // neither started in the deck nor are in it now (so a card shuffled in later can't be a decoy).
         var real = game.Rng.Pick(opponent.StartingDeck);
+        var known = opponent.StartingDeck.Concat(opponent.Deck.Select(c => c.Definition)).Select(c => c.Id).ToHashSet();
         var fakes = ClassPool(ctx, null, opponent.Hero.Definition.Class)
-            .Where(c => opponent.StartingDeck.All(d => d.Id != c.Id))
+            .Where(c => !known.Contains(c.Id) && c.Id != real.Id)
             .ToList();
         var options = Pick(game, fakes, 2);
         options.Insert(game.Rng.Next(options.Count + 1), real);
