@@ -1,4 +1,5 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
 
@@ -40,18 +41,35 @@ public sealed partial class Game
         player.Hand.Remove(card);
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
-        if (definition.Type == CardType.Minion)
+        switch (definition.Type)
         {
-            var boardPosition = Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count);
-            var minion = SummonFromCard(card, boardPosition);
-            definition.OnPlay?.Invoke(new EffectContext(this, player, minion, target));
-        }
-        else
-        {
-            definition.OnPlay?.Invoke(new EffectContext(this, player, card, target));
+            case CardType.Minion:
+            {
+                var boardPosition = Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count);
+                var minion = SummonFromCard(card, boardPosition);
+                RunEffects(definition.OnPlay, new EffectContext(this, player, minion, target));
+                break;
+            }
+            case CardType.Weapon:
+            {
+                var weapon = EquipWeapon(card);
+                RunEffects(definition.OnPlay, new EffectContext(this, player, weapon, target));
+                break;
+            }
+            case CardType.Spell:
+            {
+                // "Whenever you cast a spell" triggers resolve before the spell itself.
+                Fire(TriggerEvent.SpellCast, card);
+                ResolvePending();
+                RunEffects(definition.OnPlay, new EffectContext(this, player, card, target));
+                Fire(TriggerEvent.AfterSpellCast, card);
+                break;
+            }
+            default:
+                throw new InvalidOperationException($"Can't play a card of type {definition.Type}.");
         }
 
-        ProcessDeaths();
+        Settle();
         return ActionResult.Ok();
     }
 
@@ -69,8 +87,10 @@ public sealed partial class Game
         {
             return attacker switch
             {
+                { IsFrozen: true } => ActionResult.Fail("That character is frozen."),
                 { Attack: <= 0 } => ActionResult.Fail("That character has no attack."),
-                { AttacksThisTurn: > 0 } => ActionResult.Fail("That character has already attacked this turn."),
+                _ when attacker.AttacksThisTurn >= attacker.MaxAttacksPerTurn =>
+                    ActionResult.Fail("That character has already attacked this turn."),
                 Minion { IsSummoningSick: true } => ActionResult.Fail("That minion can't attack this turn."),
                 _ => ActionResult.Fail("That character can't attack."),
             };
@@ -82,22 +102,30 @@ public sealed partial class Game
 
         if (!GetValidAttackTargets(attacker).Contains(defender))
         {
-            return defender.Controller.Board.Any(m => m.HasTaunt && !m.IsMortallyWounded)
+            if (defender.HasStealth)
+                return ActionResult.Fail("You can't attack a minion with Stealth.");
+
+            return defender.Controller.Board.Any(m => m.HasTaunt && !m.HasStealth && !m.IsMortallyWounded)
                 ? ActionResult.Fail("A minion with Taunt is in the way.")
                 : ActionResult.Fail("Invalid attack target.");
         }
 
         attacker.AttacksThisTurn++;
+        if (attacker is Minion { HasStealth: true } sneaky)
+            RemoveStealth(sneaky);
         Raise(new AttackDeclared(attacker.Id, defender.Id));
 
         // Combat damage is simultaneous: read both values before dealing any.
-        // A defending hero has 0 attack (weapons only count on your own turn).
+        // A defending hero deals no damage (weapons only count on your own turn).
         var damageToDefender = attacker.Attack;
         var damageToAttacker = defender is Hero ? 0 : defender.Attack;
         DealDamage(attacker, defender, damageToDefender);
         DealDamage(defender, attacker, damageToAttacker);
 
-        ProcessDeaths();
+        if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
+            LoseDurability(weapon);
+
+        Settle();
         return ActionResult.Ok();
     }
 
@@ -121,9 +149,9 @@ public sealed partial class Game
         player.Mana -= heroPower.Cost;
         player.HeroPowerUsedThisTurn = true;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
-        heroPower.OnPlay?.Invoke(new EffectContext(this, player, player.Hero, target));
+        RunEffects(heroPower.OnPlay, new EffectContext(this, player, player.Hero, target));
 
-        ProcessDeaths();
+        Settle();
         return ActionResult.Ok();
     }
 
@@ -132,8 +160,11 @@ public sealed partial class Game
         if (!IsPlaying(out var notPlaying))
             return notPlaying;
 
-        Raise(new TurnEnded(CurrentPlayer.Index));
-        StartTurn(CurrentPlayer.Opponent);
+        var player = CurrentPlayer;
+        FinishTurn(player);
+        if (Phase == GamePhase.Playing)
+            StartTurn(player.Opponent);
+
         return ActionResult.Ok();
     }
 
@@ -155,15 +186,15 @@ public sealed partial class Game
         var player = card.Owner;
         var definition = card.Definition;
 
-        if (definition.Type == CardType.HeroPower)
-            return ActionResult.Fail("Hero Powers can't be played from hand.");
+        if (definition.Type is CardType.HeroPower or CardType.Hero)
+            return ActionResult.Fail("That card can't be played from hand.");
         if (card.Cost > player.Mana)
             return ActionResult.Fail("Not enough mana.");
         if (definition.Type == CardType.Minion && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
 
         // Targeted spells need a target to exist; battlecries just fizzle without one.
-        if (definition.Type != CardType.Minion
+        if (definition.Type == CardType.Spell
             && definition.Target != TargetType.None
             && GetValidTargets(definition.Target, player).Count == 0)
             return ActionResult.Fail("There are no valid targets.");
@@ -186,7 +217,7 @@ public sealed partial class Game
         if (validTargets.Count == 0)
         {
             // A battlecry with nothing to target is simply skipped, like in Hearthstone.
-            if (definition.Type == CardType.Minion && targetId is null)
+            if (definition.Type is CardType.Minion or CardType.Weapon && targetId is null)
                 return ActionResult.Ok();
 
             return ActionResult.Fail("There are no valid targets.");
@@ -196,9 +227,12 @@ public sealed partial class Game
             return ActionResult.Fail("Choose a target.");
 
         target = validTargets.FirstOrDefault(c => c.Id == targetId);
-        return target is null
-            ? ActionResult.Fail("Invalid target.")
-            : ActionResult.Ok();
+        if (target is not null)
+            return ActionResult.Ok();
+
+        return GetEntity<Minion>(targetId.Value) is { HasStealth: true } stealthed && stealthed.Controller != controller
+            ? ActionResult.Fail("You can't target a minion with Stealth.")
+            : ActionResult.Fail("Invalid target.");
     }
 
     private bool IsPlaying(out ActionResult failure)
@@ -218,4 +252,10 @@ public sealed partial class Game
         Minion minion => minion.Controller.Board.Contains(minion),
         _ => false,
     };
+
+    private static void RunEffects(IReadOnlyList<EffectSpec> effects, EffectContext context)
+    {
+        foreach (var effect in effects)
+            effect.Execute(context);
+    }
 }

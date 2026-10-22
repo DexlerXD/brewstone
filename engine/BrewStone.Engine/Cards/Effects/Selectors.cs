@@ -1,0 +1,67 @@
+using BrewStone.Engine.Entities;
+
+namespace BrewStone.Engine.Cards.Effects;
+
+internal static class Selectors
+{
+    /// <summary>
+    /// Characters a selector points to right now. Area effects include characters
+    /// that are already mortally wounded (like in Hearthstone), random picks don't.
+    /// </summary>
+    public static IReadOnlyList<Character> Resolve(Selector selector, EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var me = ctx.Controller;
+        var enemy = me.Opponent;
+        var self = ctx.Source as Character;
+
+        return selector switch
+        {
+            Selector.Target => ctx.Target is { } target ? new[] { target } : Array.Empty<Character>(),
+            Selector.Self => new[] { self ?? me.Hero },
+            Selector.EventSubject => ctx.EventSubject is Character subject
+                ? new[] { subject }
+                : Array.Empty<Character>(),
+            Selector.FriendlyHero => new Character[] { me.Hero },
+            Selector.EnemyHero => new Character[] { enemy.Hero },
+            Selector.AllCharacters => game.AllCharacters.ToList(),
+            Selector.AllMinions => game.AllMinions.ToList<Character>(),
+            Selector.AllOtherMinions => game.AllMinions.Where(m => m != self).ToList<Character>(),
+            Selector.EnemyCharacters => enemy.Characters.ToList(),
+            Selector.EnemyMinions => enemy.Board.ToList<Character>(),
+            Selector.FriendlyCharacters => me.Characters.ToList(),
+            Selector.FriendlyMinions => me.Board.ToList<Character>(),
+            Selector.OtherFriendlyMinions => me.Board.Where(m => m != self).ToList<Character>(),
+            Selector.Adjacent => Adjacent(self as Minion),
+            Selector.RandomEnemyMinion => PickRandom(game, enemy.Board),
+            Selector.RandomEnemyCharacter => PickRandom(game, enemy.Characters),
+            Selector.RandomFriendlyMinion => PickRandom(game, me.Board),
+            Selector.RandomOtherFriendlyMinion => PickRandom(game, me.Board.Where(m => m != self)),
+            _ => throw new ArgumentOutOfRangeException(nameof(selector)),
+        };
+    }
+
+    private static IReadOnlyList<Character> Adjacent(Minion? minion)
+    {
+        if (minion is null)
+            return Array.Empty<Character>();
+
+        var board = minion.Controller.Board;
+        var index = board.IndexOf(minion);
+        if (index < 0)
+            return Array.Empty<Character>();
+
+        var result = new List<Character>(2);
+        if (index > 0)
+            result.Add(board[index - 1]);
+        if (index < board.Count - 1)
+            result.Add(board[index + 1]);
+        return result;
+    }
+
+    private static IReadOnlyList<Character> PickRandom(Game game, IEnumerable<Character> candidates)
+    {
+        var alive = candidates.Where(c => !c.IsMortallyWounded).ToList();
+        return alive.Count == 0 ? Array.Empty<Character>() : new[] { game.Rng.Pick(alive) };
+    }
+}

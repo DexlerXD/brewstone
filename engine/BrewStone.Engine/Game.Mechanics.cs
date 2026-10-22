@@ -11,14 +11,139 @@ namespace BrewStone.Engine;
 /// </summary>
 public sealed partial class Game
 {
-    public void DealDamage(Entity? source, Character target, int amount)
+    #region Damage and healing
+
+    /// <summary>
+    /// Deals damage, applying Divine Shield, armor and the source's
+    /// Poisonous / Lifesteal / Freeze. Returns the damage actually dealt.
+    /// </summary>
+    public int DealDamage(Entity? source, Character target, int amount)
+    {
+        if (amount <= 0)
+            return 0;
+
+        if (target is Minion minion && minion.HasKeyword(Keyword.DivineShield))
+        {
+            minion.Keywords &= ~Keyword.DivineShield;
+            Raise(new DivineShieldLost(minion.Id));
+            return 0;
+        }
+
+        var toHealth = amount;
+        if (target is Hero hero && hero.Armor > 0)
+        {
+            var absorbed = Math.Min(hero.Armor, amount);
+            hero.Armor -= absorbed;
+            toHealth -= absorbed;
+        }
+
+        target.Damage += toHealth;
+        Raise(new DamageDealt(source?.Id, target.Id, amount));
+
+        var keywords = KeywordsOf(source);
+        if (keywords.HasFlag(Keyword.Poisonous) && target is Minion)
+            target.IsPendingDestroy = true;
+        if (keywords.HasFlag(Keyword.Lifesteal) && ControllerOf(source) is { } healer)
+            Heal(source, healer.Hero, amount);
+        if (keywords.HasFlag(Keyword.Freeze))
+            Freeze(target);
+        if (source is Minion { HasStealth: true } stealthed)
+            RemoveStealth(stealthed);
+
+        Fire(TriggerEvent.DamageTaken, target);
+        return amount;
+    }
+
+    /// <summary>Restores health, up to the maximum. Returns the amount actually healed.</summary>
+    public int Heal(Entity? source, Character target, int amount)
+    {
+        var healed = Math.Min(amount, target.Damage);
+        if (healed <= 0)
+            return 0;
+
+        target.Damage -= healed;
+        Raise(new Healed(source?.Id, target.Id, healed));
+        return healed;
+    }
+
+    public void GainArmor(Player player, int amount)
     {
         if (amount <= 0)
             return;
 
-        target.Damage += amount;
-        Raise(new DamageDealt(source?.Id, target.Id, amount));
+        player.Hero.Armor += amount;
+        Raise(new ArmorGained(player.Index, amount));
     }
+
+    /// <summary>Marks a character for destruction; it dies at the next death check.</summary>
+    public void Destroy(Character target) => target.IsPendingDestroy = true;
+
+    #endregion
+
+    #region Stats and keywords
+
+    /// <summary>
+    /// Changes attack/health. "This turn" buffs only give attack until the end of the turn.
+    /// </summary>
+    public void Buff(Character target, int attack, int health, bool thisTurn = false)
+    {
+        if (thisTurn)
+        {
+            target.TemporaryAttack += attack;
+            health = 0;
+        }
+        else
+        {
+            target.BuffAttack += attack;
+            target.BuffHealth += health;
+        }
+
+        Raise(new CharacterBuffed(target.Id, attack, health, thisTurn));
+    }
+
+    public void GiveKeywords(Minion minion, Keyword keywords)
+    {
+        minion.Keywords |= keywords;
+        Raise(new KeywordsGained(minion.Id, keywords.ToString()));
+    }
+
+    public void Freeze(Character target)
+    {
+        target.IsFrozen = true;
+        target.FrozenOnTurn = Turn;
+        Raise(new CharacterFrozen(target.Id));
+    }
+
+    /// <summary>
+    /// Removes all card text and enchantments: keywords, buffs, freeze,
+    /// triggers, auras, deathrattle and spell damage.
+    /// </summary>
+    public void Silence(Minion minion)
+    {
+        var lostHealth = minion.BuffHealth;
+        minion.BuffAttack = 0;
+        minion.BuffHealth = 0;
+        minion.TemporaryAttack = 0;
+        if (lostHealth > 0)
+            minion.Damage = Math.Max(0, minion.Damage - lostHealth);
+
+        minion.Keywords = Keyword.None;
+        minion.IsFrozen = false;
+        minion.IsSilenced = true;
+        Raise(new MinionSilenced(minion.Id));
+
+        RefreshAuras();
+    }
+
+    private void RemoveStealth(Minion minion)
+    {
+        minion.Keywords &= ~Keyword.Stealth;
+        Raise(new StealthLost(minion.Id));
+    }
+
+    #endregion
+
+    #region Cards
 
     /// <summary>
     /// Draws the top card. An empty deck deals fatigue damage instead,
@@ -83,6 +208,10 @@ public sealed partial class Game
         Raise(new ManaGained(player.Index, player.Mana - before));
     }
 
+    #endregion
+
+    #region Minions
+
     /// <summary>Summons a new minion that wasn't played from hand (tokens etc.).</summary>
     public Minion? Summon(Player player, CardDefinition definition, int? position = null)
     {
@@ -101,48 +230,67 @@ public sealed partial class Game
         var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
         player.Board.Insert(position, minion);
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
+
+        RefreshAuras();
+        Fire(TriggerEvent.MinionSummoned, minion);
         return minion;
     }
 
-    /// <summary>
-    /// Removes everything that is mortally wounded and checks for the end of the game.
-    /// Runs after every complete action, like Hearthstone's death phase.
-    /// </summary>
-    internal void ProcessDeaths()
+    #endregion
+
+    #region Weapons
+
+    /// <summary>Equips a new weapon, destroying the old one.</summary>
+    public Weapon EquipWeapon(Player player, CardDefinition definition) =>
+        EquipWeapon(Register(new Card(NextId(), definition, player)));
+
+    private Weapon EquipWeapon(Card card)
     {
-        if (Phase != GamePhase.Playing)
-            return;
+        var player = card.Owner;
+        if (player.Weapon is not null)
+            DestroyWeapon(player);
 
-        // Loop because deathrattles (later) can kill more minions.
-        while (true)
-        {
-            var dead = AllMinions
-                .Where(m => m.IsMortallyWounded)
-                .OrderBy(m => m.PlayOrder)
-                .ToList();
-
-            if (dead.Count == 0)
-                break;
-
-            foreach (var minion in dead)
-            {
-                minion.Controller.Board.Remove(minion);
-                Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
-            }
-        }
-
-        var firstDead = Players[0].Hero.IsMortallyWounded;
-        var secondDead = Players[1].Hero.IsMortallyWounded;
-        if (!firstDead && !secondDead)
-            return;
-
-        Phase = GamePhase.Over;
-        Winner = (firstDead, secondDead) switch
-        {
-            (true, true) => null,
-            (true, false) => Players[1],
-            _ => Players[0],
-        };
-        Raise(new GameOver(Winner?.Index));
+        // Like minions, the weapon keeps the card's id.
+        var weapon = Register(new Weapon(card.Id, player, card.Definition));
+        player.Weapon = weapon;
+        Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
+        return weapon;
     }
+
+    private void LoseDurability(Weapon weapon)
+    {
+        weapon.Durability--;
+        Raise(new WeaponDurabilityLost(weapon.Id, weapon.Durability));
+        if (weapon.Durability <= 0)
+            DestroyWeapon(weapon.Owner);
+    }
+
+    public void DestroyWeapon(Player player)
+    {
+        if (player.Weapon is not { } weapon)
+            return;
+
+        player.Weapon = null;
+        Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
+        Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
+    }
+
+    #endregion
+
+    private static Keyword KeywordsOf(Entity? source) => source switch
+    {
+        Minion minion => minion.Keywords,
+        Hero hero => hero.Controller.Weapon?.Definition.Keywords ?? Keyword.None,
+        Weapon weapon => weapon.Definition.Keywords,
+        Card card => card.Definition.Keywords,
+        _ => Keyword.None,
+    };
+
+    private static Player? ControllerOf(Entity? entity) => entity switch
+    {
+        Character character => character.Controller,
+        Card card => card.Owner,
+        Weapon weapon => weapon.Owner,
+        _ => null,
+    };
 }

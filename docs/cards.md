@@ -1,0 +1,146 @@
+# Формат карт
+
+Карты описываются в JSON. Встроенные наборы лежат в
+`engine/BrewStone.Engine/Data/Cards/` и вшиваются в движок. Свои карты можно
+положить в любую папку и загрузить:
+
+```csharp
+var cards = CardDatabase.Default.WithDirectory("my-cards");
+var game = new Game(new GameSetup { ..., Cards = cards });
+```
+
+В консольном клиенте: `dotnet run --project engine/BrewStone.Cli -- --cards my-cards`.
+
+Загрузчик проверяет всё сразу и пишет понятные ошибки, например
+`my.json: T1 (Ember Imp): battlecry[0]: unknown field 'ammount'`.
+В файлах можно писать комментарии `//` и оставлять висячие запятые.
+
+## Файл
+
+```json
+{
+  "set": "MYSET",
+  "cards": [ { ... }, { ... } ]
+}
+```
+
+Карты могут ссылаться друг на друга между файлами (например, `summon` токена
+из другого файла). Id должны быть уникальными; для настоящих карт Hearthstone
+используем id из HearthstoneJSON (`CS2_029`).
+
+## Поля карты
+
+| Поле | Для каких карт | Описание |
+|---|---|---|
+| `id`, `name`, `type` | все | обязательные. `type`: `minion`, `spell`, `weapon`, `heroPower`, `hero` |
+| `cost` | все | стоимость |
+| `class` | все | `neutral` (по умолчанию), `mage`, `warlock`, ... |
+| `attack`, `health` | существа | |
+| `health` | герои | здоровье героя |
+| `attack`, `durability` | оружие | |
+| `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze` |
+| `spellDamage` | существа | +N к урону заклинаний |
+| `text` | все | текст для показа игроку, на правила не влияет |
+| `collectible` | все | `false` для токенов, сил героя, героев |
+| `target` | заклинания, силы героя, боевые кличи | кого выбирает игрок: `anyCharacter`, `anyMinion`, `enemyCharacter`, `enemyMinion`, `friendlyCharacter`, `friendlyMinion` |
+| `effects` | заклинания, силы героя | список действий |
+| `battlecry` | существа, оружие | список действий при розыгрыше из руки |
+| `deathrattle` | существа, оружие | список действий при смерти |
+| `triggers` | существа, оружие | см. ниже |
+| `auras` | существа | см. ниже |
+| `heroPower` | герои | id силы героя |
+
+Если у карты есть `target`, хотя бы одно действие должно использовать `"to": "target"`,
+и наоборот: загрузчик проверит. Боевой клич без доступных целей просто не срабатывает,
+а заклинание без целей нельзя разыграть.
+
+## Действия
+
+Каждое действие — объект с полем `do`. Любому действию можно добавить условие `"if"`.
+
+| `do` | Поля | Пример |
+|---|---|---|
+| `damage` | `amount`, `to` | `{ "do": "damage", "amount": 6, "to": "target" }` |
+| `splitDamage` | `amount`, `among` | Arcane Missiles: `{ "do": "splitDamage", "amount": 3, "among": "enemyCharacters" }` |
+| `heal` | `amount`, `to` | |
+| `destroy` | `to` | |
+| `buff` | `attack`, `health`, `to`, `thisTurn` | `thisTurn: true` — атака только до конца хода |
+| `giveKeywords` | `keywords`, `to` | `{ "do": "giveKeywords", "keywords": ["taunt"], "to": "target" }` |
+| `freeze` | `to` | |
+| `silence` | `to` | |
+| `draw` | `count`, `player` | |
+| `discard` | `count`, `player` | случайные карты |
+| `gainMana` | `amount`, `player` | мана только на этот ход |
+| `gainArmor` | `amount`, `player` | |
+| `summon` | `card`, `count`, `player` | клич ставит справа от существа, предсмертный хрип — на его место |
+| `addToHand` | `card`, `count`, `player` | |
+| `equipWeapon` | `card` | |
+| `script` | `name` | код на C# для уникальных карт, см. `CardScripts` |
+
+Урон от заклинаний (`damage`, `splitDamage` у карт типа `spell`) автоматически
+усиливается Spell Damage.
+
+**`to` / `among`** — на кого действует:
+`target` (выбранная цель, по умолчанию), `self` (само существо или герой
+заклинателя), `eventSubject` (в триггере — тот, с кем случилось событие),
+`friendlyHero`, `enemyHero`, `allCharacters`, `allMinions`, `allOtherMinions`,
+`enemyCharacters`, `enemyMinions`, `friendlyCharacters`, `friendlyMinions`,
+`otherFriendlyMinions`, `adjacent`, `randomEnemyMinion`, `randomEnemyCharacter`,
+`randomFriendlyMinion`, `randomOtherFriendlyMinion`.
+
+**`player`** — `friendly` (по умолчанию), `enemy`, `both`.
+
+**`if`** — пока есть одно условие: `targetDied` (Mortal Coil).
+
+## Триггеры
+
+```json
+"triggers": [
+  { "on": "damageTaken", "scope": "self", "effects": [ { "do": "draw" } ] }
+]
+```
+
+`on`: `turnStart`, `turnEnd`, `minionSummoned`, `minionDied`,
+`spellCast` (до розыгрыша заклинания, как Mana Wyrm), `afterSpellCast`,
+`damageTaken`.
+
+`scope` — чьи события слушать (по умолчанию `friendly`): `self`, `friendly`,
+`otherFriendly`, `enemy`, `any`, `otherAny`, а также варианты только для
+существ: `friendlyMinion`, `otherFriendlyMinion`, `enemyMinion`, `anyMinion`.
+Для `turnStart`/`turnEnd` `friendly` означает «в начале/конце вашего хода».
+
+Триггеры и предсмертные хрипы выполняются по очереди после текущего действия,
+как в Hearthstone: Knife Juggler бросает нож уже после боевого клича.
+
+## Ауры
+
+```json
+"auras": [ { "attack": 1, "health": 0, "to": "otherFriendlyMinions" } ]
+```
+
+Аура действует, пока существо на столе и не под немотой. Случайные селекторы
+и `target` в аурах нельзя. Когда аура со здоровьем пропадает, текущее здоровье
+сохраняется, если помещается в новый максимум.
+
+## Примеры
+
+Существо с клич-целью:
+
+```json
+{ "id": "EX1_019", "name": "Shattered Sun Cleric", "type": "minion", "cost": 3, "attack": 3, "health": 2,
+  "text": "Battlecry: Give a friendly minion +1/+1.", "target": "friendlyMinion",
+  "battlecry": [ { "do": "buff", "attack": 1, "health": 1, "to": "target" } ] }
+```
+
+Заклинание с условием:
+
+```json
+{ "id": "EX1_302", "name": "Mortal Coil", "type": "spell", "class": "warlock", "cost": 1,
+  "target": "anyMinion",
+  "effects": [
+    { "do": "damage", "amount": 1, "to": "target" },
+    { "do": "draw", "if": "targetDied" }
+  ] }
+```
+
+Больше примеров — во встроенных наборах.

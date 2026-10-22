@@ -40,7 +40,7 @@ public class DeterminismTests
     [Fact]
     public void RandomGames_KeepInvariants()
     {
-        for (ulong seed = 1; seed <= 200; seed++)
+        for (ulong seed = 1; seed <= 300; seed++)
         {
             var game = RandomGame.Play(gameSeed: seed, agentSeed: seed * 31, checkInvariants: true);
             Assert.Equal(GamePhase.Over, game.Phase);
@@ -51,17 +51,22 @@ public class DeterminismTests
 /// <summary>A bot that plays random legal moves. Used for fuzz testing.</summary>
 internal static class RandomGame
 {
+    private static readonly string[] Heroes =
+        { "HERO_01", "HERO_02", "HERO_03", "HERO_04", "HERO_05", "HERO_06", "HERO_07", "HERO_08", "HERO_09" };
+
+    /// <summary>
+    /// Plays a whole game with random heroes, random starter decks and random legal moves.
+    /// </summary>
     public static Game Play(ulong gameSeed, ulong agentSeed, bool checkInvariants = false)
     {
+        var agent = new Rng(agentSeed);
         var game = new Game(new GameSetup
         {
-            First = StarterDecks.Mage(),
-            Second = StarterDecks.Warlock(),
+            First = RandomSetup(agent, "P1"),
+            Second = RandomSetup(agent, "P2"),
             Seed = gameSeed,
         });
         game.Start();
-
-        var agent = new Rng(agentSeed);
         var actions = 0;
 
         while (game.Phase == GamePhase.Playing)
@@ -77,6 +82,17 @@ internal static class RandomGame
         }
 
         return game;
+    }
+
+    private static PlayerSetup RandomSetup(Rng agent, string name)
+    {
+        var deck = agent.Next(3) switch
+        {
+            0 => StarterDecks.Mage(name),
+            1 => StarterDecks.Warlock(name),
+            _ => StarterDecks.Warrior(name),
+        };
+        return deck with { Hero = CardDatabase.Default.Get(agent.Pick(Heroes)) };
     }
 
     private static List<Func<Game, ActionResult>> LegalMoves(Game game)
@@ -122,7 +138,10 @@ internal static class RandomGame
             Assert.InRange(player.Board.Count, 0, Player.MaxBoardSize);
             Assert.InRange(player.MaxMana, 0, Player.MaxManaCrystals);
             Assert.InRange(player.Mana, 0, Player.MaxManaCrystals);
-            Assert.All(player.Board, m => Assert.True(m.Health > 0));
+            Assert.All(player.Board, m => Assert.False(m.IsMortallyWounded));
+            Assert.All(player.Board, m => Assert.True(m.Attack >= 0));
+            Assert.True(player.Hero.Armor >= 0);
+            Assert.True(player.Weapon is null || player.Weapon.Durability > 0);
             Assert.All(player.Board, m => Assert.Same(player, m.Controller));
             Assert.All(player.Hand, c => Assert.Same(player, c.Owner));
         }

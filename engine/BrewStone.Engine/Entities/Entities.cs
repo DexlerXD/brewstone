@@ -3,7 +3,7 @@ using BrewStone.Engine.Cards;
 namespace BrewStone.Engine.Entities;
 
 /// <summary>
-/// Anything in the game with an id: cards, minions, heroes.
+/// Anything in the game with an id: cards, minions, heroes, weapons.
 /// Ids are unique within one game and are what clients refer to
 /// when they send actions ("attack 7 with 12").
 /// </summary>
@@ -40,24 +40,52 @@ public sealed class Card : Entity
 
 /// <summary>
 /// Something that has attack and health and can be damaged: a hero or a minion.
+/// Stats are built from layers: base (printed) + buffs + auras (+ this turn only attack).
 /// </summary>
 public abstract class Character : Entity
 {
     public Player Controller { get; }
 
-    public int Attack { get; internal set; }
+    public int BaseAttack { get; internal set; }
 
-    public int MaxHealth { get; internal set; }
+    public int BaseMaxHealth { get; internal set; }
+
+    /// <summary>Permanent bonuses from buffs (removed by Silence).</summary>
+    public int BuffAttack { get; internal set; }
+
+    public int BuffHealth { get; internal set; }
+
+    /// <summary>Bonuses from auras of other minions, recalculated by the game.</summary>
+    public int AuraAttack { get; internal set; }
+
+    public int AuraHealth { get; internal set; }
+
+    /// <summary>Attack bonus that lasts until the end of the turn.</summary>
+    public int TemporaryAttack { get; internal set; }
+
+    public virtual int Attack => Math.Max(0, BaseAttack + BuffAttack + AuraAttack + TemporaryAttack);
+
+    public int MaxHealth => BaseMaxHealth + BuffHealth + AuraHealth;
 
     public int Damage { get; internal set; }
 
     public int Health => MaxHealth - Damage;
 
+    public bool IsDamaged => Damage > 0;
+
+    /// <summary>Destroyed by an effect (Assassinate, Poisonous); removed at the next death check.</summary>
+    public bool IsPendingDestroy { get; internal set; }
+
     /// <summary>
-    /// Health dropped to 0 or below. The character stays in play until
+    /// Health dropped to 0 or below, or destroyed. The character stays in play until
     /// the next death check, exactly like "mortally wounded" in Hearthstone.
     /// </summary>
-    public bool IsMortallyWounded => Health <= 0;
+    public bool IsMortallyWounded => Health <= 0 || IsPendingDestroy;
+
+    public bool IsFrozen { get; internal set; }
+
+    /// <summary>Turn the character was frozen on; decides when it thaws.</summary>
+    internal int FrozenOnTurn { get; set; }
 
     public int AttacksThisTurn { get; internal set; }
 
@@ -65,8 +93,16 @@ public abstract class Character : Entity
 
     public abstract bool HasTaunt { get; }
 
+    public abstract bool HasStealth { get; }
+
+    public virtual int MaxAttacksPerTurn => 1;
+
     /// <summary>Can this character attack right now (ignoring targets)?</summary>
-    public abstract bool CanAttack { get; }
+    public virtual bool CanAttack =>
+        Attack > 0
+        && AttacksThisTurn < MaxAttacksPerTurn
+        && !IsFrozen
+        && !IsMortallyWounded;
 
     protected Character(int id, Player controller) : base(id)
     {
@@ -78,17 +114,26 @@ public abstract class Character : Entity
 
 public sealed class Hero : Character
 {
-    public override string Name { get; }
+    public CardDefinition Definition { get; }
+
+    public override string Name => Definition.Name;
+
+    public int Armor { get; internal set; }
 
     public override bool HasTaunt => false;
 
-    // Heroes have no attack until weapons are implemented.
-    public override bool CanAttack => Attack > 0 && AttacksThisTurn == 0 && !IsMortallyWounded;
+    public override bool HasStealth => false;
 
-    internal Hero(int id, Player controller, string name, int health) : base(id, controller)
+    /// <summary>Hero attack = weapon attack + this-turn bonuses (Claw, Shapeshift).</summary>
+    public override int Attack =>
+        Math.Max(0, (Controller.Weapon?.Attack ?? 0) + BuffAttack + TemporaryAttack);
+
+    public override int MaxAttacksPerTurn => Controller.Weapon?.HasKeyword(Keyword.Windfury) == true ? 2 : 1;
+
+    internal Hero(int id, Player controller, CardDefinition definition) : base(id, controller)
     {
-        Name = name;
-        MaxHealth = health;
+        Definition = definition;
+        BaseMaxHealth = definition.Health;
     }
 }
 
@@ -97,6 +142,9 @@ public sealed class Minion : Character
     public CardDefinition Definition { get; }
 
     public Keyword Keywords { get; internal set; }
+
+    /// <summary>Silenced minions lose their card text: keywords, buffs, triggers, auras, deathrattles.</summary>
+    public bool IsSilenced { get; internal set; }
 
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
@@ -111,22 +159,59 @@ public sealed class Minion : Character
 
     public override bool HasTaunt => HasKeyword(Keyword.Taunt);
 
+    public override bool HasStealth => HasKeyword(Keyword.Stealth);
+
+    public override int MaxAttacksPerTurn => HasKeyword(Keyword.Windfury) ? 2 : 1;
+
     public override bool CanAttack =>
-        Attack > 0
-        && AttacksThisTurn == 0
-        && !IsMortallyWounded
-        && (!IsSummoningSick || HasKeyword(Keyword.Charge));
+        base.CanAttack && (!IsSummoningSick || HasKeyword(Keyword.Charge));
+
+    public int SpellDamage => IsSilenced ? 0 : Definition.SpellDamage;
+
+    public IReadOnlyList<TriggerSpec> Triggers =>
+        IsSilenced ? Array.Empty<TriggerSpec>() : Definition.Triggers;
+
+    public IReadOnlyList<AuraSpec> Auras =>
+        IsSilenced ? Array.Empty<AuraSpec>() : Definition.Auras;
+
+    public IReadOnlyList<Cards.Effects.EffectSpec> Deathrattle =>
+        IsSilenced ? Array.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle;
 
     internal Minion(int id, Player controller, CardDefinition definition, int playOrder)
         : base(id, controller)
     {
         Definition = definition;
-        Attack = definition.Attack;
-        MaxHealth = definition.Health;
+        BaseAttack = definition.Attack;
+        BaseMaxHealth = definition.Health;
         Keywords = definition.Keywords;
         PlayOrder = playOrder;
         IsSummoningSick = true;
     }
 
     public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
+}
+
+public sealed class Weapon : Entity
+{
+    public CardDefinition Definition { get; }
+
+    public Player Owner { get; }
+
+    public int Attack { get; internal set; }
+
+    public int Durability { get; internal set; }
+
+    public string Name => Definition.Name;
+
+    internal Weapon(int id, Player owner, CardDefinition definition) : base(id)
+    {
+        Definition = definition;
+        Owner = owner;
+        Attack = definition.Attack;
+        Durability = definition.Durability;
+    }
+
+    public bool HasKeyword(Keyword keyword) => (Definition.Keywords & keyword) == keyword;
+
+    public override string ToString() => $"#{Id} {Name} {Attack}/{Durability}";
 }

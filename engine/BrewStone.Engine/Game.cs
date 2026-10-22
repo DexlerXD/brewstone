@@ -1,5 +1,4 @@
 using BrewStone.Engine.Cards;
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
 
@@ -25,6 +24,7 @@ public sealed partial class Game
 
     private readonly Dictionary<int, Entity> _entities = new();
     private readonly List<GameEvent> _log = new();
+    private readonly CardDefinition _coin;
     private int _nextEntityId = 1;
     private int _nextPlayOrder;
 
@@ -44,6 +44,9 @@ public sealed partial class Game
 
     public ulong Seed { get; }
 
+    /// <summary>Cards effects can create (tokens, totems, The Coin).</summary>
+    public CardDatabase Cards { get; }
+
     public IReadOnlyList<GameEvent> Log => _log;
 
     /// <summary>Raised for every event, in order.</summary>
@@ -53,6 +56,8 @@ public sealed partial class Game
     {
         Seed = setup.Seed;
         Rng = new Rng(setup.Seed);
+        Cards = setup.Cards;
+        _coin = Cards.Get(GameSetup.CoinId);
 
         var first = CreatePlayer(0, setup.First);
         var second = CreatePlayer(1, setup.Second);
@@ -70,8 +75,12 @@ public sealed partial class Game
 
     private Player CreatePlayer(int index, PlayerSetup setup)
     {
-        var player = new Player(index, setup.Name, setup.HeroPower);
-        player.Hero = Register(new Hero(NextId(), player, setup.HeroName, setup.HeroHealth));
+        var heroCard = setup.Hero;
+        if (heroCard.Type != CardType.Hero || heroCard.HeroPower is null)
+            throw new ArgumentException($"'{heroCard.Id}' is not a hero card.", nameof(setup));
+
+        var player = new Player(index, setup.Name, heroCard.HeroPower);
+        player.Hero = Register(new Hero(NextId(), player, heroCard));
 
         foreach (var definition in setup.Deck)
             player.Deck.Add(Register(new Card(NextId(), definition, player)));
@@ -96,7 +105,7 @@ public sealed partial class Game
             DrawCard(first);
         for (var i = 0; i < StartingHandSecond; i++)
             DrawCard(second);
-        AddToHand(second, BasicCards.TheCoin);
+        AddToHand(second, _coin);
 
         StartTurn(first);
     }
@@ -112,7 +121,10 @@ public sealed partial class Game
 
     public IEnumerable<Minion> AllMinions => Players.SelectMany(p => p.Board);
 
-    /// <summary>Characters a card with the given target type may target right now.</summary>
+    /// <summary>
+    /// Characters a card with the given target type may target right now.
+    /// Enemy minions with Stealth can't be targeted.
+    /// </summary>
     public IReadOnlyList<Character> GetValidTargets(TargetType targetType, Player controller)
     {
         IEnumerable<Character> candidates = targetType switch
@@ -127,14 +139,17 @@ public sealed partial class Game
             _ => throw new ArgumentOutOfRangeException(nameof(targetType)),
         };
 
-        return candidates.Where(c => !c.IsMortallyWounded).ToList();
+        return candidates
+            .Where(c => !c.IsMortallyWounded)
+            .Where(c => c.Controller == controller || !c.HasStealth)
+            .ToList();
     }
 
-    /// <summary>Characters the given attacker may attack right now (taunt applied).</summary>
+    /// <summary>Characters the given attacker may attack right now (taunt and stealth applied).</summary>
     public IReadOnlyList<Character> GetValidAttackTargets(Character attacker)
     {
         var enemies = attacker.Controller.Opponent.Characters
-            .Where(c => !c.IsMortallyWounded)
+            .Where(c => !c.IsMortallyWounded && !c.HasStealth)
             .ToList();
 
         var taunts = enemies.Where(c => c.HasTaunt).ToList();
@@ -160,9 +175,39 @@ public sealed partial class Game
             minion.IsSummoningSick = false;
 
         Raise(new TurnStarted(player.Index, Turn));
+        Fire(TriggerEvent.TurnStart, player.Hero);
+        Settle();
+
+        if (Phase != GamePhase.Playing)
+            return;
 
         DrawCard(player);
-        ProcessDeaths();
+        Settle();
+    }
+
+    private void FinishTurn(Player player)
+    {
+        Raise(new TurnEnded(player.Index));
+        Fire(TriggerEvent.TurnEnd, player.Hero);
+        Settle();
+
+        if (Phase != GamePhase.Playing)
+            return;
+
+        // "This turn" bonuses wear off for everyone.
+        foreach (var character in AllCharacters.Where(c => c.TemporaryAttack != 0))
+            character.TemporaryAttack = 0;
+
+        // Characters thaw at the end of their controller's turn, unless they were
+        // frozen this turn before getting the chance to attack.
+        foreach (var character in player.Characters.Where(c => c.IsFrozen))
+        {
+            if (character.FrozenOnTurn < Turn || character.AttacksThisTurn > 0)
+            {
+                character.IsFrozen = false;
+                Raise(new CharacterThawed(character.Id));
+            }
+        }
     }
 
     #endregion

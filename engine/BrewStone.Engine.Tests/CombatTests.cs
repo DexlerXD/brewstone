@@ -1,4 +1,3 @@
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
 
@@ -11,7 +10,7 @@ public class CombatTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(2);
-        var card = game.Give(game.P1(), BasicCards.BloodfenRaptor);
+        var card = game.Give(game.P1(), TestCards.BloodfenRaptor);
 
         game.PlayCard(card.Id).AssertOk();
 
@@ -25,7 +24,7 @@ public class CombatTests
     public void ChargeMinion_CanAttackImmediately()
     {
         var game = TestGame.Start();
-        var card = game.Give(game.P1(), BasicCards.StonetuskBoar);
+        var card = game.Give(game.P1(), TestCards.StonetuskBoar);
 
         game.PlayCard(card.Id).AssertOk();
         game.Attack(card.Id, game.P2().Hero.Id).AssertOk();
@@ -38,7 +37,7 @@ public class CombatTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(2);
-        var card = game.Give(game.P1(), BasicCards.BloodfenRaptor);
+        var card = game.Give(game.P1(), TestCards.BloodfenRaptor);
         game.PlayCard(card.Id).AssertOk();
 
         game.EndTurn();
@@ -52,8 +51,8 @@ public class CombatTests
     public void Combat_DamagesBothSidesSimultaneously()
     {
         var game = TestGame.Start();
-        var raptor = game.PutOnBoard(game.P1(), BasicCards.BloodfenRaptor); // 3/2
-        var croc = game.PutOnBoard(game.P2(), BasicCards.RiverCrocolisk);   // 2/3
+        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor); // 3/2
+        var croc = game.PutOnBoard(game.P2(), TestCards.RiverCrocolisk);   // 2/3
 
         game.Attack(raptor.Id, croc.Id).AssertOk();
 
@@ -66,8 +65,8 @@ public class CombatTests
     public void Combat_SurvivorKeepsDamage()
     {
         var game = TestGame.Start();
-        var yeti = game.PutOnBoard(game.P1(), BasicCards.ChillwindYeti); // 4/5
-        var raptor = game.PutOnBoard(game.P2(), BasicCards.BloodfenRaptor);
+        var yeti = game.PutOnBoard(game.P1(), TestCards.ChillwindYeti); // 4/5
+        var raptor = game.PutOnBoard(game.P2(), TestCards.BloodfenRaptor);
 
         game.Attack(yeti.Id, raptor.Id).AssertOk();
 
@@ -80,7 +79,7 @@ public class CombatTests
     public void AttackingAHero_DoesNotDamageTheAttacker()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P1(), BasicCards.Wisp);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
 
         game.Attack(wisp.Id, game.P2().Hero.Id).AssertOk();
 
@@ -92,7 +91,7 @@ public class CombatTests
     public void Minion_AttacksOncePerTurn()
     {
         var game = TestGame.Start();
-        var raptor = game.PutOnBoard(game.P1(), BasicCards.BloodfenRaptor);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
 
         game.Attack(raptor.Id, game.P2().Hero.Id).AssertOk();
         game.Attack(raptor.Id, game.P2().Hero.Id).AssertFails("already attacked");
@@ -102,9 +101,9 @@ public class CombatTests
     public void Taunt_MustBeAttackedFirst()
     {
         var game = TestGame.Start();
-        var raptor = game.PutOnBoard(game.P1(), BasicCards.BloodfenRaptor);
-        var voidwalker = game.PutOnBoard(game.P2(), BasicCards.Voidwalker);
-        var wisp = game.PutOnBoard(game.P2(), BasicCards.Wisp);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var voidwalker = game.PutOnBoard(game.P2(), TestCards.Voidwalker);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
 
         game.Attack(raptor.Id, game.P2().Hero.Id).AssertFails("Taunt");
         game.Attack(raptor.Id, wisp.Id).AssertFails("Taunt");
@@ -117,8 +116,8 @@ public class CombatTests
     public void CannotAttackOwnCharacters()
     {
         var game = TestGame.Start();
-        var raptor = game.PutOnBoard(game.P1(), BasicCards.BloodfenRaptor);
-        var wisp = game.PutOnBoard(game.P1(), BasicCards.Wisp);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
 
         game.Attack(raptor.Id, wisp.Id).AssertFails("enemy");
         game.Attack(raptor.Id, game.P1().Hero.Id).AssertFails("enemy");
@@ -128,7 +127,7 @@ public class CombatTests
     public void CannotAttackWithOpponentsMinion()
     {
         var game = TestGame.Start();
-        var enemy = game.PutOnBoard(game.P2(), BasicCards.BloodfenRaptor);
+        var enemy = game.PutOnBoard(game.P2(), TestCards.BloodfenRaptor);
 
         game.Attack(enemy.Id, game.P1().Hero.Id).AssertFails();
     }
@@ -138,9 +137,9 @@ public class CombatTests
     {
         var game = TestGame.Start();
         for (var i = 0; i < Player.MaxBoardSize; i++)
-            game.PutOnBoard(game.P1(), BasicCards.Wisp);
+            game.PutOnBoard(game.P1(), TestCards.Wisp);
 
-        var wisp = game.Give(game.P1(), BasicCards.Wisp);
+        var wisp = game.Give(game.P1(), TestCards.Wisp);
 
         Assert.False(game.CanPlayCard(wisp.Id));
         game.PlayCard(wisp.Id).AssertFails("board is full");
@@ -150,9 +149,9 @@ public class CombatTests
     public void Minion_IsPlacedAtChosenPosition()
     {
         var game = TestGame.Start();
-        var left = game.PutOnBoard(game.P1(), BasicCards.Wisp);
-        var right = game.PutOnBoard(game.P1(), BasicCards.Wisp);
-        var card = game.Give(game.P1(), BasicCards.MurlocRaider);
+        var left = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var right = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var card = game.Give(game.P1(), TestCards.MurlocRaider);
 
         game.PlayCard(card.Id, position: 1).AssertOk();
 

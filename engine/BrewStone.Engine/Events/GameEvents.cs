@@ -15,7 +15,7 @@ public sealed record TurnEnded(int PlayerIndex) : GameEvent;
 
 public sealed record CardDrawn(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
-/// <summary>A card was drawn into a full hand and destroyed.</summary>
+/// <summary>A card was drawn or generated into a full hand and destroyed.</summary>
 public sealed record CardBurned(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
 public sealed record CardDiscarded(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
@@ -34,9 +34,38 @@ public sealed record HeroPowerUsed(int PlayerIndex, string CardDefinitionId, int
 
 public sealed record AttackDeclared(int AttackerId, int DefenderId) : GameEvent;
 
+/// <summary>Amount includes damage absorbed by armor.</summary>
 public sealed record DamageDealt(int? SourceId, int TargetId, int Amount) : GameEvent;
 
+public sealed record Healed(int? SourceId, int TargetId, int Amount) : GameEvent;
+
+public sealed record ArmorGained(int PlayerIndex, int Amount) : GameEvent;
+
+public sealed record DivineShieldLost(int MinionId) : GameEvent;
+
+public sealed record StealthLost(int MinionId) : GameEvent;
+
+public sealed record CharacterFrozen(int CharacterId) : GameEvent;
+
+public sealed record CharacterThawed(int CharacterId) : GameEvent;
+
+public sealed record MinionSilenced(int MinionId) : GameEvent;
+
+/// <summary>Attack/health changed by a buff. ThisTurn buffs wear off at the end of the turn.</summary>
+public sealed record CharacterBuffed(int CharacterId, int Attack, int Health, bool ThisTurn) : GameEvent;
+
+public sealed record KeywordsGained(int MinionId, string Keywords) : GameEvent;
+
+/// <summary>A minion's trigger or deathrattle starts resolving (for highlighting it in the UI).</summary>
+public sealed record EffectTriggered(int SourceId, string Kind) : GameEvent;
+
 public sealed record MinionDied(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
+
+public sealed record WeaponEquipped(int PlayerIndex, int WeaponId, string CardDefinitionId) : GameEvent;
+
+public sealed record WeaponDurabilityLost(int WeaponId, int Durability) : GameEvent;
+
+public sealed record WeaponDestroyed(int PlayerIndex, int WeaponId, string CardDefinitionId) : GameEvent;
 
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;
