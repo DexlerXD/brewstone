@@ -410,6 +410,29 @@ public sealed partial class Game
 
     public void GiveImmune(Character character) => character.IsImmune = true;
 
+    /// <summary>Puts a Secret from the deck straight into play (Glacial Mysteries, Professor Putricide).</summary>
+    public void PutSecretFromDeck(Card secret)
+    {
+        var player = secret.Owner;
+        if (!player.Deck.Remove(secret))
+            return;
+
+        player.Secrets.Add(secret);
+        player.SecretsPlayedThisGame++;
+        Raise(new SecretPlayed(player.Index, secret.Id));
+    }
+
+    /// <summary>Puts a new copy of a Secret into play (Professor Putricide's random Hunter Secret).</summary>
+    public void PutSecret(Player player, CardDefinition definition)
+    {
+        if (player.Secrets.Count >= Player.MaxSecrets || player.Secrets.Any(s => s.Definition.Id == definition.Id))
+            return;
+
+        var card = Register(new Card(NextId(), definition, player));
+        player.Secrets.Add(card);
+        Raise(new SecretPlayed(player.Index, card.Id));
+    }
+
     public void UnlockOverload(Player player)
     {
         player.Mana += player.LockedMana;
@@ -771,7 +794,7 @@ public sealed partial class Game
 
     private static Keyword KeywordsOf(Entity? source) => source switch
     {
-        Minion minion => minion.Keywords | minion.AuraKeywords,
+        Minion minion => minion.AllKeywords,
         Hero hero => hero.Controller.Weapon?.Definition.Keywords ?? Keyword.None,
         Weapon weapon => weapon.Definition.Keywords,
         Card card => card.Definition.Keywords,

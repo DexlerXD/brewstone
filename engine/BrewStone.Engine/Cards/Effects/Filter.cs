@@ -45,6 +45,8 @@ public sealed class Filter
 
     public bool? Damaged { get; init; }
 
+    public bool? Frozen { get; init; }
+
     public bool? HasDeathrattle { get; init; }
 
     public bool Matches(Character character)
@@ -63,6 +65,7 @@ public sealed class Filter
                && (Id is null || definition?.Id == Id)
                && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
                && (Damaged is null || character.IsDamaged == Damaged)
+               && (Frozen is null || character.IsFrozen == Frozen)
                && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle);
     }
 

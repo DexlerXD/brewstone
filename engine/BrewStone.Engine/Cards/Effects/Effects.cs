@@ -31,16 +31,24 @@ public sealed class SplitDamageEffect : EffectSpec
 
     public SelectorSpec Among { get; init; } = Selector.EnemyCharacters;
 
+    /// <summary>
+    /// Damage of each missile ("each": 3 — Greater Arcane Missiles: "Amount" missiles of 3).
+    /// Without it each missile deals 1 and Spell Damage adds missiles.
+    /// </summary>
+    public int? Each { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var missiles = Amount + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        var spellDamage = ctx.IsSpell ? ctx.Controller.SpellDamage : 0;
+        var missiles = Each is null ? Amount + spellDamage : Amount;
+        var damage = Each is { } each ? each + spellDamage : 1;
         for (var i = 0; i < missiles; i++)
         {
             var candidates = Selectors.Resolve(Among, ctx).Where(c => !c.IsMortallyWounded).ToList();
             if (candidates.Count == 0)
                 return;
 
-            ctx.Game.DealDamage(ctx.Source, ctx.Game.Rng.Pick(candidates), 1);
+            ctx.Game.DealDamage(ctx.Source, ctx.Game.Rng.Pick(candidates), damage, ctx.DamageKeywords);
         }
     }
 
@@ -237,6 +245,8 @@ public sealed class GainArmorEffect : EffectSpec
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
             AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
             AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
+            AmountSource.EventCost => (ctx.EventSubject as Card)?.Definition.Cost ?? 0,
+            AmountSource.Armor => ctx.Controller.Hero.Armor,
             _ => Amount,
         };
 
@@ -351,13 +361,28 @@ public sealed class CopyToHandEffect : EffectSpec
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    public int Count { get; init; } = 1;
+
+    /// <summary>The copies cost this much (Mana Bind: 0).</summary>
+    public int? Cost { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var minions = Selectors.Resolve(To, ctx).OfType<Minion>().ToList();
+        // A minion, or the card of an event (Mana Bind copies the spell being cast).
+        var definitions = To.From == Selector.EventSubject && ctx.EventSubject is Card card
+            ? new List<CardDefinition> { card.Definition }
+            : Selectors.Resolve(To, ctx).OfType<Minion>().Select(m => m.Definition).ToList();
+
         foreach (var player in ctx.Players(Player))
         {
-            foreach (var minion in minions)
-                ctx.Game.AddToHand(player, minion.Definition);
+            foreach (var definition in definitions)
+            {
+                for (var i = 0; i < Count; i++)
+                {
+                    if (ctx.Game.AddToHand(player, definition) is { } copy && Cost is { } cost)
+                        ctx.Game.ChangeCost(copy, cost - definition.Cost);
+                }
+            }
         }
     }
 
@@ -577,6 +602,8 @@ public sealed class DamageFromAttackEffect : EffectSpec
             AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
             AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
+            AmountSource.Armor => ctx.Controller.Hero.Armor,
+            AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
             _ => 0,
         };
 
@@ -598,6 +625,12 @@ public enum AmountSource
 
     /// <summary>The attack of your opponent's weapon (Gluttonous Ooze).</summary>
     EnemyWeaponAttack,
+
+    /// <summary>The cost of the card the event is about (Arcane Artificer).</summary>
+    EventCost,
+
+    /// <summary>Your hero's armor (Shield Slam).</summary>
+    Armor,
 }
 
 /// <summary>
@@ -839,6 +872,9 @@ public sealed class DiscoverEffect : EffectSpec
 {
     public Filter? Where { get; init; }
 
+    /// <summary>Change to the discovered card's cost (Primordial Glyph: -2).</summary>
+    public int CostChange { get; init; }
+
     /// <summary>Bonus stats for the discovered card (A Light in the Darkness: +1/+1).</summary>
     public int BuffAttack { get; init; }
 
@@ -908,8 +944,12 @@ public sealed class DiscoverEffect : EffectSpec
             return;
         }
 
-        if (ctx.Game.AddToHand(ctx.Controller, pick) is { } added && (BuffAttack != 0 || BuffHealth != 0))
+        if (ctx.Game.AddToHand(ctx.Controller, pick) is not { } added)
+            return;
+        if (BuffAttack != 0 || BuffHealth != 0)
             ctx.Game.BuffInHand(added, BuffAttack, BuffHealth);
+        if (CostChange != 0)
+            ctx.Game.ChangeCost(added, CostChange);
     }
 
     private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
@@ -1320,4 +1360,52 @@ public sealed class DoubleHealthEffect : EffectSpec
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "nextCost", "where": { "keywords": ["secret"] }, "setTo": 0} — your next matching card this turn costs
+/// that much (Kirin Tor Mage); "amount" changes it instead (Preparation: -3). "player": "enemy" and
+/// "nextTurn": true with "uses": null — Millhouse Manastorm.
+/// </summary>
+public sealed class NextCostEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Amount { get; init; }
+
+    public int? SetTo { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    /// <summary>For the player's next turn instead of this one.</summary>
+    public bool NextTurn { get; init; }
+
+    /// <summary>How many cards; null for all matching cards that turn.</summary>
+    public int? Uses { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+        {
+            // Turns alternate, so a player's next turn is two turns from their own, one from the opponent's.
+            var turn = ctx.Game.Turn + (NextTurn ? (player == ctx.Game.CurrentPlayer ? 2 : 1) : 0);
+            player.CostEffects.Add(new CostEffect
+            {
+                Where = Where, Amount = Amount, SetTo = SetTo, Uses = Uses, Turn = turn, FromTurn = turn,
+            });
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "grantKeywords", "keywords": ["lifesteal"], "where": { "race": "elemental" }} — your matching minions
+/// have the keywords for the rest of the game (Frost Lich Jaina).
+/// </summary>
+public sealed class GrantKeywordsEffect : EffectSpec
+{
+    public required Keyword Keywords { get; init; }
+
+    public Filter Where { get; init; } = new();
+
+    protected override void Run(EffectContext ctx) => ctx.Controller.GrantedKeywords.Add((Where, Keywords));
 }

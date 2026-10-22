@@ -227,7 +227,23 @@ public sealed class Minion : Character
         IsSummoningSick = true;
     }
 
-    public bool HasKeyword(Keyword keyword) => ((Keywords | AuraKeywords) & keyword) == keyword;
+    public bool HasKeyword(Keyword keyword) => (AllKeywords & keyword) == keyword;
+
+    /// <summary>Own keywords, auras' and ones granted for the game (Frost Lich Jaina).</summary>
+    public Keyword AllKeywords
+    {
+        get
+        {
+            var keywords = Keywords | AuraKeywords;
+            foreach (var (filter, granted) in Controller.GrantedKeywords)
+            {
+                if (filter.Race is null || Definition.Race == filter.Race || Definition.Race == Race.All)
+                    keywords |= granted;
+            }
+
+            return keywords;
+        }
+    }
 }
 
 public sealed class Weapon : Entity

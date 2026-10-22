@@ -114,6 +114,14 @@ public static class CardScripts
             ["psychicScream"] = BuiltInScripts.PsychicScream,
             ["benedictus"] = BuiltInScripts.Benedictus,
             ["forbiddenShaping"] = BuiltInScripts.ForbiddenShaping,
+            ["breathOfSindragosa"] = BuiltInScripts.BreathOfSindragosa,
+            ["explosiveRunes"] = BuiltInScripts.ExplosiveRunes,
+            ["manicSoulcaster"] = BuiltInScripts.ManicSoulcaster,
+            ["simulacrum"] = BuiltInScripts.Simulacrum,
+            ["dragonsFury"] = BuiltInScripts.DragonsFury,
+            ["glacialMysteries"] = BuiltInScripts.GlacialMysteries,
+            ["alanna"] = BuiltInScripts.Alanna,
+            ["forbiddenFlame"] = BuiltInScripts.ForbiddenFlame,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -407,6 +415,92 @@ internal static class BuiltInScripts
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = mana });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    /// <summary>Breath of Sindragosa: 2 damage to a random enemy minion and Freeze it.</summary>
+    public static void BreathOfSindragosa(EffectContext ctx)
+    {
+        var enemies = ctx.Controller.Opponent.Board.Where(m => !m.IsMortallyWounded).ToList();
+        if (enemies.Count == 0)
+            return;
+
+        var target = ctx.Game.Rng.Pick(enemies);
+        ctx.Game.DealDamage(ctx.Source, target, 2 + ctx.Controller.SpellDamage);
+        ctx.Game.Freeze(target);
+    }
+
+    /// <summary>Explosive Runes: 6 damage to the minion just played, the rest to its hero.</summary>
+    public static void ExplosiveRunes(EffectContext ctx)
+    {
+        if (ctx.EventSubject is not Minion minion)
+            return;
+
+        var damage = 6 + ctx.Controller.SpellDamage;
+        var toMinion = Math.Min(damage, Math.Max(0, minion.Health));
+        ctx.Game.DealDamage(ctx.Source, minion, damage);
+        if (damage > toMinion)
+            ctx.Game.DealDamage(ctx.Source, minion.Controller.Hero, damage - toMinion);
+    }
+
+    /// <summary>Manic Soulcaster: shuffle a copy of the chosen friendly minion into your deck.</summary>
+    public static void ManicSoulcaster(EffectContext ctx)
+    {
+        if (ctx.Target is Minion target)
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, target.Definition);
+    }
+
+    /// <summary>Simulacrum: copy the lowest-cost minion in your hand.</summary>
+    public static void Simulacrum(EffectContext ctx)
+    {
+        var minions = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (minions.Count == 0)
+            return;
+
+        var lowest = minions.Min(c => ctx.Game.GetCost(c));
+        var pick = ctx.Game.Rng.Pick(minions.Where(c => ctx.Game.GetCost(c) == lowest).ToList());
+        ctx.Game.AddToHand(ctx.Controller, pick.Definition);
+    }
+
+    /// <summary>Dragon's Fury: reveal a spell from your deck, deal its cost as damage to all minions.</summary>
+    public static void DragonsFury(EffectContext ctx)
+    {
+        var spells = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Spell).ToList();
+        if (spells.Count == 0)
+            return;
+
+        var damage = ctx.Game.Rng.Pick(spells).Definition.Cost + ctx.Controller.SpellDamage;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, damage);
+    }
+
+    /// <summary>Glacial Mysteries: put one of each Secret from your deck into play.</summary>
+    public static void GlacialMysteries(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        foreach (var secret in me.Deck.Where(c => c.Definition.HasKeyword(Keyword.Secret)).ToList())
+        {
+            if (me.Secrets.Count >= Player.MaxSecrets || me.Secrets.Any(s => s.Definition.Id == secret.Definition.Id))
+                continue;
+            ctx.Game.PutSecretFromDeck(secret);
+        }
+    }
+
+    /// <summary>Dragoncaller Alanna: a 5/5 Dragon for each spell you cast this game that cost (5) or more.</summary>
+    public static void Alanna(EffectContext ctx)
+    {
+        var count = ctx.Controller.SpellsCast.Count(s => s.Cost >= 5);
+        var dragon = ctx.Game.Cards.Get("LOOT_535t");
+        for (var i = 0; i < count; i++)
+            ctx.Game.Summon(ctx.Controller, dragon);
+    }
+
+    /// <summary>Forbidden Flame: spend all your mana, deal that much damage to a minion.</summary>
+    public static void ForbiddenFlame(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        if (ctx.Target is { } target && mana > 0)
+            ctx.Game.DealDamage(ctx.Source, target, mana + ctx.Controller.SpellDamage);
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

@@ -47,13 +47,13 @@ internal sealed class CardLoader
         "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload", "refreshMana",
         "setStats", "doubleAttack", "buffHand", "replaceHeroPower", "resummon",
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
-        "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth",
+        "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
-          "combo", "hasSecret", "overloaded" };
+          "combo", "hasSecret", "overloaded", "enemyFrozen" };
 
     private readonly List<string> _errors;
 
@@ -289,8 +289,11 @@ internal sealed class CardLoader
             f.Error("'eventSubject' can only be used inside triggers");
     }
 
+    private static readonly Selector[] TargetSelectors =
+        { Selector.Target, Selector.TargetAndAdjacent, Selector.AdjacentToTarget, Selector.OtherEnemyCharacters };
+
     private static bool UsesTarget(EffectSpec effect) =>
-        effect.UsedSelectors.Contains(Selector.Target) || effect.If?.UsesTarget == true;
+        effect.UsedSelectors.Any(TargetSelectors.Contains) || effect.If?.UsesTarget == true;
 
     #endregion
 
@@ -349,6 +352,7 @@ internal sealed class CardLoader
             Amount = f.Int("amount"),
             Per = f.Enum("per", CostCounter.None),
             Where = Where(f),
+
             SetTo = setTo,
             If = f.Has("if") ? ParseConditionValue(f, "if") : null,
         };
@@ -396,6 +400,7 @@ internal sealed class CardLoader
             "splitDamage" => new SplitDamageEffect
             {
                 Amount = f.Int("amount", required: true),
+                Each = f.Has("each") ? f.Int("each") : null,
                 Among = ParseSelector(f, "among", Selector.EnemyCharacters),
                 If = condition,
             },
@@ -474,7 +479,14 @@ internal sealed class CardLoader
                 Player = PlayerOf(f),
                 If = condition,
             },
-            "copyToHand" => new CopyToHandEffect { To = To(f), Player = PlayerOf(f), If = condition },
+            "copyToHand" => new CopyToHandEffect
+            {
+                To = To(f),
+                Player = PlayerOf(f),
+                Count = f.Int("count", 1),
+                Cost = f.Has("cost") ? f.Int("cost") : null,
+                If = condition,
+            },
             "shuffleIntoDeck" => new ShuffleIntoDeckEffect
             {
                 CardId = f.String("card"),
@@ -515,6 +527,7 @@ internal sealed class CardLoader
             {
                 Where = Where(f),
                 BuffAttack = f.Int("buffAttack"),
+                CostChange = f.Int("costChange"),
                 BuffHealth = f.Int("buffHealth"),
                 Classes = f.EnumList<CardClass>("classes"),
                 From = f.Enum("from", DiscoverSource.Pool),
@@ -554,6 +567,17 @@ internal sealed class CardLoader
                 If = condition,
             },
             "doubleHealth" => new DoubleHealthEffect { To = To(f), If = condition },
+            "nextCost" => new NextCostEffect
+            {
+                Where = Where(f),
+                Amount = f.Int("amount"),
+                SetTo = f.Has("setTo") ? f.Int("setTo") : null,
+                Player = PlayerOf(f),
+                NextTurn = f.Bool("nextTurn"),
+                Uses = f.Has("uses") ? f.Int("uses") : f.Bool("allCards") ? null : 1,
+                If = condition,
+            },
+            "grantKeywords" => new GrantKeywordsEffect { Keywords = f.Keywords("keywords"), Where = Where(f) ?? new Filter(), If = condition },
             "loseKeywords" => new LoseKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
             "buffDeck" => new BuffDeckEffect { Attack = f.Int("attack"), Health = f.Int("health"), Where = Where(f), If = condition },
             "changeCost" => new ChangeCostEffect { Amount = f.Int("amount", required: true), If = condition },
@@ -668,6 +692,7 @@ internal sealed class CardLoader
             Id = f.String("id"),
             Keywords = f.Keywords("keywords"),
             Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
+            Frozen = f.Has("frozen") ? f.Bool("frozen") : null,
             HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
         };
     }
@@ -694,6 +719,7 @@ internal sealed class CardLoader
                 "combo" => new ComboCondition(),
                 "hasSecret" => new HasSecretCondition(),
                 "overloaded" => new OverloadedCondition(),
+                "enemyFrozen" => new EnemyFrozenCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
                                             + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, "
                                             + "heroHealth, discardedThisGame, target, not"),
@@ -722,6 +748,7 @@ internal sealed class CardLoader
             "control" or "enemyControls" => ParseControl(f.Child(key), key == "enemyControls"),
             "handSize" or "enemyHandSize" => ParseHandSize(f.Child(key), key == "enemyHandSize"),
             "not" => ParseConditionValue(f, key) is { } inner ? new NotCondition { Inner = inner } : null,
+            "all" => ParseAll(f),
             _ => ConditionError(f, $"unknown condition '{key}'"),
         };
 
@@ -759,6 +786,25 @@ internal sealed class CardLoader
         var filter = ReadFilter(f);
         f.CheckUnknownFields();
         return new TargetMatchesCondition { Filter = filter, Friendly = friendly };
+    }
+
+    private Condition? ParseAll(JsonFields f)
+    {
+        if (f.Raw("all") is not { ValueKind: JsonValueKind.Array } list)
+            return ConditionError(f, "'all' must be a list of conditions");
+
+        var conditions = new List<Condition>();
+        var index = 0;
+        foreach (var item in list.EnumerateArray())
+        {
+            // Wrap each item so the usual parser can read it as a named field.
+            using var wrapper = JsonDocument.Parse($"{{\"c\": {item.GetRawText()}}}");
+            var fields = new JsonFields(wrapper.RootElement.Clone(), $"all[{index++}]", _errors);
+            if (ParseConditionValue(fields, "c") is { } condition)
+                conditions.Add(condition);
+        }
+
+        return new AllCondition { Conditions = conditions };
     }
 
     private static Condition ParsePlayedThisTurn(JsonFields f)

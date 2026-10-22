@@ -250,3 +250,19 @@ public sealed class ChanceCondition : Condition
 
     public override bool IsMet(EffectContext context) => context.Game.Rng.Next(100) < Percent;
 }
+
+/// <summary>"enemyFrozen": an enemy character is Frozen (Coldwraith, Cryomancer).</summary>
+public sealed class EnemyFrozenCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.Opponent.Characters.Any(c => c.IsFrozen);
+}
+
+/// <summary>{"all": [ condition, condition ]}: every condition holds.</summary>
+public sealed class AllCondition : Condition
+{
+    public required IReadOnlyList<Condition> Conditions { get; init; }
+
+    public override bool IsMet(EffectContext context) => Conditions.All(c => c.IsMet(context));
+
+    internal override bool UsesTarget => Conditions.Any(c => c.UsesTarget);
+}

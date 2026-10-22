@@ -133,6 +133,12 @@ public enum Selector
     /// <summary>During an attack: the character being attacked.</summary>
     Defender,
 
+    /// <summary>The minions next to the chosen target (Meteor, Explosive Shot).</summary>
+    AdjacentToTarget,
+
+    /// <summary>The chosen target and the minions next to it (Cone of Cold).</summary>
+    TargetAndAdjacent,
+
     /// <summary>Enemy characters except the chosen target (Swipe).</summary>
     OtherEnemyCharacters,
 

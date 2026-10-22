@@ -222,6 +222,9 @@ public enum CostCounter
 
     /// <summary>Your weapon's durability.</summary>
     WeaponDurability,
+
+    /// <summary>Secrets you've played this game (Kabal Crystal Runner).</summary>
+    SecretsPlayedThisGame,
 }
 
 /// <summary>

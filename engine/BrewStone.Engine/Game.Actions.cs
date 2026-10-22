@@ -43,6 +43,7 @@ public sealed partial class Game
 
         // Everything is valid: commit.
         player.Mana -= GetCost(card);
+        ConsumeCostEffects(card);
         player.Hand.Remove(card);
         player.Overload += definition.Overload;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
@@ -82,6 +83,7 @@ public sealed partial class Game
             case CardType.Spell:
             {
                 player.SpellsCastThisGame++;
+                player.SpellsCast.Add(definition);
                 // "Whenever you cast a spell" triggers resolve before the spell itself.
                 Fire(TriggerEvent.SpellCast, card);
                 ResolvePending();
@@ -91,6 +93,7 @@ public sealed partial class Game
                 if (definition.HasKeyword(Keyword.Secret))
                 {
                     player.Secrets.Add(card);
+                    player.SecretsPlayedThisGame++;
                     Raise(new SecretPlayed(player.Index, card.Id));
                 }
                 else
