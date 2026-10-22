@@ -52,7 +52,7 @@ public sealed partial class Game
         if (source is Minion { HasStealth: true } stealthed)
             RemoveStealth(stealthed);
 
-        Fire(TriggerEvent.DamageTaken, target);
+        Fire(TriggerEvent.DamageTaken, target, cause: source);
         RefreshAuras(); // Enrage
         return amount;
     }
@@ -285,6 +285,20 @@ public sealed partial class Game
         var index = minion.Controller.Board.IndexOf(minion);
         Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
             position: index >= 0 ? index + 1 : null);
+    }
+
+    /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
+    public Card? TransformInHand(Card card, CardDefinition into)
+    {
+        var player = card.Owner;
+        var index = player.Hand.IndexOf(card);
+        if (index < 0)
+            return null;
+
+        var replacement = Register(new Card(NextId(), into, player));
+        player.Hand[index] = replacement;
+        Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
+        return replacement;
     }
 
     /// <summary>Returns a minion to its owner's hand as a fresh card (destroyed if the hand is full).</summary>

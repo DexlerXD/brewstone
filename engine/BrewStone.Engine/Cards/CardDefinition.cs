@@ -99,6 +99,9 @@ public sealed record CardDefinition
 
     public IReadOnlyList<TriggerSpec> Triggers { get; init; } = Array.Empty<TriggerSpec>();
 
+    /// <summary>Triggers that work while the card is in its owner's hand (Spellstones).</summary>
+    public IReadOnlyList<TriggerSpec> HandTriggers { get; init; } = Array.Empty<TriggerSpec>();
+
     public IReadOnlyList<AuraSpec> Auras { get; init; } = Array.Empty<AuraSpec>();
 
     /// <summary>Effects when this card is discarded from hand (Silverware Golem).</summary>
@@ -121,7 +124,7 @@ public sealed record CardDefinition
 
     /// <summary>Whether the card has any behaviour beyond stats and keywords.</summary>
     public bool HasBehaviour =>
-        OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || Auras.Count > 0
+        OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || HandTriggers.Count > 0 || Auras.Count > 0
         || OnDiscard.Count > 0 || CostModifiers.Count > 0 || CostAuras.Count > 0
         || HeroPowerId is not null || Target != TargetType.None;
 
@@ -143,6 +146,12 @@ public sealed class TriggerSpec
 
     /// <summary>Only for subjects that match ("whenever you summon a Murloc").</summary>
     public Filter? Where { get; init; }
+
+    /// <summary>
+    /// Only when whatever caused the event (the damage source) belongs to this player,
+    /// relative to the trigger's owner: "damage from your own cards" is "by": "friendly".
+    /// </summary>
+    public PlayerSelector? By { get; init; }
 
     public required IReadOnlyList<EffectSpec> Effects { get; init; }
 }

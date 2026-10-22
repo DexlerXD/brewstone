@@ -734,3 +734,16 @@ public sealed class TriggerDeathrattleEffect : EffectSpec
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
+
+/// <summary>
+/// {"do": "transformInHand", "card": "id"} — the card this is on turns into another card while
+/// in hand (a Spellstone upgrading). Used from "handTriggers".
+/// </summary>
+public sealed class TransformInHandEffect : CardReferenceEffect
+{
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Card card)
+            ctx.Game.TransformInHand(card, Card(ctx));
+    }
+}

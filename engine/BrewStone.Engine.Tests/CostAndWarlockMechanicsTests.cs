@@ -77,6 +77,14 @@ public class CostAndWarlockMechanicsTests
         { "id": "T_ECHO_SINGER", "name": "Echo Singer", "type": "minion", "cost": 4, "attack": 3, "health": 4,
           "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "hasDeathrattle": true },
                           "effects": [ { "do": "triggerDeathrattle", "to": "eventSubject" } ] } ] },
+        { "id": "T_GEM_1", "name": "Small Gem", "type": "spell", "cost": 4, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 3, "to": "target" } ],
+          "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+                              "effects": [ { "do": "transformInHand", "card": "T_GEM_2" } ] } ] },
+        { "id": "T_GEM_2", "name": "Big Gem", "type": "spell", "cost": 4, "collectible": false, "target": "anyMinion",
+          "effects": [ { "do": "damage", "amount": 5, "to": "target" } ] },
+        { "id": "T_SELF_HARM", "name": "Self Harm", "type": "spell", "cost": 0,
+          "effects": [ { "do": "damage", "amount": 2, "to": "friendlyHero" } ] },
         { "id": "T_HOLLOW_LORD", "name": "Hollow Lord", "type": "minion", "cost": 9, "attack": 3, "health": 9,
           "deathrattle": [ { "do": "summon", "card": "T_RECRUIT", "count": 3 } ] }
         """;
@@ -424,6 +432,26 @@ public class CostAndWarlockMechanicsTests
         Assert.Equal(5, game.P1().Board.Count);
         Assert.Equal("T_HOLLOW_LORD", game.P1().Board[1].Definition.Id);
         Assert.Equal(3, game.P1().Board.Count(m => m.Definition.Id == "T_RECRUIT"));
+    }
+
+    [Fact]
+    public void HandTrigger_UpgradesOnlyOnDamageFromYourOwnCards()
+    {
+        var game = Start();
+        var gem = game.Give(game.P1(), Card("T_GEM_1"));
+
+        game.DealDamage(game.P2().Hero, game.P1().Hero, 2); // the enemy's damage doesn't count
+        game.Settle();
+        Assert.Same(gem, game.P1().Hand.Single());
+
+        game.Play(Card("T_SELF_HARM")).AssertOk();
+
+        var upgraded = Assert.Single(game.P1().Hand);
+        Assert.Equal("T_GEM_2", upgraded.Definition.Id);
+        game.P1().Mana = 4;
+        var target = game.PutOnBoard(game.P2(), TestCards.Brute);
+        game.PlayCard(upgraded.Id, target.Id).AssertOk();
+        Assert.Equal(0, target.Health);
     }
 
     #endregion

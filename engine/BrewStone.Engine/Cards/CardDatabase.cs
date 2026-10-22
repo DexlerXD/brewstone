@@ -246,6 +246,7 @@ public sealed class CardDatabase
         var effects = card.OnPlay
             .Concat(card.Deathrattle)
             .Concat(card.OnDiscard)
+            .Concat(card.HandTriggers.SelectMany(t => t.Effects))
             .Concat(card.Triggers.SelectMany(t => t.Effects));
 
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;

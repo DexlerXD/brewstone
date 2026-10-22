@@ -32,7 +32,7 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras" };
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor" };
@@ -43,7 +43,7 @@ internal sealed class CardLoader
         "draw", "discard", "gainMana", "gainArmor", "gainManaCrystals", "summon", "summonRandom", "summonCopy",
         "summonRemembered", "recruit", "addToHand", "addRandomToHand", "copyToHand", "shuffleIntoDeck",
         "transform", "returnToHand", "summonFromHand", "resurrect", "summonThis", "changeControl",
-        "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle",
+        "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle", "transformInHand",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -139,6 +139,7 @@ internal sealed class CardLoader
         var triggers = f.Objects("triggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
         var auras = f.Objects("auras").Select(ParseAura).OfType<AuraSpec>().ToList();
         var onDiscard = Effects(f, "onDiscard");
+        var handTriggers = f.Objects("handTriggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
         var costModifiers = f.Objects("costModifiers").Select(ParseCostModifier).OfType<CostModifierSpec>().ToList();
         var costAuras = f.Objects("costAuras").Select(ParseCostAura).OfType<CostAuraSpec>().ToList();
 
@@ -185,6 +186,7 @@ internal sealed class CardLoader
             Triggers = triggers,
             Auras = auras,
             OnDiscard = onDiscard,
+            HandTriggers = handTriggers,
             CostModifiers = costModifiers,
             CostAuras = costAuras,
             HeroPowerId = f.String("heroPower"),
@@ -207,8 +209,8 @@ internal sealed class CardLoader
             f.Error("only minions and weapons can have 'triggers'");
         if (!isMinion && f.Has("costAuras"))
             f.Error("only minions can have 'costAuras'");
-        if (type is CardType.HeroPower && (f.Has("onDiscard") || f.Has("costModifiers")))
-            f.Error("hero powers are never in hand, so they can't have 'onDiscard' or 'costModifiers'");
+        if (type is CardType.HeroPower && (f.Has("onDiscard") || f.Has("costModifiers") || f.Has("handTriggers")))
+            f.Error("hero powers are never in hand, so they can't have 'onDiscard', 'costModifiers' or 'handTriggers'");
         if (type != CardType.Hero && f.Has("armor"))
             f.Error("only heroes have 'armor'");
 
@@ -257,6 +259,7 @@ internal sealed class CardLoader
 
         var noChosenTarget = card.Deathrattle
             .Concat(card.OnDiscard)
+            .Concat(card.HandTriggers.SelectMany(t => t.Effects))
             .Concat(card.Triggers.SelectMany(t => t.Effects));
         if (noChosenTarget.Any(UsesTarget))
             f.Error("deathrattles, triggers and 'onDiscard' have no chosen target; use a selector like 'randomEnemyMinion' instead of 'target'");
@@ -283,6 +286,7 @@ internal sealed class CardLoader
         var on = f.EnumOrNull<TriggerEvent>("on", required: true);
         var scope = f.Enum("scope", TriggerScope.Friendly);
         var where = f.Has("where") ? ParseFilter(f.Child("where")) : null;
+        PlayerSelector? by = f.Has("by") ? f.Enum("by", PlayerSelector.Friendly) : null;
         var effects = Effects(f, "effects");
         if (effects.Count == 0 && !f.Has("effects"))
             f.Error("missing required field 'effects'");
@@ -290,7 +294,7 @@ internal sealed class CardLoader
 
         return on is null || _errors.Count != errorsBefore
             ? null
-            : new TriggerSpec { Event = on.Value, Scope = scope, Where = where, Effects = effects };
+            : new TriggerSpec { Event = on.Value, Scope = scope, Where = where, By = by, Effects = effects };
     }
 
     private AuraSpec? ParseAura(JsonFields f)
@@ -473,6 +477,7 @@ internal sealed class CardLoader
                 If = condition,
             },
             "summonThis" => new SummonThisEffect { If = condition },
+            "transformInHand" => new TransformInHandEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "becomeCopy" => new BecomeCopyEffect { Of = ParseSelector(f, "of", Selector.Target), If = condition },
             "triggerDeathrattle" => new TriggerDeathrattleEffect { To = To(f), If = condition },
             "changeControl" => new ChangeControlEffect { To = To(f), Player = PlayerOf(f), If = condition },

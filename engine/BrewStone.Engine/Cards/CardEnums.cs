@@ -183,4 +183,7 @@ public enum TriggerScope
     OtherFriendlyMinion,
     EnemyMinion,
     AnyMinion,
+
+    /// <summary>Only your hero ("when you take damage").</summary>
+    FriendlyHero,
 }

@@ -28,17 +28,28 @@ public sealed partial class Game
         int? Position);
 
     /// <summary>Queues every trigger in play that listens to this event.</summary>
-    internal void Fire(TriggerEvent triggerEvent, Entity subject)
+    /// <param name="cause">What caused the event (the damage source), for triggers with "by".</param>
+    internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null)
     {
         var subjectOwner = ControllerOf(subject);
+        var causeOwner = ControllerOf(cause);
+
+        bool Listens(TriggerSpec trigger, Entity owner, Player ownerPlayer) =>
+            trigger.Event == triggerEvent
+            && Matches(trigger.Scope, owner, ownerPlayer, subject, subjectOwner)
+            && SubjectMatches(trigger.Where, subject)
+            && (trigger.By is not { } by || (causeOwner is not null && by switch
+            {
+                PlayerSelector.Friendly => causeOwner == ownerPlayer,
+                PlayerSelector.Enemy => causeOwner != ownerPlayer,
+                _ => true,
+            }));
 
         foreach (var minion in AllMinions.OrderBy(m => m.PlayOrder).ToList())
         {
             foreach (var trigger in minion.Triggers)
             {
-                if (trigger.Event == triggerEvent
-                    && Matches(trigger.Scope, minion, minion.Controller, subject, subjectOwner)
-                    && SubjectMatches(trigger.Where, subject))
+                if (Listens(trigger, minion, minion.Controller))
                     Enqueue("trigger", minion, minion.Controller, trigger.Effects, subject, position: null);
             }
         }
@@ -50,10 +61,20 @@ public sealed partial class Game
 
             foreach (var trigger in weapon.Definition.Triggers)
             {
-                if (trigger.Event == triggerEvent
-                    && Matches(trigger.Scope, weapon, player, subject, subjectOwner)
-                    && SubjectMatches(trigger.Where, subject))
+                if (Listens(trigger, weapon, player))
                     Enqueue("trigger", weapon, player, trigger.Effects, subject, position: null);
+            }
+        }
+
+        foreach (var player in Players)
+        {
+            foreach (var card in player.Hand.Where(c => c.Definition.HandTriggers.Count > 0).ToList())
+            {
+                foreach (var trigger in card.Definition.HandTriggers)
+                {
+                    if (Listens(trigger, card, player))
+                        Enqueue("handTrigger", card, player, trigger.Effects, subject, position: null);
+                }
             }
         }
     }
@@ -79,6 +100,7 @@ public sealed partial class Game
             TriggerScope.OtherFriendlyMinion => subject is Minion && subjectPlayer == ownerPlayer && subject != owner,
             TriggerScope.EnemyMinion => subject is Minion && subjectPlayer is not null && subjectPlayer != ownerPlayer,
             TriggerScope.AnyMinion => subject is Minion,
+            TriggerScope.FriendlyHero => subject is Hero && subjectPlayer == ownerPlayer,
             _ => false,
         };
     }

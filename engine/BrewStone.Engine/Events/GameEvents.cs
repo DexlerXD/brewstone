@@ -72,6 +72,8 @@ public sealed record MinionTransformed(int PlayerIndex, int OldMinionId, int New
 /// <summary>A minion left the board without dying (Lord Jaraxxus becoming the hero).</summary>
 public sealed record MinionRemoved(int PlayerIndex, int MinionId) : GameEvent;
 
+public sealed record CardTransformedInHand(int PlayerIndex, int OldCardId, int NewCardId, string CardDefinitionId) : GameEvent;
+
 public sealed record MinionReturnedToHand(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
 
 public sealed record CardShuffledIntoDeck(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;

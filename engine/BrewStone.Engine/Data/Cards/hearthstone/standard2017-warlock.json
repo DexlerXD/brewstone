@@ -4,8 +4,8 @@
 // Not implemented yet (need mechanics the engine doesn't have):
 //   UNG_829 Lakkari Sacrifice (quests), UNG_832 Bloodbloom, CFM_699 Seadevil Stinger, OG_121 Cho'gall
 //   (paying health instead of mana), OG_118 Renounce Darkness, UNG_836 Clutchmother Zavas (buffs in hand),
-//   UNG_835 Chittering Tunneler (Discover), UNG_047 Ravenous Pterrordax (Adapt), LOOT_043 Lesser Amethyst
-//   Spellstone (upgrades), LOOT_415 Rin, the First Disciple (the seals), ICC_841 Blood-Queen Lana'thel
+//   UNG_835 Chittering Tunneler (Discover), UNG_047 Ravenous Pterrordax (Adapt),
+//   LOOT_415 Rin, the First Disciple (the seals), ICC_841 Blood-Queen Lana'thel
 //   (attack from a game counter), OG_302 Usher of Souls (C'Thun).
 {
   "set": "",
@@ -108,6 +108,17 @@
       ] },
     { "id": "EX1_303", "name": "Shadowflame", "type": "spell", "target": "friendlyMinion",
       "effects": [ { "do": "destroy", "to": "target" }, { "do": "damage", "amountFrom": "targetAttack", "to": "enemyMinions" } ] },
+    // Spellstone: upgrades in hand when your own cards damage your hero.
+    { "id": "LOOT_043", "name": "Lesser Amethyst Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 3, "to": "target" } ],
+      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+                          "effects": [ { "do": "transformInHand", "card": "LOOT_043t2" } ] } ] },
+    { "id": "LOOT_043t2", "name": "Amethyst Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 5, "to": "target" } ],
+      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+                          "effects": [ { "do": "transformInHand", "card": "LOOT_043t3" } ] } ] },
+    { "id": "LOOT_043t3", "name": "Greater Amethyst Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 7, "to": "target" } ] },
     { "id": "EX1_315", "name": "Summoning Portal", "type": "minion",
       "costAuras": [ { "amount": -2, "where": { "type": "minion" }, "minimum": 1 } ] },
 

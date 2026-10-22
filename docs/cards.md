@@ -94,6 +94,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `triggers` | существа, оружие | см. ниже |
 | `auras` | существа | см. ниже |
 | `heroPower` | герои | id силы героя |
+| `handTriggers` | карты в руке | триггеры, которые работают, пока карта в руке (камни-заклинания) |
 | `onDiscard` | существа, заклинания, оружие | список действий, когда карту сбрасывают из руки (Silverware Golem) |
 | `costModifiers` | карты в руке | изменение своей стоимости, см. «Стоимость» |
 | `costAuras` | существа | изменение стоимости карт в руке, пока существо на столе |
@@ -144,6 +145,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `destroyAtTurnStart` | `to` | уничтожить в начале вашего следующего хода (Corruption); немота снимает |
 | `destroyManaCrystals` | `amount`, `player` | уничтожить кристаллы маны (Felguard) |
 | `mill` | `count`, `player` | уничтожить верхние карты колоды; по умолчанию противника (Gnomeferatu) |
+| `transformInHand` | `card` | карта в руке превращается в другую (улучшение камня-заклинания) |
 | `becomeCopy` | `of` | существо-источник становится точной копией (Faceless Manipulator) |
 | `triggerDeathrattle` | `to` | вызвать предсмертный хрип без смерти (Spiritsinger Umbra) |
 | `replaceHero` | `card` | заменить героя картой героя: её здоровье и сила героя (Lord Jaraxxus). Существо-источник уходит со стола без смерти |
@@ -218,7 +220,16 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 
 `scope` — чьи события слушать (по умолчанию `friendly`): `self`, `friendly`,
 `otherFriendly`, `enemy`, `any`, `otherAny`, а также варианты только для
-существ: `friendlyMinion`, `otherFriendlyMinion`, `enemyMinion`, `anyMinion`.
+существ: `friendlyMinion`, `otherFriendlyMinion`, `enemyMinion`, `anyMinion`; и
+`friendlyHero` — только ваш герой.
+
+`by` — чьё было то, что вызвало событие (для `damageTaken` — источник урона):
+`friendly` или `enemy`. «Урон от ваших же карт» у камня-заклинания:
+
+```json
+"handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+                    "effects": [ { "do": "transformInHand", "card": "LOOT_043t2" } ] } ]
+```
 Для `turnStart`/`turnEnd` `friendly` означает «в начале/конце вашего хода».
 
 Триггеры и предсмертные хрипы выполняются по очереди после текущего действия,
