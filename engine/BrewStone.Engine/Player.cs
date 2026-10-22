@@ -40,6 +40,12 @@ public sealed class Player
 
     public bool HeroPowerUsedThisTurn { get; internal set; }
 
+    /// <summary>Cards played from hand during this turn, in order.</summary>
+    public List<CardDefinition> CardsPlayedThisTurn { get; internal set; } = new();
+
+    /// <summary>Cards played during this player's previous turn ("if you played an Elemental last turn").</summary>
+    public List<CardDefinition> CardsPlayedLastTurn { get; internal set; } = new();
+
     public bool IsBoardFull => Board.Count >= MaxBoardSize;
 
     public bool IsHandFull => Hand.Count >= MaxHandSize;

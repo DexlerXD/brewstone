@@ -31,6 +31,9 @@ public sealed record GameSetup
 
     /// <summary>Cards available to effects (tokens, The Coin, totems...).</summary>
     public CardDatabase Cards { get; init; } = CardDatabase.Default;
+
+    /// <summary>If set, random cards ("add a random Dragon to your hand") only come from this format.</summary>
+    public Decks.GameFormat? Format { get; init; }
 }
 
 /// <summary>Result of a player action. Failed actions never change game state.</summary>

@@ -67,6 +67,13 @@ internal static class RandomGame
             Seed = gameSeed,
         });
         game.Start();
+        PlayOut(game, agent, checkInvariants);
+        return game;
+    }
+
+    /// <summary>Plays random legal moves until the game ends.</summary>
+    public static void PlayOut(Game game, Rng agent, bool checkInvariants = false)
+    {
         var actions = 0;
 
         while (game.Phase == GamePhase.Playing)
@@ -80,8 +87,6 @@ internal static class RandomGame
             if (checkInvariants)
                 CheckInvariants(game);
         }
-
-        return game;
     }
 
     private static PlayerSetup RandomSetup(Rng agent, string name)
@@ -128,7 +133,7 @@ internal static class RandomGame
     }
 
     private static IReadOnlyList<Character> TargetsFor(Game game, CardDefinition card, Player player) =>
-        card.Target == TargetType.None ? Array.Empty<Character>() : game.GetValidTargets(card.Target, player);
+        card.Target == TargetType.None ? Array.Empty<Character>() : game.GetValidTargets(card, player);
 
     private static void CheckInvariants(Game game)
     {

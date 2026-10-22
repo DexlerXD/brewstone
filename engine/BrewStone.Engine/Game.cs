@@ -1,3 +1,4 @@
+using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
@@ -47,6 +48,9 @@ public sealed partial class Game
     /// <summary>Cards effects can create (tokens, totems, The Coin).</summary>
     public CardDatabase Cards { get; }
 
+    /// <summary>Format random cards are drawn from; null means any card.</summary>
+    public Decks.GameFormat? Format { get; }
+
     public IReadOnlyList<GameEvent> Log => _log;
 
     /// <summary>Raised for every event, in order.</summary>
@@ -57,6 +61,7 @@ public sealed partial class Game
         Seed = setup.Seed;
         Rng = new Rng(setup.Seed);
         Cards = setup.Cards;
+        Format = setup.Format;
         _coin = Cards.Get(GameSetup.CoinId);
 
         var first = CreatePlayer(0, setup.First);
@@ -155,6 +160,24 @@ public sealed partial class Game
             .ToList();
     }
 
+    /// <summary>
+    /// Valid targets for a specific card: its target type, its target filter, and
+    /// Elusive minions can't be targeted by spells or hero powers.
+    /// </summary>
+    public IReadOnlyList<Character> GetValidTargets(CardDefinition card, Player controller)
+    {
+        var targets = GetValidTargets(card.Target, controller);
+        var isSpellLike = card.Type is CardType.Spell or CardType.HeroPower;
+
+        if (card.TargetFilter is null && !isSpellLike)
+            return targets;
+
+        return targets
+            .Where(c => card.TargetFilter is null || card.TargetFilter.Matches(c))
+            .Where(c => !isSpellLike || c is not Minion minion || !minion.HasKeyword(Keyword.Elusive))
+            .ToList();
+    }
+
     /// <summary>Characters the given attacker may attack right now (taunt and stealth applied).</summary>
     public IReadOnlyList<Character> GetValidAttackTargets(Character attacker)
     {
@@ -178,6 +201,8 @@ public sealed partial class Game
         player.MaxMana = Math.Min(player.MaxMana + 1, Player.MaxManaCrystals);
         player.Mana = player.MaxMana;
         player.HeroPowerUsedThisTurn = false;
+        player.CardsPlayedLastTurn = player.CardsPlayedThisTurn;
+        player.CardsPlayedThisTurn = new List<CardDefinition>();
 
         foreach (var character in player.Characters)
             character.AttacksThisTurn = 0;
@@ -185,6 +210,7 @@ public sealed partial class Game
             minion.IsSummoningSick = false;
 
         Raise(new TurnStarted(player.Index, Turn));
+        RefreshAuras();
         Fire(TriggerEvent.TurnStart, player.Hero);
         Settle();
 

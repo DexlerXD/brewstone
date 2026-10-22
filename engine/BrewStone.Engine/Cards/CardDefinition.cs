@@ -68,8 +68,26 @@ public sealed record CardDefinition
     /// <summary>The card came only from a data file; we have no behaviour definition for it.</summary>
     internal bool IsDataOnly { get; init; }
 
+    /// <summary>
+    /// The card came from a behaviour file without stats; it becomes playable once
+    /// card data (e.g. a HearthstoneJSON import) is applied.
+    /// </summary>
+    internal bool IsBehaviourOnly { get; init; }
+
+    /// <summary>
+    /// Don't take keywords from card data. For cards whose keyword is conditional
+    /// (Southsea Deckhand has Charge only while you have a weapon).
+    /// </summary>
+    public bool IgnoreDataKeywords { get; init; }
+
+    /// <summary>Behaviour without stats that no card data has been applied to yet.</summary>
+    public bool IsAwaitingData => IsBehaviourOnly && !IsImplemented;
+
     /// <summary>What <see cref="OnPlay"/> targets. None means it has no target.</summary>
     public TargetType Target { get; init; } = TargetType.None;
+
+    /// <summary>Extra restriction on the target ("a Murloc", "a minion with 7 or more Attack").</summary>
+    public Filter? TargetFilter { get; init; }
 
     /// <summary>Spell effects, minion/weapon battlecry or hero power effect.</summary>
     public IReadOnlyList<EffectSpec> OnPlay { get; init; } = Array.Empty<EffectSpec>();
@@ -110,15 +128,26 @@ public sealed class TriggerSpec
 
     public TriggerScope Scope { get; init; } = TriggerScope.Friendly;
 
+    /// <summary>Only for subjects that match ("whenever you summon a Murloc").</summary>
+    public Filter? Where { get; init; }
+
     public required IReadOnlyList<EffectSpec> Effects { get; init; }
 }
 
-/// <summary>Ongoing stat bonus a minion gives while it's in play (Raid Leader).</summary>
+/// <summary>
+/// Ongoing bonus a minion gives while it's in play (Raid Leader), optionally only
+/// while a condition holds (Enrage: "while": "damaged").
+/// </summary>
 public sealed class AuraSpec
 {
     public int Attack { get; init; }
 
     public int Health { get; init; }
 
-    public required Selector To { get; init; }
+    /// <summary>Keywords granted while the aura is active (Southsea Deckhand's Charge).</summary>
+    public Keyword Keywords { get; init; }
+
+    public required SelectorSpec To { get; init; }
+
+    public Condition? While { get; init; }
 }

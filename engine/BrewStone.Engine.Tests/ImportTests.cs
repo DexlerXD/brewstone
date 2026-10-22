@@ -70,8 +70,8 @@ public class ConverterTests
         Assert.True(senjin.HasKeyword(Keyword.Taunt));
         Assert.Contains(senjin, report.Added);
 
-        Assert.False(cards.Get("EX1_029").IsImplemented);  // Leper Gnome: has a deathrattle
-        Assert.False(cards.Get("CFM_621").IsImplemented);  // Kazakus
+        Assert.True(cards.Get("EX1_029").IsImplemented);   // Leper Gnome: behaviour from standard2017/neutral.json
+        Assert.False(cards.Get("CFM_621").IsImplemented);  // Kazakus: no behaviour yet
         Assert.False(cards.Get("EX1_284").IsImplemented);  // Azure Drake: spell damage AND a battlecry
     }
 
@@ -83,7 +83,8 @@ public class ConverterTests
 
         Assert.Equal("Щитоносец Сен'джин", cards.Get("CS2_179").Name);
         Assert.True(cards.Get("CS2_179").IsImplemented);
-        Assert.False(cards.Get("EX1_029").IsImplemented);
+        Assert.Equal("Прокаженный гном", cards.Get("EX1_029").Name);
+        Assert.Single(cards.Get("EX1_029").Deathrattle);
         Assert.Equal("Огненный шар", cards.Get("CS2_029").Name);
     }
 
@@ -169,9 +170,9 @@ public class ConverterTests
         var cards = LoadSample(out _);
 
         var error = Assert.Throws<ArgumentException>(() =>
-            TestGame.Start(firstDeck: new[] { cards.Get("EX1_029") }, cards: cards));
+            TestGame.Start(firstDeck: new[] { cards.Get("CFM_621") }, cards: cards));
 
-        Assert.Contains("Leper Gnome", error.Message);
+        Assert.Contains("Kazakus", error.Message);
     }
 }
 
@@ -218,7 +219,7 @@ public class DeckTests
         var cards = Sample();
         var deck = Enumerable.Repeat(cards.Get("CS2_029"), 3)          // 3 Fireballs
             .Append(cards.Get("CS2_112"))                               // a Warrior weapon
-            .Append(cards.Get("EX1_029"))                               // not implemented
+            .Append(cards.Get("EX1_029"))                               // fine
             .Concat(Enumerable.Repeat(cards.Get("CFM_621"), 2))         // 2 copies of a legendary
             .Concat(Enumerable.Repeat(cards.Get("CS2_179"), 2))
             .ToList();
@@ -228,7 +229,8 @@ public class DeckTests
         Assert.Contains(problems, p => p.Contains("needs 30 cards"));
         Assert.Contains(problems, p => p.Contains("Fireball: 3 copies"));
         Assert.Contains(problems, p => p.Contains("Arcanite Reaper is a Warrior card"));
-        Assert.Contains(problems, p => p.Contains("Leper Gnome isn't implemented"));
+        Assert.Contains(problems, p => p.Contains("Kazakus isn't implemented"));
+        Assert.DoesNotContain(problems, p => p.Contains("Leper Gnome"));
         Assert.Contains(problems, p => p.Contains("Kazakus: 2 copies, at most 1"));
         Assert.DoesNotContain(problems, p => p.Contains("Sen'jin"));
     }

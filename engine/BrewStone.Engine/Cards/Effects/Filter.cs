@@ -1,0 +1,108 @@
+using BrewStone.Engine.Entities;
+
+namespace BrewStone.Engine.Cards.Effects;
+
+/// <summary>
+/// "A Murloc", "a minion with 7 or more Attack", "a damaged minion", "a Deathrattle minion"...
+/// Used in selectors ("where"), target restrictions, conditions and random card pools.
+/// Works both on characters in play and on cards. Every field that is set must match.
+///
+/// JSON: { "race": "murloc", "minAttack": 7, "keywords": ["taunt"], "damaged": true, ... }
+/// </summary>
+public sealed class Filter
+{
+    public Race? Race { get; init; }
+
+    public Race? NotRace { get; init; }
+
+    public CardType? Type { get; init; }
+
+    public CardClass? Class { get; init; }
+
+    public Rarity? Rarity { get; init; }
+
+    public int? Cost { get; init; }
+
+    public int? MinCost { get; init; }
+
+    public int? MaxCost { get; init; }
+
+    public int? Attack { get; init; }
+
+    public int? MinAttack { get; init; }
+
+    public int? MaxAttack { get; init; }
+
+    public int? MinHealth { get; init; }
+
+    /// <summary>Must have all of these keywords.</summary>
+    public Keyword Keywords { get; init; }
+
+    public bool? Damaged { get; init; }
+
+    public bool? HasDeathrattle { get; init; }
+
+    public bool Matches(Character character)
+    {
+        var minion = character as Minion;
+        var definition = minion?.Definition;
+
+        return MatchesRace(definition?.Race ?? Cards.Race.None)
+               && (Type is null || Type == (minion is null ? CardType.Hero : CardType.Minion))
+               && (Class is null || definition?.Class == Class)
+               && (Rarity is null || definition?.Rarity == Rarity)
+               && InRange(definition?.Cost ?? 0, Cost, MinCost, MaxCost)
+               && InRange(character.Attack, Attack, MinAttack, MaxAttack)
+               && (MinHealth is null || character.Health >= MinHealth)
+               && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
+               && (Damaged is null || character.IsDamaged == Damaged)
+               && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle);
+    }
+
+    public bool Matches(CardDefinition card)
+    {
+        return MatchesRace(card.Race)
+               && (Type is null || card.Type == Type)
+               && (Class is null || card.Class == Class)
+               && (Rarity is null || card.Rarity == Rarity)
+               && InRange(card.Cost, Cost, MinCost, MaxCost)
+               && InRange(card.Attack, Attack, MinAttack, MaxAttack)
+               && (MinHealth is null || card.Health >= MinHealth)
+               && (Keywords == Keyword.None || card.HasKeyword(Keywords))
+               && (Damaged is null || Damaged == false)
+               && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle);
+    }
+
+    private bool MatchesRace(Race race)
+    {
+        // Amalgam-style "All" counts as every race.
+        if (Race is { } wanted && race != wanted && race != Cards.Race.All)
+            return false;
+        if (NotRace is { } unwanted && (race == unwanted || race == Cards.Race.All))
+            return false;
+        return true;
+    }
+
+    private static bool InRange(int value, int? exact, int? min, int? max) =>
+        (exact is null || value == exact) && (min is null || value >= min) && (max is null || value <= max);
+}
+
+/// <summary>
+/// Which characters an effect applies to: a base <see cref="Selector"/>, optionally
+/// narrowed by a <see cref="Filter"/> and/or a random pick.
+///
+/// JSON: "to": "enemyMinions"  or  "to": { "from": "enemyMinions", "where": { "maxAttack": 2 }, "random": 1 }
+/// </summary>
+public sealed class SelectorSpec
+{
+    public required Selector From { get; init; }
+
+    public Filter? Where { get; init; }
+
+    /// <summary>Pick this many distinct random characters (that are still alive).</summary>
+    public int? Random { get; init; }
+
+    public static implicit operator SelectorSpec(Selector selector) => new() { From = selector };
+
+    public override string ToString() => From.ToString();
+}

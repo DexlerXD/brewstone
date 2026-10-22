@@ -9,7 +9,7 @@ public sealed class DamageEffect : EffectSpec
 {
     public required int Amount { get; init; }
 
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -18,7 +18,7 @@ public sealed class DamageEffect : EffectSpec
             ctx.Game.DealDamage(ctx.Source, target, amount);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
 /// <summary>
@@ -29,7 +29,7 @@ public sealed class SplitDamageEffect : EffectSpec
 {
     public required int Amount { get; init; }
 
-    public Selector Among { get; init; } = Selector.EnemyCharacters;
+    public SelectorSpec Among { get; init; } = Selector.EnemyCharacters;
 
     protected override void Run(EffectContext ctx)
     {
@@ -44,7 +44,7 @@ public sealed class SplitDamageEffect : EffectSpec
         }
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { Among };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { Among.From };
 }
 
 /// <summary>{"do": "heal", "amount": 2, "to": "target"}</summary>
@@ -52,7 +52,7 @@ public sealed class HealEffect : EffectSpec
 {
     public required int Amount { get; init; }
 
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -60,21 +60,30 @@ public sealed class HealEffect : EffectSpec
             ctx.Game.Heal(ctx.Source, target, Amount);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
-/// <summary>{"do": "destroy", "to": "target"}</summary>
+/// <summary>
+/// {"do": "destroy", "to": "target"}. With "remember": true the source minion remembers
+/// what it destroyed, for a later {"do": "summonRemembered"} (Carnivorous Cube).
+/// </summary>
 public sealed class DestroyEffect : EffectSpec
 {
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public bool Remember { get; init; }
 
     protected override void Run(EffectContext ctx)
     {
         foreach (var target in Selectors.Resolve(To, ctx))
+        {
+            if (Remember && ctx.Source is Minion source && target is Minion victim)
+                source.Remembered.Add(victim.Definition);
             ctx.Game.Destroy(target);
+        }
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
 /// <summary>{"do": "buff", "attack": 1, "health": 1, "to": "target", "thisTurn": false}</summary>
@@ -87,7 +96,7 @@ public sealed class BuffEffect : EffectSpec
     /// <summary>Attack bonus only lasts until the end of the turn (Abusive Sergeant).</summary>
     public bool ThisTurn { get; init; }
 
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -95,7 +104,7 @@ public sealed class BuffEffect : EffectSpec
             ctx.Game.Buff(target, Attack, Health, ThisTurn);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
 /// <summary>{"do": "giveKeywords", "keywords": ["taunt"], "to": "target"}</summary>
@@ -103,7 +112,7 @@ public sealed class GiveKeywordsEffect : EffectSpec
 {
     public required Keyword Keywords { get; init; }
 
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -111,13 +120,13 @@ public sealed class GiveKeywordsEffect : EffectSpec
             ctx.Game.GiveKeywords(target, Keywords);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
 /// <summary>{"do": "freeze", "to": "target"}</summary>
 public sealed class FreezeEffect : EffectSpec
 {
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -125,13 +134,13 @@ public sealed class FreezeEffect : EffectSpec
             ctx.Game.Freeze(target);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
 /// <summary>{"do": "silence", "to": "target"}</summary>
 public sealed class SilenceEffect : EffectSpec
 {
-    public Selector To { get; init; } = Selector.Target;
+    public SelectorSpec To { get; init; } = Selector.Target;
 
     protected override void Run(EffectContext ctx)
     {
@@ -139,22 +148,32 @@ public sealed class SilenceEffect : EffectSpec
             ctx.Game.Silence(target);
     }
 
-    internal override IEnumerable<Selector> UsedSelectors => new[] { To };
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
 
-/// <summary>{"do": "draw", "count": 1, "player": "friendly"}</summary>
+/// <summary>
+/// {"do": "draw", "count": 1, "player": "friendly"}. With "where" it draws a random
+/// matching card from the deck instead ("draw a Murloc"); nothing if there is none.
+/// </summary>
 public sealed class DrawEffect : EffectSpec
 {
     public int Count { get; init; } = 1;
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    public Filter? Where { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var player in ctx.Players(Player))
         {
             for (var i = 0; i < Count; i++)
-                ctx.Game.DrawCard(player);
+            {
+                if (Where is null)
+                    ctx.Game.DrawCard(player);
+                else
+                    ctx.Game.DrawMatching(player, Where);
+            }
         }
     }
 }
@@ -267,4 +286,248 @@ public sealed class EquipWeaponEffect : CardReferenceEffect
     protected override CardType? ExpectedType => CardType.Weapon;
 
     protected override void Run(EffectContext ctx) => ctx.Game.EquipWeapon(ctx.Controller, Card(ctx));
+}
+
+/// <summary>{"do": "transform", "card": "CS2_tk1", "to": "target"} — Polymorph, Hex.</summary>
+public sealed class TransformEffect : CardReferenceEffect
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override CardType? ExpectedType => CardType.Minion;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var card = Card(ctx);
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+            ctx.Game.Transform(minion, card);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "returnToHand", "to": "target"} — Sap, Youthful Brewmaster.</summary>
+public sealed class ReturnToHandEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+            ctx.Game.ReturnToHand(minion);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "copyToHand", "to": "target", "player": "friendly"} — adds a copy of the minion's card.</summary>
+public sealed class CopyToHandEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var minions = Selectors.Resolve(To, ctx).OfType<Minion>().ToList();
+        foreach (var player in ctx.Players(Player))
+        {
+            foreach (var minion in minions)
+                ctx.Game.AddToHand(player, minion.Definition);
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "summonCopy", "to": "self", "count": 2} — summons exact copies (stats, buffs, damage)
+/// of minions (Doppelgangster); copies appear to the right of the original.
+/// </summary>
+public sealed class SummonCopyEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Self;
+
+    public int Count { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var original in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+        {
+            for (var i = 0; i < Count; i++)
+                ctx.Game.SummonCopy(original, ctx.Position);
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "addRandomToHand", "where": { "race": "dragon" }, "count": 1} — random collectible
+/// cards matching the filter, from the cards of the game (and its format, if set).
+/// </summary>
+public sealed class AddRandomToHandEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(Where);
+        if (pool.Count == 0)
+            return;
+
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count; i++)
+                ctx.Game.AddToHand(player, ctx.Game.Rng.Pick(pool));
+        }
+    }
+}
+
+/// <summary>{"do": "summonRandom", "where": { "type": "minion", "cost": 1 }, "player": "enemy"}</summary>
+public sealed class SummonRandomEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(Where).Where(c => c.Type == CardType.Minion).ToList();
+        if (pool.Count == 0)
+            return;
+
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count; i++)
+                ctx.Game.Summon(player, ctx.Game.Rng.Pick(pool));
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "shuffleIntoDeck", "card": "id", "count": 3, "player": "enemy"}; without "card"
+/// it shuffles the source's own card (Weasel Tunneler: "shuffle this minion into your opponent's deck").
+/// </summary>
+public sealed class ShuffleIntoDeckEffect : EffectSpec
+{
+    public string? CardId { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var card = CardId is not null
+            ? ctx.Game.Cards.Get(CardId)
+            : ctx.Source switch
+            {
+                Minion minion => minion.Definition,
+                Card c => c.Definition,
+                Weapon weapon => weapon.Definition,
+                _ => null,
+            };
+        if (card is null)
+            return;
+
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count; i++)
+                ctx.Game.ShuffleIntoDeck(player, card);
+        }
+    }
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        if (CardId is not null && !allowMissingCards && !database.TryGet(CardId, out _))
+            yield return $"unknown card '{CardId}'";
+    }
+}
+
+/// <summary>{"do": "destroyWeapon", "player": "enemy"}</summary>
+public sealed class DestroyWeaponEffect : EffectSpec
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Enemy;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.DestroyWeapon(player);
+    }
+}
+
+/// <summary>{"do": "buffWeapon", "attack": 1, "durability": -1, "player": "enemy"}</summary>
+public sealed class BuffWeaponEffect : EffectSpec
+{
+    public int Attack { get; init; }
+
+    public int Durability { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.BuffWeapon(player, Attack, Durability);
+    }
+}
+
+/// <summary>{"do": "gainManaCrystals", "amount": 1, "empty": true, "player": "enemy"} — Wild Growth, Arcane Golem.</summary>
+public sealed class GainManaCrystalsEffect : EffectSpec
+{
+    public int Amount { get; init; } = 1;
+
+    /// <summary>Empty crystals refill next turn; full ones can be used right away.</summary>
+    public bool Empty { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.GainManaCrystals(player, Amount, Empty);
+    }
+}
+
+/// <summary>{"do": "summonRemembered", "count": 2} — summons what the source remembered (Carnivorous Cube).</summary>
+public sealed class SummonRememberedEffect : EffectSpec
+{
+    public int Count { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion source)
+            return;
+
+        foreach (var card in source.Remembered.ToList())
+        {
+            var position = ctx.Position;
+            for (var i = 0; i < Count; i++)
+            {
+                var minion = ctx.Game.Summon(ctx.Controller, card, position);
+                if (minion is not null && position is not null)
+                    position = ctx.Controller.Board.IndexOf(minion) + 1;
+            }
+        }
+    }
+}
+
+/// <summary>{"do": "recruit", "where": { "race": "demon" }, "count": 1} — summons random matching minions from your deck.</summary>
+public sealed class RecruitEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        for (var i = 0; i < Count; i++)
+            ctx.Game.Recruit(ctx.Controller, Where);
+    }
 }

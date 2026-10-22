@@ -36,7 +36,9 @@ public sealed partial class Game
         {
             foreach (var trigger in minion.Triggers)
             {
-                if (trigger.Event == triggerEvent && Matches(trigger.Scope, minion, minion.Controller, subject, subjectOwner))
+                if (trigger.Event == triggerEvent
+                    && Matches(trigger.Scope, minion, minion.Controller, subject, subjectOwner)
+                    && SubjectMatches(trigger.Where, subject))
                     Enqueue("trigger", minion, minion.Controller, trigger.Effects, subject, position: null);
             }
         }
@@ -48,11 +50,20 @@ public sealed partial class Game
 
             foreach (var trigger in weapon.Definition.Triggers)
             {
-                if (trigger.Event == triggerEvent && Matches(trigger.Scope, weapon, player, subject, subjectOwner))
+                if (trigger.Event == triggerEvent
+                    && Matches(trigger.Scope, weapon, player, subject, subjectOwner)
+                    && SubjectMatches(trigger.Where, subject))
                     Enqueue("trigger", weapon, player, trigger.Effects, subject, position: null);
             }
         }
     }
+
+    private static bool SubjectMatches(Filter? filter, Entity subject) => filter is null || subject switch
+    {
+        Character character => filter.Matches(character),
+        Card card => filter.Matches(card.Definition),
+        _ => false,
+    };
 
     private static bool Matches(TriggerScope scope, Entity owner, Player ownerPlayer, Entity subject, Player? subjectPlayer)
     {
@@ -181,24 +192,28 @@ public sealed partial class Game
     /// </summary>
     internal void RefreshAuras()
     {
-        var bonuses = AllMinions.ToDictionary(m => m, _ => (Attack: 0, Health: 0));
+        var bonuses = AllMinions.ToDictionary(m => m, _ => (Attack: 0, Health: 0, Keywords: Keyword.None));
 
         foreach (var source in AllMinions)
         {
             foreach (var aura in source.Auras)
             {
                 var context = new EffectContext(this, source.Controller, source, Target: null);
+                if (aura.While is { } condition && !condition.IsMet(context))
+                    continue;
+
                 foreach (var target in Selectors.Resolve(aura.To, context).OfType<Minion>())
                 {
-                    var (attack, health) = bonuses[target];
-                    bonuses[target] = (attack + aura.Attack, health + aura.Health);
+                    var (attack, health, keywords) = bonuses[target];
+                    bonuses[target] = (attack + aura.Attack, health + aura.Health, keywords | aura.Keywords);
                 }
             }
         }
 
-        foreach (var (minion, (attack, health)) in bonuses)
+        foreach (var (minion, (attack, health, keywords)) in bonuses)
         {
             minion.AuraAttack = attack;
+            minion.AuraKeywords = keywords;
             if (health < minion.AuraHealth)
                 minion.Damage = Math.Max(0, minion.Damage - (minion.AuraHealth - health));
             minion.AuraHealth = health;

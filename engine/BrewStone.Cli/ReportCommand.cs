@@ -23,6 +23,13 @@ internal static class ReportCommand
                 foreach (var difference in dataReport.Differences)
                     Console.WriteLine($"  {difference}");
             }
+
+            if (dataReport.WithoutData.Count > 0)
+            {
+                Console.WriteLine($"Behaviour without card data (wrong id or another build): {dataReport.WithoutData.Count}");
+                foreach (var card in dataReport.WithoutData)
+                    Console.WriteLine($"  {card.Id} ({card.Name})");
+            }
         }
 
         var pool = cards.All
