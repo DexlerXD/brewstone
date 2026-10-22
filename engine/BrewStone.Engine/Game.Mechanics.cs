@@ -610,33 +610,49 @@ public sealed partial class Game
     /// Summons minions that died or were discarded this game. With <paramref name="random"/>
     /// that many are picked at random; without it, all of them in order (Bloodreaver Gul'dan).
     /// </summary>
-    public void Resurrect(Player player, IEnumerable<CardDefinition> pool, Filter? filter, int? random)
+    /// <param name="distinct">Never the same card twice (Diamond Spellstone: "different minions").</param>
+    public List<Minion> Resurrect(Player player, IEnumerable<CardDefinition> pool, Filter? filter, int? random,
+        bool distinct = false)
     {
         var candidates = pool
             .Where(c => c.Type == CardType.Minion && (filter is null || filter.Matches(c)))
             .ToList();
+        var summoned = new List<Minion>();
 
         if (random is { } count)
         {
             for (var i = 0; i < count && candidates.Count > 0 && !player.IsBoardFull; i++)
-                Summon(player, Rng.Pick(candidates));
-            return;
+            {
+                var pick = Rng.Pick(candidates);
+                if (distinct)
+                    candidates.RemoveAll(c => c == pick);
+                if (Summon(player, pick) is { } minion)
+                    summoned.Add(minion);
+            }
+
+            return summoned;
         }
 
-        foreach (var card in candidates)
+        foreach (var card in distinct ? candidates.Distinct().ToList() : candidates)
         {
             if (player.IsBoardFull)
                 break;
-            Summon(player, card);
+            if (Summon(player, card) is { } minion)
+                summoned.Add(minion);
         }
+
+        return summoned;
     }
 
     #endregion
 
     #region Control and mana
 
-    /// <summary>Moves a minion to the other side (Mind Control). Destroyed if that board is full.</summary>
-    public void ChangeControl(Minion minion, Player newController)
+    /// <summary>
+    /// Moves a minion to the other side (Mind Control). Destroyed if that board is full.
+    /// With <paramref name="untilEndOfTurn"/> it can attack right away and goes back at the end of the turn (Shadow Madness).
+    /// </summary>
+    public void ChangeControl(Minion minion, Player newController, bool untilEndOfTurn = false)
     {
         var oldController = minion.Controller;
         if (oldController == newController || !oldController.Board.Contains(minion))
@@ -651,8 +667,9 @@ public sealed partial class Game
         oldController.Board.Remove(minion);
         minion.Controller = newController;
         newController.Board.Add(minion);
-        minion.IsSummoningSick = true;
+        minion.IsSummoningSick = !untilEndOfTurn;
         minion.AttacksThisTurn = 0;
+        minion.ReturnAtTurnEndTo = untilEndOfTurn ? oldController : null;
         Raise(new MinionControlChanged(minion.Id, newController.Index));
         RefreshAuras();
     }

@@ -66,6 +66,15 @@ public sealed partial class Game
             }
         }
 
+        foreach (var player in Players)
+        {
+            foreach (var trigger in player.HeroPower.Triggers)
+            {
+                if (Listens(trigger, player.Hero, player))
+                    Enqueue("trigger", player.Hero, player, trigger.Effects, subject, position: null);
+            }
+        }
+
         // Secrets only work during the opponent's turn. FatalDamage is handled by DealDamage.
         foreach (var player in Players.Where(p => p != CurrentPlayer))
         {

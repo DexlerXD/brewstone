@@ -108,6 +108,12 @@ public static class CardScripts
             ["bloodKnight"] = BuiltInScripts.BloodKnight,
             ["alexstrasza"] = BuiltInScripts.Alexstrasza,
             ["corpsetaker"] = BuiltInScripts.Corpsetaker,
+            ["innerFire"] = BuiltInScripts.InnerFire,
+            ["shadowform"] = BuiltInScripts.Shadowform,
+            ["heraldVolazj"] = BuiltInScripts.HeraldVolazj,
+            ["psychicScream"] = BuiltInScripts.PsychicScream,
+            ["benedictus"] = BuiltInScripts.Benedictus,
+            ["forbiddenShaping"] = BuiltInScripts.ForbiddenShaping,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -346,6 +352,61 @@ internal static class BuiltInScripts
             if (ctx.Controller.Deck.Any(c => c.Definition.Type == CardType.Minion && c.Definition.HasKeyword(keyword)))
                 ctx.Game.GiveKeywords(self, keyword);
         }
+    }
+
+    /// <summary>Inner Fire: a minion's Attack becomes equal to its Health.</summary>
+    public static void InnerFire(EffectContext ctx)
+    {
+        if (ctx.Target is { } target)
+            ctx.Game.SetStats(target, target.Health, null);
+    }
+
+    /// <summary>Shadowform: your hero power becomes Mind Spike, or Mind Shatter if it already is.</summary>
+    public static void Shadowform(EffectContext ctx)
+    {
+        var current = ctx.Controller.HeroPower.Id;
+        if (current == "EX1_625t2")
+            return;
+        var next = current == "EX1_625t" ? "EX1_625t2" : "EX1_625t";
+        ctx.Game.ReplaceHeroPower(ctx.Controller, ctx.Game.Cards.Get(next));
+    }
+
+    /// <summary>Herald Volazj: summon a 1/1 copy of each of your other minions.</summary>
+    public static void HeraldVolazj(EffectContext ctx)
+    {
+        foreach (var minion in ctx.Controller.Board.Where(m => m != ctx.Source).ToList())
+        {
+            if (ctx.Game.Summon(ctx.Controller, minion.Definition) is { } copy)
+                ctx.Game.SetStats(copy, 1, 1);
+        }
+    }
+
+    /// <summary>Psychic Scream: shuffle all minions into your opponent's deck.</summary>
+    public static void PsychicScream(EffectContext ctx)
+    {
+        var opponent = ctx.Controller.Opponent;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+        {
+            ctx.Game.RemoveFromBoard(minion);
+            ctx.Game.ShuffleIntoDeck(opponent, minion.Definition);
+        }
+    }
+
+    /// <summary>Archbishop Benedictus: shuffle a copy of your opponent's deck into yours.</summary>
+    public static void Benedictus(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Opponent.Deck.ToList())
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Forbidden Shaping: spend all your mana, summon a random minion that costs that much.</summary>
+    public static void ForbiddenShaping(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = mana });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

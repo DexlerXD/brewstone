@@ -30,6 +30,9 @@ public sealed class Card : Entity
     /// <summary>Printed cost. The current cost (with modifiers) is <see cref="Game.GetCost"/>.</summary>
     public int Cost => Definition.Cost;
 
+    /// <summary>Progress towards an upgrade in hand (Diamond Spellstone: spells cast).</summary>
+    public int Progress { get; internal set; }
+
     /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
     public int CostChange { get; internal set; }
 
@@ -167,6 +170,9 @@ public sealed class Minion : Character
 
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
+
+    /// <summary>Shadow Madness: the minion goes back to this player at the end of the turn.</summary>
+    public Player? ReturnAtTurnEndTo { get; internal set; }
 
     /// <summary>Corruption: the minion is destroyed at the start of this player's turn.</summary>
     public Player? DestroyAtTurnStartOf { get; internal set; }

@@ -300,6 +300,9 @@ public sealed partial class Game
             character.TemporaryAttack = 0;
         foreach (var character in AllCharacters.Where(c => c.IsImmune))
             character.IsImmune = false;
+        foreach (var borrowed in AllMinions.Where(m => m.ReturnAtTurnEndTo is not null).ToList())
+            ChangeControl(borrowed, borrowed.ReturnAtTurnEndTo!);
+        Settle();
 
         // Characters thaw at the end of their controller's turn, unless they were
         // frozen this turn before getting the chance to attack.

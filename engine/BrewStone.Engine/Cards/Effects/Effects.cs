@@ -635,11 +635,24 @@ public sealed class ResurrectEffect : EffectSpec
 
     public int? Random { get; init; }
 
+    /// <summary>Different minions only (Diamond Spellstone).</summary>
+    public bool Distinct { get; init; }
+
+    /// <summary>Summoned as this size (Twilight's Call: 1/1 copies).</summary>
+    public int? Attack { get; init; }
+
+    public int? Health { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         var player = ctx.Controller;
         var pool = From == ResurrectSource.Died ? player.Graveyard : player.Discarded;
-        ctx.Game.Resurrect(player, pool.ToList(), Where, Random);
+        var summoned = ctx.Game.Resurrect(player, pool.ToList(), Where, Random, Distinct);
+        if (Attack is not null || Health is not null)
+        {
+            foreach (var minion in summoned)
+                ctx.Game.SetStats(minion, Attack, Health);
+        }
     }
 }
 
@@ -659,11 +672,14 @@ public sealed class ChangeControlEffect : EffectSpec
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    /// <summary>Only until the end of the turn (Shadow Madness, Potion of Madness).</summary>
+    public bool UntilEndOfTurn { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         var newController = Player == PlayerSelector.Enemy ? ctx.Controller.Opponent : ctx.Controller;
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
-            ctx.Game.ChangeControl(minion, newController);
+            ctx.Game.ChangeControl(minion, newController, UntilEndOfTurn);
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -779,14 +795,40 @@ public sealed class TriggerDeathrattleEffect : EffectSpec
 /// </summary>
 public sealed class TransformInHandEffect : CardReferenceEffect
 {
+    /// <summary>Only after this many triggers (Diamond Spellstone: "after": 4 spells).</summary>
+    public int After { get; init; } = 1;
+
     protected override void Run(EffectContext ctx)
     {
-        if (ctx.Source is Card card)
+        if (ctx.Source is not Card card || !card.Owner.Hand.Contains(card))
+            return;
+
+        card.Progress++;
+        if (card.Progress >= After)
             ctx.Game.TransformInHand(card, Card(ctx));
     }
 }
 
 // ---- Choices and K&C-era mechanics ----
+
+/// <summary>Where Discover options come from.</summary>
+public enum DiscoverSource
+{
+    /// <summary>Random collectible cards of your class and neutral.</summary>
+    Pool,
+
+    /// <summary>Cards in your deck; the chosen one is drawn.</summary>
+    Deck,
+
+    /// <summary>Copies of cards in your deck (Shadow Visions).</summary>
+    DeckCopy,
+
+    /// <summary>Copies of cards in your opponent's deck (Drakonid Operative).</summary>
+    EnemyDeckCopy,
+
+    /// <summary>Your minions that died this game (Eternal Servitude).</summary>
+    Graveyard,
+}
 
 /// <summary>
 /// {"do": "discover", "where": { "type": "spell" }} — pick one of three random cards and add it to
@@ -804,7 +846,10 @@ public sealed class DiscoverEffect : EffectSpec
 
     public IReadOnlyList<CardClass> Classes { get; init; } = Array.Empty<CardClass>();
 
-    public bool FromDeck { get; init; }
+    public DiscoverSource From { get; init; } = DiscoverSource.Pool;
+
+    /// <summary>Summon the discovered minion instead of adding it to your hand (Free From Amber).</summary>
+    public bool Summon { get; init; }
 
     public const int OptionCount = 3;
 
@@ -813,7 +858,23 @@ public sealed class DiscoverEffect : EffectSpec
         var game = ctx.Game;
         var player = ctx.Controller;
 
-        if (FromDeck)
+        if (From is DiscoverSource.DeckCopy or DiscoverSource.EnemyDeckCopy or DiscoverSource.Graveyard)
+        {
+            var source = From switch
+            {
+                DiscoverSource.DeckCopy => player.Deck.Select(c => c.Definition),
+                DiscoverSource.EnemyDeckCopy => player.Opponent.Deck.Select(c => c.Definition),
+                _ => player.Graveyard,
+            };
+            var choices = PickDistinct(game, source.Where(c => Where is null || Where.Matches(c)).Distinct().ToList());
+            if (choices.Count == 0)
+                return;
+
+            Deliver(ctx, game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, choices, ctx.Source)));
+            return;
+        }
+
+        if (From == DiscoverSource.Deck)
         {
             var inDeck = player.Deck.Where(c => Where is null || Where.Matches(c.Definition)).ToList();
             var distinct = inDeck.Select(c => c.Definition).Distinct().ToList();
@@ -836,9 +897,19 @@ public sealed class DiscoverEffect : EffectSpec
         if (offered.Count == 0)
             return;
 
-        var pick = game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, offered, ctx.Source));
-        if (game.AddToHand(player, pick) is { } added && (BuffAttack != 0 || BuffHealth != 0))
-            game.BuffInHand(added, BuffAttack, BuffHealth);
+        Deliver(ctx, game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, offered, ctx.Source)));
+    }
+
+    private void Deliver(EffectContext ctx, CardDefinition pick)
+    {
+        if (Summon && pick.Type == CardType.Minion)
+        {
+            ctx.Game.Summon(ctx.Controller, pick);
+            return;
+        }
+
+        if (ctx.Game.AddToHand(ctx.Controller, pick) is { } added && (BuffAttack != 0 || BuffHealth != 0))
+            ctx.Game.BuffInHand(added, BuffAttack, BuffHealth);
     }
 
     private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
@@ -1095,13 +1166,19 @@ public sealed class ResummonEffect : EffectSpec
 
     public int? Health { get; init; }
 
+    /// <summary>Summoned as this size (Mirage Caller: 1/1).</summary>
+    public int? Attack { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
         {
-            var copy = ctx.Game.Summon(ctx.Controller, minion.Definition, ctx.Position);
-            if (copy is not null && Health is { } health)
-                copy.Damage = Math.Max(0, copy.MaxHealth - health);
+            var position = ctx.Position;
+            if (position is null && ctx.Source is Minion source && source.Controller.Board.IndexOf(source) is var index and >= 0)
+                position = index + 1;
+            var copy = ctx.Game.Summon(ctx.Controller, minion.Definition, position);
+            if (copy is not null && (Attack is not null || Health is not null))
+                ctx.Game.SetStats(copy, Attack, Health);
         }
     }
 
@@ -1171,4 +1248,76 @@ public sealed class ChangeCostEffect : EffectSpec
 public sealed class RefreshHeroPowerEffect : EffectSpec
 {
     protected override void Run(EffectContext ctx) => ctx.Controller.HeroPowerUsedThisTurn = false;
+}
+
+/// <summary>
+/// {"do": "copyFromDeck", "count": 2, "player": "enemy", "where": { "type": "spell" }} — copies of random cards
+/// from a deck go into your hand (Thoughtsteal, Psionic Probe). "from": "hand" copies from the hand (Mind Vision).
+/// </summary>
+public sealed class CopyCardsEffect : EffectSpec
+{
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Enemy;
+
+    public bool FromHand { get; init; }
+
+    public Filter? Where { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var owner in ctx.Players(Player))
+        {
+            var cards = (FromHand ? owner.Hand : owner.Deck)
+                .Where(c => Where is null || Where.Matches(c.Definition))
+                .ToList();
+            for (var i = 0; i < Count && cards.Count > 0; i++)
+            {
+                var card = ctx.Game.Rng.Pick(cards);
+                cards.Remove(card);
+                ctx.Game.AddToHand(ctx.Controller, card.Definition);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "summonFromDeckCopy", "player": "enemy"} — summons a copy of a random minion in a deck (Mindgames);
+/// with "attack"/"health" it has that size (Shadow Essence: 5/5).
+/// </summary>
+public sealed class SummonFromDeckCopyEffect : EffectSpec
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    public int? Attack { get; init; }
+
+    public int? Health { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var owner in ctx.Players(Player))
+        {
+            var minions = owner.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList();
+            if (minions.Count == 0)
+                continue;
+
+            var copy = ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition);
+            if (copy is not null && (Attack is not null || Health is not null))
+                ctx.Game.SetStats(copy, Attack, Health);
+        }
+    }
+}
+
+/// <summary>{"do": "doubleHealth", "to": "target"} — Divine Spirit.</summary>
+public sealed class DoubleHealthEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var target in Selectors.Resolve(To, ctx))
+            ctx.Game.Buff(target, 0, target.Health);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }

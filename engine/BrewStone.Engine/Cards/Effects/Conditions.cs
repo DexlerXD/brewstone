@@ -232,8 +232,15 @@ public sealed class PlayedThisTurnCondition : Condition
 {
     public required Filter Filter { get; init; }
 
-    public override bool IsMet(EffectContext context) =>
-        context.Controller.CardsPlayedThisTurn.Any(Filter.Matches);
+    public int Min { get; init; } = 1;
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var count = context.Controller.CardsPlayedThisTurn.Count(Filter.Matches);
+        return count >= Min && (Max is null || count <= Max);
+    }
 }
 
 /// <summary>{"chance": 50}: true that percent of the time (Nat Pagle).</summary>
