@@ -154,6 +154,7 @@ public sealed partial class Game
         {
             positions.Add(minion.Controller.Board.IndexOf(minion));
             minion.Controller.Board.Remove(minion);
+            minion.Controller.Graveyard.Add(minion.Definition);
             Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
         }
 

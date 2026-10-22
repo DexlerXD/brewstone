@@ -37,7 +37,7 @@ public sealed partial class Game
             return targetCheck;
 
         // Everything is valid: commit.
-        player.Mana -= card.Cost;
+        player.Mana -= GetCost(card);
         player.Hand.Remove(card);
         player.CardsPlayedThisTurn.Add(definition);
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
@@ -61,8 +61,15 @@ public sealed partial class Game
                 RunEffects(definition.OnPlay, new EffectContext(this, player, weapon, target));
                 break;
             }
+            case CardType.Hero:
+            {
+                ReplaceHero(player, definition, setHealth: false);
+                RunEffects(definition.OnPlay, new EffectContext(this, player, player.Hero, target));
+                break;
+            }
             case CardType.Spell:
             {
+                player.SpellsCastThisGame++;
                 // "Whenever you cast a spell" triggers resolve before the spell itself.
                 Fire(TriggerEvent.SpellCast, card);
                 ResolvePending();
@@ -166,7 +173,7 @@ public sealed partial class Game
         player.Mana -= heroPower.Cost;
         player.HeroPowerUsedThisTurn = true;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
-        RunEffects(heroPower.OnPlay, new EffectContext(this, player, player.Hero, target));
+        RunEffects(heroPower.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true });
 
         Settle();
         return ActionResult.Ok();
@@ -203,9 +210,9 @@ public sealed partial class Game
         var player = card.Owner;
         var definition = card.Definition;
 
-        if (definition.Type is CardType.HeroPower or CardType.Hero)
+        if (definition.Type is CardType.HeroPower)
             return ActionResult.Fail("That card can't be played from hand.");
-        if (card.Cost > player.Mana)
+        if (GetCost(card) > player.Mana)
             return ActionResult.Fail("Not enough mana.");
         if (definition.Type == CardType.Minion && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
@@ -234,7 +241,7 @@ public sealed partial class Game
         if (validTargets.Count == 0)
         {
             // A battlecry with nothing to target is simply skipped, like in Hearthstone.
-            if (definition.Type is CardType.Minion or CardType.Weapon && targetId is null)
+            if (definition.Type is CardType.Minion or CardType.Weapon or CardType.Hero && targetId is null)
                 return ActionResult.Ok();
 
             return ActionResult.Fail("There are no valid targets.");

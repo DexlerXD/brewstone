@@ -44,6 +44,9 @@ public sealed record CardDefinition
 
     public int Durability { get; init; }
 
+    /// <summary>Armor a hero card gives when played (Death Knights).</summary>
+    public int Armor { get; init; }
+
     public Keyword Keywords { get; init; }
 
     public int SpellDamage { get; init; }
@@ -98,6 +101,15 @@ public sealed record CardDefinition
 
     public IReadOnlyList<AuraSpec> Auras { get; init; } = Array.Empty<AuraSpec>();
 
+    /// <summary>Effects when this card is discarded from hand (Silverware Golem).</summary>
+    public IReadOnlyList<EffectSpec> OnDiscard { get; init; } = Array.Empty<EffectSpec>();
+
+    /// <summary>Changes to this card's own cost while it's in hand (giants, "costs (0) if...").</summary>
+    public IReadOnlyList<CostModifierSpec> CostModifiers { get; init; } = Array.Empty<CostModifierSpec>();
+
+    /// <summary>Changes to the cost of cards in hand while this minion is in play (Summoning Portal).</summary>
+    public IReadOnlyList<CostAuraSpec> CostAuras { get; init; } = Array.Empty<CostAuraSpec>();
+
     /// <summary>For hero cards: id of the hero power.</summary>
     public string? HeroPowerId { get; init; }
 
@@ -110,6 +122,7 @@ public sealed record CardDefinition
     /// <summary>Whether the card has any behaviour beyond stats and keywords.</summary>
     public bool HasBehaviour =>
         OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || Auras.Count > 0
+        || OnDiscard.Count > 0 || CostModifiers.Count > 0 || CostAuras.Count > 0
         || HeroPowerId is not null || Target != TargetType.None;
 
     // Cards are compared by identity, not by value: two different cards
@@ -150,4 +163,62 @@ public sealed class AuraSpec
     public required SelectorSpec To { get; init; }
 
     public Condition? While { get; init; }
+}
+
+/// <summary>What a cost modifier counts ("costs (1) less for each ...").</summary>
+public enum CostCounter
+{
+    /// <summary>Flat change, applied once.</summary>
+    None,
+
+    /// <summary>Other cards in your hand (Mountain Giant).</summary>
+    OtherCardsInHand,
+
+    /// <summary>Minions in play on both sides (Sea Giant).</summary>
+    Minions,
+
+    /// <summary>Damage your hero has taken (Molten Giant).</summary>
+    HeroDamage,
+
+    /// <summary>Spells you've cast this game (Arcane Giant).</summary>
+    SpellsCastThisGame,
+
+    /// <summary>Your weapon's attack (Dread Corsair).</summary>
+    WeaponAttack,
+
+    /// <summary>Minions your opponent has in play.</summary>
+    EnemyMinions,
+}
+
+/// <summary>
+/// A change to a card's own cost while it's in hand:
+/// { "amount": -1, "per": "otherCardsInHand" } or { "setTo": 0, "if": ... }.
+/// </summary>
+public sealed class CostModifierSpec
+{
+    public int Amount { get; init; }
+
+    public CostCounter Per { get; init; } = CostCounter.None;
+
+    /// <summary>The card costs exactly this much (when the condition holds).</summary>
+    public int? SetTo { get; init; }
+
+    public Effects.Condition? If { get; init; }
+}
+
+/// <summary>
+/// While the minion is in play, cards in hand matching the filter cost more or less:
+/// { "amount": -2, "where": { "type": "minion" }, "minimum": 1 } (Summoning Portal).
+/// </summary>
+public sealed class CostAuraSpec
+{
+    public required int Amount { get; init; }
+
+    public Filter? Where { get; init; }
+
+    /// <summary>Whose cards: friendly (default), enemy or both.</summary>
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    /// <summary>A reduction can't bring the cost below this.</summary>
+    public int Minimum { get; init; }
 }

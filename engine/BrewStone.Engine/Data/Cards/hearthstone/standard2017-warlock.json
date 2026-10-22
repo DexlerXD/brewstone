@@ -1,0 +1,174 @@
+// Warlock cards of Standard, December 2017 (plus the Warlock tokens): behaviour only.
+// Names, costs, stats, keywords and texts come from imported card data (HearthstoneJSON build 22611).
+//
+// Not implemented yet (need mechanics the engine doesn't have):
+//   UNG_829 Lakkari Sacrifice (quests), UNG_832 Bloodbloom, CFM_699 Seadevil Stinger, OG_121 Cho'gall
+//   (paying health instead of mana), OG_118 Renounce Darkness, UNG_836 Clutchmother Zavas (buffs in hand),
+//   UNG_835 Chittering Tunneler (Discover), UNG_047 Ravenous Pterrordax (Adapt), LOOT_043 Lesser Amethyst
+//   Spellstone (upgrades), LOOT_415 Rin, the First Disciple (the seals), ICC_841 Blood-Queen Lana'thel
+//   (attack from a game counter), OG_302 Usher of Souls (C'Thun).
+{
+  "set": "",
+  "behaviourOnly": true,
+  "cards": [
+    // ---------- 0-1 mana ----------
+    { "id": "NEW1_003", "name": "Sacrificial Pact", "type": "spell",
+      "target": { "type": "anyMinion", "where": { "race": "demon" } },
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 5, "to": "friendlyHero" } ] },
+    { "id": "OG_114", "name": "Forbidden Ritual", "type": "spell",
+      "effects": [ { "do": "script", "name": "forbiddenRitual" } ] },
+    { "id": "KAR_089", "name": "Malchezaar's Imp", "type": "minion",
+      "triggers": [ { "on": "discarded", "effects": [ { "do": "draw" } ] } ] },
+    { "id": "LOOT_014", "name": "Kobold Librarian", "type": "minion",
+      "battlecry": [ { "do": "draw" }, { "do": "damage", "amount": 2, "to": "friendlyHero" } ] },
+    { "id": "CS2_059", "name": "Blood Imp", "type": "minion",
+      "triggers": [ { "on": "turnEnd", "effects": [ { "do": "buff", "health": 1, "to": "randomOtherFriendlyMinion" } ] } ] },
+    { "id": "ICC_903", "name": "Sanguine Reveler", "type": "minion", "target": "friendlyMinion",
+      "battlecry": [ { "do": "destroy", "to": "target" }, { "do": "buff", "attack": 2, "health": 2, "to": "self" } ] },
+    { "id": "EX1_319", "name": "Flame Imp", "type": "minion",
+      "battlecry": [ { "do": "damage", "amount": 3, "to": "friendlyHero" } ] },
+    { "id": "OG_241", "name": "Possessed Villager", "type": "minion",
+      "deathrattle": [ { "do": "summon", "card": "OG_241a" } ] },
+    { "id": "EX1_308", "name": "Soulfire", "type": "spell", "target": "anyCharacter",
+      "effects": [ { "do": "damage", "amount": 4, "to": "target" }, { "do": "discard" } ] },
+    { "id": "CS2_063", "name": "Corruption", "type": "spell", "target": "enemyMinion",
+      "effects": [ { "do": "destroyAtTurnStart", "to": "target" } ] },
+    { "id": "LOOT_017", "name": "Dark Pact", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 8, "to": "friendlyHero" } ] },
+
+    // ---------- 2 mana ----------
+    { "id": "OG_109", "name": "Darkshire Librarian", "type": "minion",
+      "battlecry": [ { "do": "discard" } ],
+      "deathrattle": [ { "do": "draw" } ] },
+    { "id": "ICC_407", "name": "Gnomeferatu", "type": "minion",
+      "battlecry": [ { "do": "mill", "player": "enemy" } ] },
+    { "id": "LOOT_013", "name": "Vulgar Homunculus", "type": "minion",
+      "battlecry": [ { "do": "damage", "amount": 2, "to": "friendlyHero" } ] },
+    { "id": "EX1_596", "name": "Demonfire", "type": "spell", "target": "anyMinion",
+      "effects": [
+        { "do": "buff", "attack": 2, "health": 2, "to": "target", "if": { "target": { "race": "demon", "friendly": true } } },
+        { "do": "damage", "amount": 2, "to": "target", "if": { "not": { "target": { "race": "demon", "friendly": true } } } }
+      ] },
+    { "id": "ICC_041", "name": "Defile", "type": "spell",
+      "effects": [ { "do": "script", "name": "defile" } ] },
+    { "id": "UNG_831", "name": "Corrupting Mist", "type": "spell",
+      "effects": [ { "do": "destroyAtTurnStart", "to": "allMinions" } ] },
+    { "id": "ICC_055", "name": "Drain Soul", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 2, "to": "target" } ] },
+
+    // ---------- 3 mana ----------
+    { "id": "ICC_206", "name": "Treachery", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "changeControl", "to": "target", "player": "enemy" } ] },
+    { "id": "ICC_218", "name": "Howlfiend", "type": "minion",
+      "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "discard" } ] } ] },
+    { "id": "OG_116", "name": "Spreading Madness", "type": "spell",
+      "effects": [ { "do": "splitDamage", "amount": 9, "among": "allCharacters" } ] },
+    { "id": "CFM_611", "name": "Bloodfury Potion", "type": "spell", "target": "anyMinion",
+      "effects": [
+        { "do": "buff", "attack": 3, "to": "target" },
+        { "do": "buff", "health": 3, "to": "target", "if": { "target": { "race": "demon" } } }
+      ] },
+    { "id": "ICC_469", "name": "Unwilling Sacrifice", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "destroy", "to": "randomEnemyMinion" } ] },
+    { "id": "CFM_900", "name": "Unlicensed Apothecary", "type": "minion",
+      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion",
+                      "effects": [ { "do": "damage", "amount": 5, "to": "friendlyHero" } ] } ] },
+    { "id": "KAR_205", "name": "Silverware Golem", "type": "minion",
+      "onDiscard": [ { "do": "summonThis" } ] },
+    { "id": "CS2_061", "name": "Drain Life", "type": "spell", "target": "anyCharacter",
+      "effects": [ { "do": "damage", "amount": 2, "to": "target" }, { "do": "heal", "amount": 2, "to": "friendlyHero" } ] },
+    { "id": "EX1_301", "name": "Felguard", "type": "minion",
+      "battlecry": [ { "do": "destroyManaCrystals", "amount": 1 } ] },
+    { "id": "CS2_057", "name": "Shadow Bolt", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 4, "to": "target" } ] },
+    { "id": "EX1_304", "name": "Void Terror", "type": "minion",
+      "battlecry": [ { "do": "script", "name": "voidTerror" } ] },
+    { "id": "OG_113", "name": "Darkshire Councilman", "type": "minion",
+      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion",
+                      "effects": [ { "do": "buff", "attack": 1, "to": "self" } ] } ] },
+    // In Hearthstone you get a Worthless Imp for each Demon that isn't there; here you just get fewer cards.
+    { "id": "EX1_317", "name": "Sense Demons", "type": "spell",
+      "effects": [ { "do": "draw", "count": 2, "where": { "race": "demon" } } ] },
+
+    // ---------- 4 mana ----------
+    { "id": "EX1_313", "name": "Pit Lord", "type": "minion",
+      "battlecry": [ { "do": "damage", "amount": 5, "to": "friendlyHero" } ] },
+    { "id": "UNG_833", "name": "Lakkari Felhound", "type": "minion",
+      "battlecry": [ { "do": "discard", "count": 2 } ] },
+    { "id": "CFM_610", "name": "Crystalweaver", "type": "minion",
+      "battlecry": [ { "do": "buff", "attack": 1, "health": 1, "to": { "from": "friendlyMinions", "where": { "race": "demon" } } } ] },
+    { "id": "CFM_608", "name": "Blastcrystal Potion", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "destroyManaCrystals", "amount": 1 } ] },
+    { "id": "LOOT_417", "name": "Cataclysm", "type": "spell",
+      "effects": [ { "do": "destroy", "to": "allMinions" }, { "do": "discard", "count": 10 } ] },
+    { "id": "LOOT_018", "name": "Hooked Reaver", "type": "minion",
+      "battlecry": [
+        { "do": "buff", "attack": 3, "health": 3, "to": "self", "if": { "heroHealth": { "max": 15 } } },
+        { "do": "giveKeywords", "keywords": ["taunt"], "to": "self", "if": { "heroHealth": { "max": 15 } } }
+      ] },
+    { "id": "EX1_303", "name": "Shadowflame", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "damage", "amountFrom": "targetAttack", "to": "enemyMinions" } ] },
+    { "id": "EX1_315", "name": "Summoning Portal", "type": "minion",
+      "costAuras": [ { "amount": -2, "where": { "type": "minion" }, "minimum": 1 } ] },
+
+    // ---------- 5 mana ----------
+    { "id": "EX1_320", "name": "Bane of Doom", "type": "spell", "target": "anyCharacter",
+      "effects": [
+        { "do": "damage", "amount": 2, "to": "target" },
+        { "do": "summonRandom", "where": { "race": "demon" }, "if": "targetDied" }
+      ] },
+    { "id": "ICC_075", "name": "Despicable Dreadlord", "type": "minion",
+      "triggers": [ { "on": "turnEnd", "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" } ] } ] },
+    { "id": "UNG_834", "name": "Feeding Time", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 3, "to": "target" }, { "do": "summon", "card": "UNG_834t1", "count": 3 } ] },
+    { "id": "LOOT_306", "name": "Possessed Lackey", "type": "minion",
+      "deathrattle": [ { "do": "recruit", "where": { "race": "demon" } } ] },
+    { "id": "KAR_025", "name": "Kara Kazham!", "type": "spell",
+      "effects": [
+        { "do": "summon", "card": "KAR_025a" },
+        { "do": "summon", "card": "KAR_025b" },
+        { "do": "summon", "card": "KAR_025c" }
+      ] },
+    { "id": "UNG_049", "name": "Tar Lurker", "type": "minion",
+      "auras": [ { "attack": 3, "to": "self", "while": "isEnemyTurn" } ] },
+    { "id": "EX1_310", "name": "Doomguard", "type": "minion",
+      "battlecry": [ { "do": "discard", "count": 2 } ] },
+    { "id": "LOOT_420", "name": "Skull of the Man'ari", "type": "weapon",
+      "triggers": [ { "on": "turnStart", "effects": [ { "do": "summonFromHand", "where": { "race": "demon" } } ] } ] },
+
+    // ---------- 6-7 mana ----------
+    { "id": "EX1_309", "name": "Siphon Soul", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 3, "to": "friendlyHero" } ] },
+    { "id": "UNG_830", "name": "Cruel Dinomancer", "type": "minion",
+      "deathrattle": [ { "do": "resurrect", "from": "discarded", "random": 1 } ] },
+    { "id": "CS2_064", "name": "Dread Infernal", "type": "minion",
+      "battlecry": [ { "do": "damage", "amount": 1, "to": "allOtherCharacters" } ] },
+    { "id": "CFM_094", "name": "Felfire Potion", "type": "spell",
+      "effects": [ { "do": "damage", "amount": 5, "to": "allCharacters" } ] },
+    { "id": "CFM_663", "name": "Kabal Trafficker", "type": "minion",
+      "triggers": [ { "on": "turnEnd", "effects": [ { "do": "addRandomToHand", "where": { "race": "demon" } } ] } ] },
+    { "id": "CFM_751", "name": "Abyssal Enforcer", "type": "minion",
+      "battlecry": [ { "do": "damage", "amount": 3, "to": "allOtherCharacters" } ] },
+
+    // ---------- 8+ mana ----------
+    { "id": "EX1_312", "name": "Twisting Nether", "type": "spell",
+      "effects": [ { "do": "destroy", "to": "allMinions" } ] },
+    { "id": "CFM_750", "name": "Krul the Unshackled", "type": "minion",
+      "battlecry": [ { "do": "summonFromHand", "where": { "race": "demon" }, "count": 7, "if": "noDuplicatesInDeck" } ] },
+    { "id": "EX1_323", "name": "Lord Jaraxxus", "type": "minion",
+      "battlecry": [ { "do": "replaceHero", "card": "EX1_323h" }, { "do": "equipWeapon", "card": "EX1_323w" } ] },
+    { "id": "LOOT_368", "name": "Voidlord", "type": "minion",
+      "deathrattle": [ { "do": "summon", "card": "CS2_065", "count": 3 } ] },
+    { "id": "ICC_831", "name": "Bloodreaver Gul'dan", "type": "hero", "heroPower": "ICC_831p",
+      "battlecry": [ { "do": "resurrect", "from": "died", "where": { "race": "demon" } } ] },
+    { "id": "OG_239", "name": "DOOM!", "type": "spell",
+      "effects": [ { "do": "script", "name": "doom" } ] },
+
+    // ---------- Heroes and hero powers ----------
+    { "id": "EX1_323h", "name": "Lord Jaraxxus", "type": "hero", "heroPower": "EX1_tk33" },
+    { "id": "EX1_tk33", "name": "INFERNO!", "type": "heroPower",
+      "effects": [ { "do": "summon", "card": "EX1_tk34" } ] },
+    { "id": "ICC_831p", "name": "Siphon Life", "type": "heroPower", "target": "anyCharacter",
+      "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] }
+  ]
+}

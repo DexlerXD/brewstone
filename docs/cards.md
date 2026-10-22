@@ -81,6 +81,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `race` | существа | `beast`, `demon`, `dragon`, `elemental`, `mechanical`, `murloc`, `pirate`, `totem`, `all` |
 | `attack`, `health` | существа | |
 | `health` | герои | здоровье героя |
+| `armor` | герои | броня, которую даёт карта героя при розыгрыше (рыцари смерти) |
 | `attack`, `durability` | оружие | |
 | `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze`, `cantAttack`, `elusive` (нельзя выбрать целью заклинаний и сил героя) |
 | `spellDamage` | существа | +N к урону заклинаний |
@@ -93,6 +94,9 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `triggers` | существа, оружие | см. ниже |
 | `auras` | существа | см. ниже |
 | `heroPower` | герои | id силы героя |
+| `onDiscard` | существа, заклинания, оружие | список действий, когда карту сбрасывают из руки (Silverware Golem) |
+| `costModifiers` | карты в руке | изменение своей стоимости, см. «Стоимость» |
+| `costAuras` | существа | изменение стоимости карт в руке, пока существо на столе |
 
 Если у карты есть `target`, хотя бы одно действие должно использовать `"to": "target"`,
 и наоборот: загрузчик проверит. Боевой клич без доступных целей просто не срабатывает,
@@ -105,6 +109,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `do` | Поля | Пример |
 |---|---|---|
 | `damage` | `amount`, `to` | `{ "do": "damage", "amount": 6, "to": "target" }` |
+| `damage` | `amountFrom`, `to` | урон, равный атаке: `targetAttack` — выбранной цели (Shadowflame), `selfAttack` — источника (Sergeant Sally). Урон заклинаний не добавляется |
 | `splitDamage` | `amount`, `among` | Arcane Missiles: `{ "do": "splitDamage", "amount": 3, "among": "enemyCharacters" }` |
 | `heal` | `amount`, `to` | |
 | `destroy` | `to` | |
@@ -132,7 +137,17 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `equipWeapon` | `card` | |
 | `destroyWeapon` | `player` | по умолчанию оружие противника |
 | `buffWeapon` | `attack`, `durability`, `player` | прочность может уменьшаться (Bloodsail Corsair) |
-| `script` | `name` | код на C# для уникальных карт, см. `CardScripts` |
+| `summonFromHand` | `where`, `count`, `player` | случайное подходящее существо из руки на стол (Skull of the Man'ari; `player: enemy` — Dirty Rat) |
+| `resurrect` | `from`, `where`, `random` | призвать погибших (`from: died`) или сброшенных (`from: discarded`) в этом матче существ игрока. Без `random` — всех по порядку (Bloodreaver Gul'dan), с `random: 1` — одно случайное (Cruel Dinomancer) |
+| `summonThis` | — | призвать саму карту-источник (для `onDiscard`) |
+| `changeControl` | `to`, `player` | забрать существ себе (Mind Control); `player: enemy` — отдать противнику (Treachery). Если стол полон, существо уничтожается |
+| `destroyAtTurnStart` | `to` | уничтожить в начале вашего следующего хода (Corruption); немота снимает |
+| `destroyManaCrystals` | `amount`, `player` | уничтожить кристаллы маны (Felguard) |
+| `mill` | `count`, `player` | уничтожить верхние карты колоды; по умолчанию противника (Gnomeferatu) |
+| `becomeCopy` | `of` | существо-источник становится точной копией (Faceless Manipulator) |
+| `triggerDeathrattle` | `to` | вызвать предсмертный хрип без смерти (Spiritsinger Umbra) |
+| `replaceHero` | `card` | заменить героя картой героя: её здоровье и сила героя (Lord Jaraxxus). Существо-источник уходит со стола без смерти |
+| `script` | `name` | код на C# для уникальных карт, см. `CardScripts`. Встроенные: `totemicCall`, `defile`, `forbiddenRitual`, `voidTerror`, `doom` |
 
 Случайные карты (`summonRandom`, `addRandomToHand`) берутся из коллекционных
 реализованных карт игры, а если задан формат партии — только из него.
@@ -168,7 +183,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 ### Условия (`if`)
 
 Строкой: `targetDied`, `hasWeapon`, `enemyHasWeapon`, `isMyTurn`, `isEnemyTurn`,
-`damaged` (источник повреждён — для Исступления).
+`damaged` (источник повреждён — для Исступления), `noDuplicatesInDeck` (в колоде
+нет повторяющихся карт — Krul, Kazakus).
 
 Объектом с одним ключом:
 
@@ -179,7 +195,9 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `{ "enemyControls": { "keywords": ["taunt"] } }` | то же у противника |
 | `{ "playedLastTurn": { "race": "elemental" } }` | на прошлом ходу вы разыграли подходящую карту |
 | `{ "handSize": { "max": 0 } }`, `{ "enemyHandSize": { "min": 6 } }` | размер руки |
-| `{ "target": { "race": "beast" } }` | выбранная цель подходит («если это зверь...») |
+| `{ "target": { "race": "beast" } }` | выбранная цель подходит («если это зверь...»); `"friendly": true/false` — и она ваша/чужая (Demonfire) |
+| `{ "heroHealth": { "max": 15 } }` | здоровье вашего героя в пределах (`min`, `max`, `player`) — Hooked Reaver |
+| `{ "discardedThisGame": { "min": 3 } }` | вы сбросили не меньше N подходящих карт за матч |
 | `{ "not": ... }` | отрицание любого условия |
 
 ## Триггеры
@@ -193,7 +211,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `on`: `turnStart`, `turnEnd`, `minionSummoned`, `minionDied`,
 `spellCast` (до розыгрыша заклинания, как Mana Wyrm), `afterSpellCast`,
 `cardPlayed` (любая карта из руки, до её эффекта), `damageTaken`, `healed`,
-`attack` (до боя), `afterAttack`.
+`attack` (до боя), `afterAttack`, `discarded` (карту сбросили из руки; Malchezaar's Imp).
 
 `where` — фильтр того, с кем случилось событие: Murloc Tidecaller слушает
 `"on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" }`.
@@ -220,6 +238,42 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 Аура действует, пока существо на столе и не под немотой. Случайные селекторы
 и `target` в аурах нельзя. Когда аура со здоровьем пропадает, текущее здоровье
 сохраняется, если помещается в новый максимум.
+
+## Стоимость
+
+Цена на карте (`cost`) не меняется; сколько карта стоит сейчас, считает
+`Game.GetCost`: сначала её собственные `costModifiers`, потом `costAuras`
+существ на столе (по порядку розыгрыша). Стоимость не бывает меньше 0.
+
+```json
+"costModifiers": [ { "amount": -1, "per": "otherCardsInHand" } ]                // Mountain Giant
+"costModifiers": [ { "amount": -2, "if": { "enemyControls": { "min": 3 } } } ]   // Second-Rate Bruiser
+"costModifiers": [ { "setTo": 0, "if": "hasWeapon" } ]                           // «стоит (0), если...»
+```
+
+`per` (за каждый): `otherCardsInHand`, `minions` (все на столе), `heroDamage`
+(урон вашего героя), `spellsCastThisGame`, `weaponAttack`, `enemyMinions`.
+Без `per` изменение применяется один раз.
+
+```json
+"costAuras": [ { "amount": -2, "where": { "type": "minion" }, "minimum": 1 } ]   // Summoning Portal
+"costAuras": [ { "amount": 1, "where": { "type": "minion" }, "player": "both" } ] // Mana Wraith
+```
+
+`player` — чьи карты: `friendly` (по умолчанию), `enemy`, `both`. `minimum` —
+скидка не опускает цену ниже этого (если карта и так дешевле, цена не меняется).
+Немота выключает ауру.
+
+## Сброс, кладбище, карты героев
+
+Сброшенные карты запоминаются у игрока (`Discarded`), погибшие существа — на
+кладбище (`Graveyard`). У сброшенной карты срабатывает `onDiscard`, затем
+триггеры `discarded`.
+
+Карта героя (`"type": "hero"` с `cost`) разыгрывается из руки: герой меняет
+портрет и силу героя (её снова можно использовать на этом ходу), сохраняет
+здоровье, получает `armor` и выполняет `battlecry`. У силы героя могут быть
+ключевые слова: `"keywords": ["lifesteal"]` у Bloodreaver Gul'dan.
 
 ## Примеры
 

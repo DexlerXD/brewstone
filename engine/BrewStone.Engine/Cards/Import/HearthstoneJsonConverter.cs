@@ -203,6 +203,8 @@ public static class HearthstoneJsonConverter
             card["health"] = health;
         if (type == "weapon")
             card["durability"] = durability;
+        if (type == "hero" && Int(e, "armor") is var armor and > 0)
+            card["armor"] = armor;
 
         var mechanics = Mechanics(e);
         var keywords = mechanics

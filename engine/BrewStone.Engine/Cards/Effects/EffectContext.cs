@@ -17,6 +17,12 @@ public sealed record EffectContext(Game Game, Player Controller, Entity Source, 
     /// <summary>For deathrattles: board position the minion died at.</summary>
     public int? Position { get; init; }
 
+    /// <summary>The effect is a Hero Power: its keywords (Lifesteal) apply instead of the weapon's.</summary>
+    public bool IsHeroPower { get; init; }
+
+    /// <summary>Keywords the damage of this effect carries, when they aren't the source's own.</summary>
+    internal Keyword? DamageKeywords => IsHeroPower ? Controller.HeroPower.Keywords : null;
+
     /// <summary>Spell effects get bonus damage from Spell Damage.</summary>
     public bool IsSpell => Source is Card { Definition.Type: CardType.Spell };
 

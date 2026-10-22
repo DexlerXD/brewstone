@@ -1,3 +1,5 @@
+using BrewStone.Engine.Entities;
+
 namespace BrewStone.Engine.Cards.Effects;
 
 /// <summary>
@@ -79,6 +81,10 @@ public static class CardScripts
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["totemicCall"] = BuiltInScripts.TotemicCall,
+            ["defile"] = BuiltInScripts.Defile,
+            ["forbiddenRitual"] = BuiltInScripts.ForbiddenRitual,
+            ["voidTerror"] = BuiltInScripts.VoidTerror,
+            ["doom"] = BuiltInScripts.Doom,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -90,6 +96,64 @@ public static class CardScripts
 internal static class BuiltInScripts
 {
     private static readonly string[] BasicTotems = { "CS2_050", "CS2_051", "NEW1_009", "CS2_052" };
+
+    /// <summary>Repeat cap for Defile: a full board can't need more than 14 repeats.</summary>
+    private const int MaxDefileRepeats = 15;
+
+    /// <summary>
+    /// Defile: deal 1 damage to all minions; repeat while that kills a minion.
+    /// Deaths (and the deathrattles they cause) resolve between repeats.
+    /// </summary>
+    public static void Defile(EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var amount = 1 + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+
+        for (var i = 0; i < MaxDefileRepeats && game.Phase == GamePhase.Playing; i++)
+        {
+            var before = game.Log.Count(e => e is Events.MinionDied);
+            foreach (var minion in game.AllMinions.ToList())
+                game.DealDamage(ctx.Source, minion, amount);
+
+            game.Settle();
+            if (game.Log.Count(e => e is Events.MinionDied) == before)
+                break;
+        }
+    }
+
+    /// <summary>Forbidden Ritual: spend all your mana, summon that many 1/1 Tentacles.</summary>
+    public static void ForbiddenRitual(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        var tentacle = ctx.Game.Cards.Get("OG_114a");
+        for (var i = 0; i < mana; i++)
+            ctx.Game.Summon(ctx.Controller, tentacle);
+    }
+
+    /// <summary>Void Terror: destroy the minions next to it and gain their Attack and Health.</summary>
+    public static void VoidTerror(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion self)
+            return;
+
+        var neighbours = Selectors.Resolve(Selector.Adjacent, ctx).OfType<Minion>().ToList();
+        var attack = neighbours.Sum(m => m.Attack);
+        var health = neighbours.Sum(m => m.Health);
+        foreach (var minion in neighbours)
+            ctx.Game.Destroy(minion);
+        ctx.Game.Buff(self, attack, health);
+    }
+
+    /// <summary>DOOM!: destroy all minions, draw a card for each.</summary>
+    public static void Doom(EffectContext ctx)
+    {
+        var count = ctx.Game.AllMinions.Count(m => !m.IsMortallyWounded);
+        foreach (var minion in ctx.Game.AllMinions)
+            ctx.Game.Destroy(minion);
+        for (var i = 0; i < count; i++)
+            ctx.Game.DrawCard(ctx.Controller);
+    }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>
     public static void TotemicCall(EffectContext ctx)

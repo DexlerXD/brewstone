@@ -367,6 +367,58 @@
     { "id": "UNG_078", "name": "Tortollan Forager", "type": "minion",
       "battlecry": [ { "do": "addRandomToHand", "where": { "type": "minion", "minAttack": 5 } } ] },
 
+    // ---------- Changed costs ----------
+    { "id": "EX1_105", "name": "Mountain Giant", "type": "minion",
+      "costModifiers": [ { "amount": -1, "per": "otherCardsInHand" } ] },
+    { "id": "EX1_586", "name": "Sea Giant", "type": "minion",
+      "costModifiers": [ { "amount": -1, "per": "minions" } ] },
+    { "id": "EX1_620", "name": "Molten Giant", "type": "minion",
+      "costModifiers": [ { "amount": -1, "per": "heroDamage" } ] },
+    { "id": "KAR_711", "name": "Arcane Giant", "type": "minion",
+      "costModifiers": [ { "amount": -1, "per": "spellsCastThisGame" } ] },
+    { "id": "NEW1_022", "name": "Dread Corsair", "type": "minion",
+      "costModifiers": [ { "amount": -1, "per": "weaponAttack" } ] },
+    { "id": "CFM_652", "name": "Second-Rate Bruiser", "type": "minion",
+      "costModifiers": [ { "amount": -2, "if": { "enemyControls": { "min": 3 } } } ] },
+    { "id": "EX1_616", "name": "Mana Wraith", "type": "minion",
+      "costAuras": [ { "amount": 1, "where": { "type": "minion" }, "player": "both" } ] },
+    { "id": "CS2_227", "name": "Venture Co. Mercenary", "type": "minion",
+      "costAuras": [ { "amount": 3, "where": { "type": "minion" } } ] },
+    { "id": "UNG_085", "name": "Emerald Hive Queen", "type": "minion",
+      "costAuras": [ { "amount": 2, "where": { "type": "minion" } } ] },
+    { "id": "ICC_706", "name": "Nerubian Unraveler", "type": "minion",
+      "costAuras": [ { "amount": 2, "where": { "type": "spell" }, "player": "both" } ] },
+
+    // ---------- Control, hands and graveyards ----------
+    { "id": "EX1_085", "name": "Mind Control Tech", "type": "minion",
+      "battlecry": [ { "do": "changeControl", "to": "randomEnemyMinion", "if": { "enemyControls": { "min": 4 } } } ] },
+    { "id": "CFM_341", "name": "Sergeant Sally", "type": "minion",
+      "deathrattle": [ { "do": "damage", "amountFrom": "selfAttack", "to": "enemyMinions" } ] },
+    { "id": "CFM_790", "name": "Dirty Rat", "type": "minion",
+      "battlecry": [ { "do": "summonFromHand", "player": "enemy" } ] },
+    { "id": "OG_317", "name": "Deathwing, Dragonlord", "type": "minion",
+      "deathrattle": [ { "do": "summonFromHand", "where": { "race": "dragon" }, "count": 7 } ] },
+    { "id": "OG_133", "name": "N'Zoth, the Corruptor", "type": "minion",
+      "battlecry": [ { "do": "resurrect", "from": "died", "where": { "hasDeathrattle": true } } ] },
+
+    { "id": "EX1_564", "name": "Faceless Manipulator", "type": "minion", "target": "anyMinion",
+      "battlecry": [ { "do": "becomeCopy", "of": "target" } ] },
+    { "id": "UNG_900", "name": "Spiritsinger Umbra", "type": "minion",
+      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "hasDeathrattle": true },
+                      "effects": [ { "do": "triggerDeathrattle", "to": "eventSubject" } ] } ] },
+
+    // ---------- Simple triggers and auras ----------
+    { "id": "OG_150", "name": "Aberrant Berserker", "type": "minion",
+      "auras": [ { "attack": 2, "to": "self", "while": "damaged" } ] },
+    { "id": "EX1_399", "name": "Gurubashi Berserker", "type": "minion",
+      "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "buff", "attack": 3, "to": "self" } ] } ] },
+    { "id": "CFM_060", "name": "Red Mana Wyrm", "type": "minion",
+      "triggers": [ { "on": "spellCast", "effects": [ { "do": "buff", "attack": 2, "to": "self" } ] } ] },
+    { "id": "CFM_669", "name": "Burgly Bully", "type": "minion",
+      "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "addToHand", "card": "GAME_005" } ] } ] },
+    { "id": "OG_122", "name": "Mukla, Tyrant of the Vale", "type": "minion",
+      "battlecry": [ { "do": "addToHand", "card": "EX1_014t", "count": 2 } ] },
+
     // ---------- Tokens with behaviour ----------
     { "id": "EX1_014t", "name": "Bananas", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "buff", "attack": 1, "health": 1, "to": "target" } ] }

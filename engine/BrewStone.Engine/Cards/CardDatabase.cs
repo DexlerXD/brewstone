@@ -181,6 +181,7 @@ public sealed class CardDatabase
                     Attack = data.Attack,
                     Health = data.Health,
                     Durability = data.Durability,
+                    Armor = data.Armor,
                     SpellDamage = data.SpellDamage,
                     Keywords = ours.IgnoreDataKeywords
                         ? ours.Keywords
@@ -244,6 +245,7 @@ public sealed class CardDatabase
     {
         var effects = card.OnPlay
             .Concat(card.Deathrattle)
+            .Concat(card.OnDiscard)
             .Concat(card.Triggers.SelectMany(t => t.Effects));
 
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;

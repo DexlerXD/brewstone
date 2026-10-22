@@ -27,6 +27,7 @@ public sealed class Card : Entity
 
     public Player Owner { get; }
 
+    /// <summary>Printed cost. The current cost (with modifiers) is <see cref="Game.GetCost"/>.</summary>
     public int Cost => Definition.Cost;
 
     internal Card(int id, CardDefinition definition, Player owner) : base(id)
@@ -44,7 +45,7 @@ public sealed class Card : Entity
 /// </summary>
 public abstract class Character : Entity
 {
-    public Player Controller { get; }
+    public Player Controller { get; internal set; }
 
     public int BaseAttack { get; internal set; }
 
@@ -114,7 +115,8 @@ public abstract class Character : Entity
 
 public sealed class Hero : Character
 {
-    public CardDefinition Definition { get; }
+    /// <summary>The hero card; changes when a hero card (Death Knight, Jaraxxus) is played.</summary>
+    public CardDefinition Definition { get; internal set; }
 
     public override string Name => Definition.Name;
 
@@ -151,6 +153,9 @@ public sealed class Minion : Character
 
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
+
+    /// <summary>Corruption: the minion is destroyed at the start of this player's turn.</summary>
+    public Player? DestroyAtTurnStartOf { get; internal set; }
 
     /// <summary>Cards this minion "remembers" (Carnivorous Cube: the minion it destroyed).</summary>
     public List<CardDefinition> Remembered { get; } = new();
