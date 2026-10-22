@@ -13,6 +13,30 @@ public sealed record TurnStarted(int PlayerIndex, int Turn) : GameEvent;
 
 public sealed record TurnEnded(int PlayerIndex) : GameEvent;
 
+/// <summary>A player replaced these cards of the starting hand (ids of the cards put back).</summary>
+public sealed record MulliganDone(int PlayerIndex, IReadOnlyList<int> ReplacedCardIds) : GameEvent
+{
+    public bool Equals(MulliganDone? other) =>
+        other is not null && PlayerIndex == other.PlayerIndex && ReplacedCardIds.SequenceEqual(other.ReplacedCardIds);
+
+    public override int GetHashCode() => HashCode.Combine(PlayerIndex, ReplacedCardIds.Count);
+
+    public override string ToString() => $"MulliganDone {{ PlayerIndex = {PlayerIndex}, ReplacedCardIds = [{string.Join(", ", ReplacedCardIds)}] }}";
+}
+
+/// <summary>A player picked option <paramref name="Chosen"/> (an index) out of <paramref name="Options"/>.</summary>
+public sealed record ChoiceMade(int PlayerIndex, ChoiceKind Kind, IReadOnlyList<string> Options, int Chosen) : GameEvent
+{
+    public bool Equals(ChoiceMade? other) =>
+        other is not null && PlayerIndex == other.PlayerIndex && Kind == other.Kind && Chosen == other.Chosen
+        && Options.SequenceEqual(other.Options);
+
+    public override int GetHashCode() => HashCode.Combine(PlayerIndex, Kind, Chosen);
+
+    public override string ToString() =>
+        $"ChoiceMade {{ PlayerIndex = {PlayerIndex}, Kind = {Kind}, Options = [{string.Join(", ", Options)}], Chosen = {Chosen} }}";
+}
+
 public sealed record CardDrawn(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
 /// <summary>A card was drawn or generated into a full hand and destroyed.</summary>
@@ -73,6 +97,15 @@ public sealed record MinionTransformed(int PlayerIndex, int OldMinionId, int New
 public sealed record MinionRemoved(int PlayerIndex, int MinionId) : GameEvent;
 
 public sealed record CardTransformedInHand(int PlayerIndex, int OldCardId, int NewCardId, string CardDefinitionId) : GameEvent;
+
+public sealed record SecretPlayed(int PlayerIndex, int CardId) : GameEvent;
+
+/// <summary>A Secret triggered: now everyone sees what it was.</summary>
+public sealed record SecretRevealed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+
+public sealed record SpellCountered(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+
+public sealed record AttackRedirected(int AttackerId, int NewDefenderId) : GameEvent;
 
 public sealed record MinionReturnedToHand(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
 

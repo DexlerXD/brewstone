@@ -54,6 +54,20 @@ public sealed class Player
 
     public int SpellsCastThisGame { get; internal set; }
 
+    /// <summary>Active Secrets, hidden from the opponent (at most 5, no duplicates).</summary>
+    public List<Card> Secrets { get; } = new();
+
+    public const int MaxSecrets = 5;
+
+    /// <summary>Overload from cards played this turn: locks that many crystals next turn.</summary>
+    public int Overload { get; internal set; }
+
+    /// <summary>Crystals locked this turn by last turn's Overload.</summary>
+    public int LockedMana { get; internal set; }
+
+    /// <summary>Jade Golems summoned so far; the next one is one bigger.</summary>
+    public int JadeGolems { get; internal set; }
+
     public bool IsBoardFull => Board.Count >= MaxBoardSize;
 
     public bool IsHandFull => Hand.Count >= MaxHandSize;

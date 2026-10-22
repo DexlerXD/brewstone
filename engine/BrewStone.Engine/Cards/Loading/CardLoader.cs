@@ -23,6 +23,12 @@ internal enum CardFileKind
 /// File format: { "set": "CORE", "cards": [ { ...card... }, ... ] }.
 /// See docs/cards.md for the full description.
 /// </summary>
+internal enum DiscoverSource
+{
+    Pool,
+    Deck,
+}
+
 internal sealed class CardLoader
 {
     private static readonly JsonDocumentOptions DocumentOptions = new()
@@ -32,10 +38,10 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers" };
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "chooseOne" };
 
     private static readonly string[] DataFields =
-        { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor" };
+        { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
 
     public static readonly string[] KnownActions =
     {
@@ -44,11 +50,13 @@ internal sealed class CardLoader
         "summonRemembered", "recruit", "addToHand", "addRandomToHand", "copyToHand", "shuffleIntoDeck",
         "transform", "returnToHand", "summonFromHand", "resurrect", "summonThis", "changeControl",
         "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle", "transformInHand",
+        "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
     private static readonly string[] SimpleConditions =
-        { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck" };
+        { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
+          "combo", "hasSecret", "overloaded" };
 
     private readonly List<string> _errors;
 
@@ -133,7 +141,7 @@ internal sealed class CardLoader
         var isWeapon = type == CardType.Weapon;
         var isSpellLike = type is CardType.Spell or CardType.HeroPower;
 
-        var (target, targetFilter) = ParseTarget(f);
+        var (target, targetFilter, targetIf) = ParseTarget(f);
         var onPlay = isSpellLike ? Effects(f, "effects") : Effects(f, "battlecry");
         var deathrattle = Effects(f, "deathrattle");
         var triggers = f.Objects("triggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
@@ -175,12 +183,15 @@ internal sealed class CardLoader
             Health = f.Int("health"),
             Durability = f.Int("durability"),
             Armor = f.Int("armor"),
+            Overload = f.Int("overload"),
+            ChooseOne = f.StringList("chooseOne"),
             Keywords = f.Keywords("keywords"),
             SpellDamage = f.Int("spellDamage"),
             Text = f.String("text") ?? "",
             Collectible = f.Bool("collectible", true),
             Target = target,
             TargetFilter = targetFilter,
+            TargetIf = targetIf,
             OnPlay = onPlay,
             Deathrattle = deathrattle,
             Triggers = triggers,
@@ -205,8 +216,12 @@ internal sealed class CardLoader
             f.Error("only minions and weapons can have a 'deathrattle'");
         if (!isMinion && (f.Has("auras") || f.Has("spellDamage")))
             f.Error("only minions can have 'auras' or 'spellDamage'");
-        if (!isMinion && !isWeapon && f.Has("triggers"))
-            f.Error("only minions and weapons can have 'triggers'");
+        if (!isMinion && !isWeapon && type != CardType.Spell && f.Has("triggers"))
+            f.Error("only minions, weapons and Secrets can have 'triggers'");
+        if (f.Has("chooseOne") && (f.Has("effects") || f.Has("battlecry") || f.Has("target")))
+            f.Error("a Choose One card takes its target and effects from the options; leave out 'effects', 'battlecry' and 'target'");
+        if (f.Has("chooseOne") && card.ChooseOne.Count < 2)
+            f.Error("'chooseOne' needs at least two option ids");
         if (!isMinion && f.Has("costAuras"))
             f.Error("only minions can have 'costAuras'");
         if (type is CardType.HeroPower && (f.Has("onDiscard") || f.Has("costModifiers") || f.Has("handTriggers")))
@@ -236,16 +251,17 @@ internal sealed class CardLoader
     }
 
     /// <summary>"target": "anyMinion" or "target": { "type": "anyMinion", "where": { "race": "murloc" } }</summary>
-    private (TargetType Type, Filter? Filter) ParseTarget(JsonFields f)
+    private (TargetType Type, Filter? Filter, Condition? If) ParseTarget(JsonFields f)
     {
         if (f.KindOf("target") != JsonValueKind.Object)
-            return (f.Enum("target", TargetType.None), null);
+            return (f.Enum("target", TargetType.None), null, null);
 
         var target = f.Child("target");
         var type = target.EnumOrNull<TargetType>("type", required: true) ?? TargetType.None;
         var filter = target.Has("where") ? ParseFilter(target.Child("where")) : null;
+        var condition = target.Has("if") ? ParseConditionValue(target, "if") : null;
         target.CheckUnknownFields();
-        return (type, filter);
+        return (type, filter, condition);
     }
 
     private void ValidateTargets(JsonFields f, CardDefinition card)
@@ -477,6 +493,20 @@ internal sealed class CardLoader
                 If = condition,
             },
             "summonThis" => new SummonThisEffect { If = condition },
+            "discover" => new DiscoverEffect
+            {
+                Where = Where(f),
+                Classes = f.EnumList<CardClass>("classes"),
+                FromDeck = f.Enum("from", DiscoverSource.Pool) == DiscoverSource.Deck,
+                If = condition,
+            },
+            "adapt" => new AdaptEffect { To = ParseSelector(f, "to", Selector.Self), Times = f.Int("times", 1), If = condition },
+            "giveDeathrattle" => new GiveDeathrattleEffect { To = To(f), Effects = Effects(f, "effects"), If = condition },
+            "counter" => new CounterEffect { If = condition },
+            "giveImmune" => new GiveImmuneEffect { To = ParseSelector(f, "to", Selector.Self), If = condition },
+            "redirectAttack" => new RedirectAttackEffect { To = ParseSelector(f, "to", Selector.LastSummoned), If = condition },
+            "summonJade" => new SummonJadeEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
+            "unlockOverload" => new UnlockOverloadEffect { If = condition },
             "transformInHand" => new TransformInHandEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "becomeCopy" => new BecomeCopyEffect { Of = ParseSelector(f, "of", Selector.Target), If = condition },
             "triggerDeathrattle" => new TriggerDeathrattleEffect { To = To(f), If = condition },
@@ -576,6 +606,9 @@ internal sealed class CardLoader
                 "isMyTurn" => new TurnCondition { EnemyTurn = false },
                 "damaged" => new SelfDamagedCondition(),
                 "noDuplicatesInDeck" => new NoDuplicatesCondition(),
+                "combo" => new ComboCondition(),
+                "hasSecret" => new HasSecretCondition(),
+                "overloaded" => new OverloadedCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
                                             + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, "
                                             + "heroHealth, discardedThisGame, target, not"),

@@ -24,6 +24,11 @@ public sealed partial class Game
         if (amount <= 0)
             return 0;
 
+        if (target is Hero endangered && !endangered.IsImmune && amount >= endangered.Health + endangered.Armor)
+            RunFatalDamageSecrets(endangered);
+        if (target.IsImmune)
+            return 0;
+
         if (target is Minion minion && minion.HasKeyword(Keyword.DivineShield))
         {
             minion.Keywords &= ~Keyword.DivineShield;
@@ -135,6 +140,7 @@ public sealed partial class Game
         minion.Keywords = Keyword.None;
         minion.IsFrozen = false;
         minion.DestroyAtTurnStartOf = null;
+        minion.ExtraDeathrattles.Clear();
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
 
@@ -239,6 +245,7 @@ public sealed partial class Game
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
         var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
         player.Board.Insert(position, minion);
+        LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 
         RefreshAuras();
@@ -285,6 +292,89 @@ public sealed partial class Game
         var index = minion.Controller.Board.IndexOf(minion);
         Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
             position: index >= 0 ? index + 1 : null);
+    }
+
+    /// <summary>The minion summoned most recently, for the "lastSummoned" selector.</summary>
+    internal Minion? LastSummoned { get; private set; }
+
+    /// <summary>
+    /// Summons the player's next Jade Golem: 1/1, then 2/2, and so on up to 30/30.
+    /// Uses the Jade Golem token of that size (CFM_712_t01..t30) when it's loaded.
+    /// </summary>
+    public Minion? SummonJadeGolem(Player player, int? position = null)
+    {
+        player.JadeGolems = Math.Min(player.JadeGolems + 1, 30);
+        var size = player.JadeGolems;
+        if (Cards.TryGet($"CFM_712_t{size:00}", out var golem))
+            return Summon(player, golem, position);
+        if (!Cards.TryGet(JadeGolemTokenId, out var smallest))
+            return null;
+
+        var minion = Summon(player, smallest, position);
+        if (minion is not null)
+        {
+            minion.BaseAttack = size;
+            minion.BaseMaxHealth = size;
+        }
+
+        return minion;
+    }
+
+    /// <summary>The 1/1 Jade Golem; bigger ones are made from it if their own token isn't loaded.</summary>
+    public const string JadeGolemTokenId = "CFM_712_t01";
+
+    /// <summary>Puts a spell into the counter state (Counterspell).</summary>
+    public void Counter(Card spell)
+    {
+        if (spell.IsCountered)
+            return;
+
+        spell.IsCountered = true;
+        Raise(new SpellCountered(spell.Owner.Index, spell.Id, spell.Definition.Id));
+    }
+
+    public void GiveImmune(Character character) => character.IsImmune = true;
+
+    public void UnlockOverload(Player player)
+    {
+        player.Mana += player.LockedMana;
+        player.LockedMana = 0;
+        player.Overload = 0;
+    }
+
+    /// <summary>Draws a specific card from the deck (Discover from your deck).</summary>
+    public void DrawSpecific(Player player, Card card)
+    {
+        if (!player.Deck.Remove(card))
+            return;
+        player.Deck.Insert(0, card);
+        DrawCard(player);
+    }
+
+    /// <summary>Ice Block: secrets listening to "fatalDamage" resolve right away, before the damage.</summary>
+    private void RunFatalDamageSecrets(Hero hero)
+    {
+        var owner = hero.Controller;
+        if (CurrentPlayer == owner)
+            return;
+
+        foreach (var secret in owner.Secrets.ToList())
+        {
+            var trigger = secret.Definition.Triggers.FirstOrDefault(t => t.Event == TriggerEvent.FatalDamage);
+            if (trigger is null || !owner.Secrets.Contains(secret))
+                continue;
+
+            RevealSecret(secret);
+            RunEffects(trigger.Effects, new EffectContext(this, owner, secret, Target: null) { EventSubject = hero });
+            if (hero.IsImmune)
+                return;
+        }
+    }
+
+    internal void RevealSecret(Card secret)
+    {
+        secret.Owner.Secrets.Remove(secret);
+        Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id));
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>

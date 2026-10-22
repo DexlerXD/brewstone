@@ -47,7 +47,14 @@ internal static class PlayCommand
             return 1;
         }
 
-        var game = new Game(new GameSetup { First = first, Second = second, Seed = seed, Cards = cards });
+        var game = new Game(new GameSetup
+        {
+            First = first,
+            Second = second,
+            Seed = seed,
+            Cards = cards,
+            Choices = new ConsoleChoices(),
+        });
         game.EventRaised += e =>
         {
             if (Describe(game, e) is { } text)
@@ -73,7 +80,7 @@ internal static class PlayCommand
 
             ActionResult? result = parts[0].ToLowerInvariant() switch
             {
-                "play" or "p" when Arg(1) is { } id => game.PlayCard(id, Arg(2), Arg(3)),
+                "play" or "p" when Arg(1) is { } id => Play(game, id, Arg(2), Arg(3)),
                 "attack" or "a" when Arg(1) is { } attacker && Arg(2) is { } defender => game.Attack(attacker, defender),
                 "power" or "hp" => game.UseHeroPower(Arg(1)),
                 "end" or "e" => game.EndTurn(),
@@ -89,6 +96,21 @@ internal static class PlayCommand
 
         Console.WriteLine(game.Winner is null ? "The game is a draw!" : $"{game.Winner.Name} wins!");
         return 0;
+    }
+
+    /// <summary>Plays a card, asking for the option first if it's a Choose One card.</summary>
+    private static ActionResult? Play(Game game, int cardId, int? target, int? position)
+    {
+        var card = game.CurrentPlayer.Hand.FirstOrDefault(c => c.Id == cardId);
+        var options = card is null ? Array.Empty<CardDefinition>() : game.GetOptions(card.Definition);
+        if (options.Count == 0)
+            return game.PlayCard(cardId, target, position);
+
+        Console.WriteLine("  Choose One:");
+        for (var i = 0; i < options.Count; i++)
+            Console.WriteLine($"   {i + 1}) {options[i].Name} — {options[i].Text}");
+        var option = ConsoleChoices.AskNumber(options.Count);
+        return option is null ? null : game.PlayCard(cardId, target, position, option - 1);
     }
 
     private static PlayerSetup Deck(string name, string playerName, CardDatabase cards) => name.ToLowerInvariant() switch
@@ -109,6 +131,10 @@ internal static class PlayCommand
         Console.WriteLine($"Enemy: {HeroLine(enemy)} | Hand {enemy.Hand.Count} | Deck {enemy.Deck.Count}");
         Console.WriteLine($"  Enemy board: {BoardLine(enemy, showReady: false)}");
         Console.WriteLine($"  Your board:  {BoardLine(me, showReady: true)}");
+        if (enemy.Secrets.Count > 0)
+            Console.WriteLine($"  Enemy secrets: {enemy.Secrets.Count}");
+        if (me.Secrets.Count > 0)
+            Console.WriteLine($"  Your secrets: {string.Join(", ", me.Secrets.Select(s => s.Definition.Name))}");
         var power = me.HeroPowerUsedThisTurn ? "used" : $"{me.HeroPower.Cost} mana";
         var heroReady = me.Hero.CanAttack ? " | hero can attack*" : "";
         Console.WriteLine($"You:   {HeroLine(me)} | Deck {me.Deck.Count} | Hero Power: {me.HeroPower.Name} ({power}){heroReady}");
@@ -134,7 +160,9 @@ internal static class PlayCommand
         var armor = hero.Armor > 0 ? $" +{hero.Armor} armor" : "";
         var weapon = player.Weapon is { } w ? $" | {w.Name} {w.Attack}/{w.Durability}" : "";
         var frozen = hero.IsFrozen ? " (frozen)" : "";
-        return $"{hero.Name} [#{hero.Id}] {hero.Health} hp{armor}{frozen}{weapon} | Mana {player.Mana}/{player.MaxMana}";
+        var locked = player.LockedMana > 0 ? $" ({player.LockedMana} locked)" : "";
+        var overload = player.Overload > 0 ? $" (overload {player.Overload} next turn)" : "";
+        return $"{hero.Name} [#{hero.Id}] {hero.Health} hp{armor}{frozen}{weapon} | Mana {player.Mana}/{player.MaxMana}{locked}{overload}";
     }
 
     private static string BoardLine(Player player, bool showReady)
@@ -180,6 +208,8 @@ internal static class PlayCommand
             CardDiscarded d => $"{P(d.PlayerIndex)} discards {C(d.CardDefinitionId)}.",
             CardAddedToHand a when game.Turn > 0 => $"{P(a.PlayerIndex)} gets {C(a.CardDefinitionId)}.",
             FatigueDamage f => $"{P(f.PlayerIndex)} is out of cards! Fatigue {f.Amount}.",
+            CardPlayed c when game.Cards.Get(c.CardDefinitionId).HasKeyword(Keyword.Secret) =>
+                $"{P(c.PlayerIndex)} plays a Secret.",
             CardPlayed c => $"{P(c.PlayerIndex)} plays {C(c.CardDefinitionId)}"
                             + (c.TargetId is { } t ? $" targeting {Name(game, t)}." : "."),
             HeroPowerUsed h => $"{P(h.PlayerIndex)} uses {C(h.CardDefinitionId)}"
@@ -200,6 +230,10 @@ internal static class PlayCommand
             MinionDied m => $"{C(m.CardDefinitionId)} dies.",
             ManaGained m => $"{P(m.PlayerIndex)} gains {m.Amount} mana.",
             WeaponEquipped w => $"{P(w.PlayerIndex)} equips {C(w.CardDefinitionId)}.",
+            SecretRevealed s => $"Secret revealed: {C(s.CardDefinitionId)}!",
+            SpellCountered s => $"{C(s.CardDefinitionId)} is countered.",
+            AttackRedirected r => $"The attack is redirected to {Name(game, r.NewDefenderId)}.",
+            MulliganDone m => m.ReplacedCardIds.Count > 0 ? $"{P(m.PlayerIndex)} replaces {m.ReplacedCardIds.Count} card(s)." : null,
             WeaponDestroyed w => $"{P(w.PlayerIndex)}'s {C(w.CardDefinitionId)} breaks.",
             _ => null,
         };

@@ -419,6 +419,29 @@
     { "id": "OG_122", "name": "Mukla, Tyrant of the Vale", "type": "minion",
       "battlecry": [ { "do": "addToHand", "card": "EX1_014t", "count": 2 } ] },
 
+    // ---------- Adaptations (Un'Goro): "target" is the adapting minion ----------
+    { "id": "UNG_999t2", "name": "Living Spores", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveDeathrattle", "to": "target", "effects": [ { "do": "summon", "card": "UNG_999t2t1", "count": 2 } ] } ] },
+    { "id": "UNG_999t3", "name": "Flaming Claws", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "buff", "attack": 3, "to": "target" } ] },
+    { "id": "UNG_999t4", "name": "Rocky Carapace", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "buff", "health": 3, "to": "target" } ] },
+    { "id": "UNG_999t5", "name": "Liquid Membrane", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["elusive"], "to": "target" } ] },
+    { "id": "UNG_999t6", "name": "Massive", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["taunt"], "to": "target" } ] },
+    { "id": "UNG_999t7", "name": "Lightning Speed", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["windfury"], "to": "target" } ] },
+    { "id": "UNG_999t8", "name": "Crackling Shield", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["divineShield"], "to": "target" } ] },
+    // In Hearthstone the Stealth lasts until your next turn; here it's ordinary Stealth.
+    { "id": "UNG_999t10", "name": "Shrouding Mist", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["stealth"], "to": "target" } ] },
+    { "id": "UNG_999t13", "name": "Poison Spit", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveKeywords", "keywords": ["poisonous"], "to": "target" } ] },
+    { "id": "UNG_999t14", "name": "Volcanic Might", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "buff", "attack": 1, "health": 1, "to": "target" } ] },
+
     // ---------- Tokens with behaviour ----------
     { "id": "EX1_014t", "name": "Bananas", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "buff", "attack": 1, "health": 1, "to": "target" } ] }

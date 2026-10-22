@@ -35,6 +35,9 @@ public sealed record GameSetup
     /// <summary>Card the second player gets at the start (The Coin).</summary>
     public string CoinId { get; init; } = DefaultCoinId;
 
+    /// <summary>Who answers the mulligan, Discover and other choices. By default: keep, pick at random.</summary>
+    public IPlayerChoices Choices { get; init; } = RandomChoices.Instance;
+
     /// <summary>If set, random cards ("add a random Dragon to your hand") only come from this format.</summary>
     public Decks.GameFormat? Format { get; init; }
 }

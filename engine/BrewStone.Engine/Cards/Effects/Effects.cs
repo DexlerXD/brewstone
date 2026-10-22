@@ -747,3 +747,207 @@ public sealed class TransformInHandEffect : CardReferenceEffect
             ctx.Game.TransformInHand(card, Card(ctx));
     }
 }
+
+// ---- Choices and K&C-era mechanics ----
+
+/// <summary>
+/// {"do": "discover", "where": { "type": "spell" }} — pick one of three random cards and add it to
+/// your hand. By default the cards are from your class or neutral; "classes" sets other classes
+/// (Kabal Courier). With "from": "deck" the options come from your deck and the chosen card is drawn.
+/// </summary>
+public sealed class DiscoverEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public IReadOnlyList<CardClass> Classes { get; init; } = Array.Empty<CardClass>();
+
+    public bool FromDeck { get; init; }
+
+    public const int OptionCount = 3;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var player = ctx.Controller;
+
+        if (FromDeck)
+        {
+            var inDeck = player.Deck.Where(c => Where is null || Where.Matches(c.Definition)).ToList();
+            var distinct = inDeck.Select(c => c.Definition).Distinct().ToList();
+            var options = PickDistinct(game, distinct);
+            if (options.Count == 0)
+                return;
+
+            var chosen = game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source));
+            var card = inDeck.First(c => c.Definition == chosen);
+            game.DrawSpecific(player, card);
+            return;
+        }
+
+        var classes = Classes.Count > 0 ? Classes : new[] { CardClass.Neutral, player.Hero.Definition.Class };
+        var pool = game.RandomCardPool(Where)
+            .Where(c => c.Type != CardType.Hero || c.Cost > 0)
+            .Where(c => classes.Contains(c.Class) || c.Classes.Any(classes.Contains))
+            .ToList();
+        var offered = PickDistinct(game, pool);
+        if (offered.Count == 0)
+            return;
+
+        var pick = game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, offered, ctx.Source));
+        game.AddToHand(player, pick);
+    }
+
+    private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
+    {
+        var left = pool.ToList();
+        var picked = new List<CardDefinition>();
+        while (picked.Count < OptionCount && left.Count > 0)
+        {
+            var card = game.Rng.Pick(left);
+            left.Remove(card);
+            picked.Add(card);
+        }
+
+        return picked;
+    }
+}
+
+/// <summary>
+/// {"do": "adapt", "to": "self"} — each minion picks one of three random adaptations. Adaptations
+/// are option cards whose effects use "target" for the adapting minion.
+/// </summary>
+public sealed class AdaptEffect : EffectSpec
+{
+    /// <summary>The ten Un'Goro adaptations; ones missing from the game's cards are skipped.</summary>
+    public static readonly string[] DefaultOptions =
+    {
+        "UNG_999t2", "UNG_999t3", "UNG_999t4", "UNG_999t5", "UNG_999t6",
+        "UNG_999t7", "UNG_999t8", "UNG_999t10", "UNG_999t13", "UNG_999t14",
+    };
+
+    public SelectorSpec To { get; init; } = Selector.Self;
+
+    /// <summary>How many times each minion adapts (Volcanosaur: 2).</summary>
+    public int Times { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var game = ctx.Game;
+        var available = DefaultOptions
+            .Select(id => game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>()
+            .Where(c => c.IsImplemented)
+            .ToList();
+        if (available.Count == 0)
+            return;
+
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+        {
+            for (var i = 0; i < Times; i++)
+            {
+                var left = available.ToList();
+                var options = new List<CardDefinition>();
+                while (options.Count < 3 && left.Count > 0)
+                {
+                    var option = game.Rng.Pick(left);
+                    left.Remove(option);
+                    options.Add(option);
+                }
+
+                var chosen = game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Adapt, options, minion));
+                var adaptContext = ctx with { Target = minion };
+                foreach (var effect in chosen.OnPlay)
+                    effect.Execute(adaptContext);
+            }
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "giveDeathrattle", "to": "target", "effects": [ ... ]} — Living Spores, Ancestral Spirit.</summary>
+public sealed class GiveDeathrattleEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public required IReadOnlyList<EffectSpec> Effects { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
+            minion.ExtraDeathrattles.Add(Effects);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards) =>
+        Effects.SelectMany(e => e.Link(database, allowMissingCards));
+}
+
+/// <summary>{"do": "counter"} — inside a Secret listening to "spellCast": the spell does nothing (Counterspell).</summary>
+public sealed class CounterEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.EventSubject is Card { Definition.Type: CardType.Spell } spell)
+            ctx.Game.Counter(spell);
+    }
+}
+
+/// <summary>{"do": "giveImmune", "to": "friendlyHero"} — immune until the end of the turn (Ice Block).</summary>
+public sealed class GiveImmuneEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Self;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var character in Selectors.Resolve(To, ctx))
+            ctx.Game.GiveImmune(character);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "redirectAttack", "to": "lastSummoned"} — the attack goes to another character (Noble Sacrifice).</summary>
+public sealed class RedirectAttackEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.LastSummoned;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (Selectors.Resolve(To, ctx).FirstOrDefault() is { } character)
+            ctx.Game.RedirectAttack(character);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "summonJade", "count": 1} — summons your next Jade Golem.</summary>
+public sealed class SummonJadeEffect : EffectSpec
+{
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count; i++)
+            {
+                int? position = null;
+                if (player == ctx.Controller && ctx.Source is Minion source && player.Board.IndexOf(source) is var index and >= 0)
+                    position = index + 1;
+                else if (player == ctx.Controller && ctx.Position is { } deathPosition)
+                    position = deathPosition;
+                ctx.Game.SummonJadeGolem(player, position);
+            }
+        }
+    }
+}
+
+/// <summary>{"do": "unlockOverload"} — unlocks your Overloaded mana crystals (Lava Shock).</summary>
+public sealed class UnlockOverloadEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx) => ctx.Game.UnlockOverload(ctx.Controller);
+}

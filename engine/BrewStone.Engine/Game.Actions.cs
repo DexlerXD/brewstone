@@ -17,7 +17,8 @@ public sealed partial class Game
     /// <param name="cardId">Id of the card in hand.</param>
     /// <param name="targetId">Target for a spell or battlecry, if it needs one.</param>
     /// <param name="position">Board position for a minion (0 = leftmost). Defaults to rightmost.</param>
-    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null)
+    /// <param name="option">For Choose One cards: index of the chosen option in <see cref="CardDefinition.ChooseOne"/>.</param>
+    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null)
     {
         if (!IsPlaying(out var notPlaying))
             return notPlaying;
@@ -32,14 +33,18 @@ public sealed partial class Game
             return check;
 
         var definition = card.Definition;
-        var targetCheck = ResolveTarget(definition, player, targetId, out var target);
+        var optionCheck = ResolveOption(definition, option, out var played);
+        if (!optionCheck.Success)
+            return optionCheck;
+
+        var targetCheck = ResolveTarget(played, player, targetId, out var target);
         if (!targetCheck.Success)
             return targetCheck;
 
         // Everything is valid: commit.
         player.Mana -= GetCost(card);
         player.Hand.Remove(card);
-        player.CardsPlayedThisTurn.Add(definition);
+        player.Overload += definition.Overload;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
         // "Whenever you play a card" resolves before the card does.
@@ -52,19 +57,19 @@ public sealed partial class Game
             {
                 var boardPosition = Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count);
                 var minion = SummonFromCard(card, boardPosition);
-                RunEffects(definition.OnPlay, new EffectContext(this, player, minion, target));
+                RunEffects(played.OnPlay, new EffectContext(this, player, minion, target));
                 break;
             }
             case CardType.Weapon:
             {
                 var weapon = EquipWeapon(card);
-                RunEffects(definition.OnPlay, new EffectContext(this, player, weapon, target));
+                RunEffects(played.OnPlay, new EffectContext(this, player, weapon, target));
                 break;
             }
             case CardType.Hero:
             {
                 ReplaceHero(player, definition, setHealth: false);
-                RunEffects(definition.OnPlay, new EffectContext(this, player, player.Hero, target));
+                RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
                 break;
             }
             case CardType.Spell:
@@ -73,13 +78,28 @@ public sealed partial class Game
                 // "Whenever you cast a spell" triggers resolve before the spell itself.
                 Fire(TriggerEvent.SpellCast, card);
                 ResolvePending();
-                RunEffects(definition.OnPlay, new EffectContext(this, player, card, target));
+                if (card.IsCountered)
+                    break;
+
+                if (definition.HasKeyword(Keyword.Secret))
+                {
+                    player.Secrets.Add(card);
+                    Raise(new SecretPlayed(player.Index, card.Id));
+                }
+                else
+                {
+                    RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+                }
+
                 Fire(TriggerEvent.AfterSpellCast, card);
                 break;
             }
             default:
                 throw new InvalidOperationException($"Can't play a card of type {definition.Type}.");
         }
+
+        // Added after the card resolves, so "Combo" means "you played another card before this one".
+        player.CardsPlayedThisTurn.Add(definition);
 
         Settle();
         return ActionResult.Ok();
@@ -127,10 +147,15 @@ public sealed partial class Game
             RemoveStealth(sneaky);
         Raise(new AttackDeclared(attacker.Id, defender.Id));
 
-        // "Whenever this attacks" resolves before combat. If that kills
-        // the attacker or the defender, there's no combat.
+        // "Whenever this attacks" and Secrets like Explosive Trap resolve before combat.
+        // If that kills the attacker or the defender, there's no combat. Noble Sacrifice
+        // can change the defender.
+        CurrentAttack = (attacker, defender);
         Fire(TriggerEvent.Attack, attacker);
+        Fire(TriggerEvent.Attacked, defender);
         ResolvePending();
+        defender = CurrentAttack.Value.Defender;
+        CurrentAttack = null;
         if (attacker.IsMortallyWounded || defender.IsMortallyWounded || !IsInPlay(attacker) || !IsInPlay(defender))
         {
             Settle();
@@ -151,6 +176,19 @@ public sealed partial class Game
 
         Settle();
         return ActionResult.Ok();
+    }
+
+    /// <summary>The attack being declared, while its "when attacked" effects resolve.</summary>
+    internal (Character Attacker, Character Defender)? CurrentAttack { get; private set; }
+
+    /// <summary>Changes the target of the attack being declared (Noble Sacrifice).</summary>
+    internal void RedirectAttack(Character newDefender)
+    {
+        if (CurrentAttack is not { } attack || newDefender == attack.Attacker || !IsInPlay(newDefender))
+            return;
+
+        CurrentAttack = (attack.Attacker, newDefender);
+        Raise(new AttackRedirected(attack.Attacker.Id, newDefender.Id));
     }
 
     public ActionResult UseHeroPower(int? targetId = null)
@@ -216,6 +254,13 @@ public sealed partial class Game
             return ActionResult.Fail("Not enough mana.");
         if (definition.Type == CardType.Minion && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
+        if (definition.HasKeyword(Keyword.Secret))
+        {
+            if (player.Secrets.Any(s => s.Definition.Id == definition.Id))
+                return ActionResult.Fail("You already have that Secret.");
+            if (player.Secrets.Count >= Player.MaxSecrets)
+                return ActionResult.Fail("You can't have more Secrets.");
+        }
 
         // Targeted spells need a target to exist; battlecries just fizzle without one.
         if (definition.Type == CardType.Spell
@@ -226,11 +271,43 @@ public sealed partial class Game
         return ActionResult.Ok();
     }
 
+    /// <summary>
+    /// For Choose One cards: the chosen option's target and effects in place of the card's own.
+    /// </summary>
+    private ActionResult ResolveOption(CardDefinition definition, int? option, out CardDefinition played)
+    {
+        played = definition;
+        if (definition.ChooseOne.Count == 0)
+            return option is null ? ActionResult.Ok() : ActionResult.Fail("This card has no options to choose from.");
+
+        if (option is null)
+            return ActionResult.Fail($"Choose one of the options (0-{definition.ChooseOne.Count - 1}).");
+        if (option < 0 || option >= definition.ChooseOne.Count || !Cards.TryGet(definition.ChooseOne[option.Value], out var chosen))
+            return ActionResult.Fail("There is no such option.");
+
+        played = definition with
+        {
+            Target = chosen.Target,
+            TargetFilter = chosen.TargetFilter,
+            TargetIf = chosen.TargetIf,
+            OnPlay = chosen.OnPlay,
+        };
+        return ActionResult.Ok();
+    }
+
+    /// <summary>The option cards of a Choose One card (empty for other cards).</summary>
+    public IReadOnlyList<CardDefinition> GetOptions(CardDefinition definition) =>
+        definition.ChooseOne.Select(id => Cards.TryGet(id, out var option) ? option : null)
+            .OfType<CardDefinition>().ToList();
+
     private ActionResult ResolveTarget(CardDefinition definition, Player controller, int? targetId, out Character? target)
     {
         target = null;
 
-        if (definition.Target == TargetType.None)
+        var takesTarget = definition.Target != TargetType.None
+            && (definition.TargetIf is null
+                || definition.TargetIf.IsMet(new EffectContext(this, controller, controller.Hero, Target: null)));
+        if (!takesTarget)
         {
             return targetId is null
                 ? ActionResult.Ok()

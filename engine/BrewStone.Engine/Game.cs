@@ -43,6 +43,9 @@ public sealed partial class Game
 
     public Rng Rng { get; }
 
+    /// <summary>Who makes the players' decisions (mulligan, Discover...).</summary>
+    public IPlayerChoices Choices { get; }
+
     public ulong Seed { get; }
 
     /// <summary>Cards effects can create (tokens, totems, The Coin).</summary>
@@ -62,6 +65,7 @@ public sealed partial class Game
         Rng = new Rng(setup.Seed);
         Cards = setup.Cards;
         Format = setup.Format;
+        Choices = setup.Choices;
         _coin = Cards.Get(setup.CoinId);
 
         var first = CreatePlayer(0, setup.First);
@@ -111,8 +115,8 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// Draws starting hands, gives The Coin to the second player and starts turn 1.
-    /// (Mulligan is not implemented yet.)
+    /// Draws starting hands, lets both players mulligan (through <see cref="Choices"/>),
+    /// gives The Coin to the second player and starts turn 1.
     /// </summary>
     public void Start()
     {
@@ -127,9 +131,54 @@ public sealed partial class Game
             DrawCard(first);
         for (var i = 0; i < StartingHandSecond; i++)
             DrawCard(second);
+
+        Mulligan(first);
+        Mulligan(second);
         AddToHand(second, _coin);
 
         StartTurn(first);
+    }
+
+    /// <summary>
+    /// Replaces the chosen starting cards: new cards are drawn first, then the old ones
+    /// are shuffled back, so you never get the same card back.
+    /// </summary>
+    private void Mulligan(Player player)
+    {
+        var chosen = Choices.Mulligan(this, player, player.Hand.ToList()).ToHashSet();
+        var replaced = player.Hand.Where(c => chosen.Contains(c.Id)).ToList();
+
+        foreach (var card in replaced)
+        {
+            if (player.Deck.Count == 0)
+                break;
+
+            var index = player.Hand.IndexOf(card);
+            var replacement = player.Deck[0];
+            player.Deck.RemoveAt(0);
+            player.Hand[index] = replacement;
+            Raise(new CardDrawn(player.Index, replacement.Id, replacement.Definition.Id));
+        }
+
+        var putBack = replaced.Where(c => !player.Hand.Contains(c)).ToList();
+        foreach (var card in putBack)
+            player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
+
+        Raise(new MulliganDone(player.Index, putBack.Select(c => c.Id).ToList()));
+    }
+
+    /// <summary>Asks the player to pick one of the options and logs the answer.</summary>
+    internal CardDefinition Choose(Player player, ChoiceRequest request)
+    {
+        if (request.Options.Count == 1)
+            return request.Options[0];
+
+        var chosen = Choices.Choose(this, player, request);
+        if (chosen < 0 || chosen >= request.Options.Count)
+            chosen = 0;
+
+        Raise(new ChoiceMade(player.Index, request.Kind, request.Options.Select(o => o.Id).ToList(), chosen));
+        return request.Options[chosen];
     }
 
     #region Lookup and queries
@@ -206,7 +255,9 @@ public sealed partial class Game
         Turn++;
 
         player.MaxMana = Math.Min(player.MaxMana + 1, Player.MaxManaCrystals);
-        player.Mana = player.MaxMana;
+        player.LockedMana = Math.Min(player.Overload, player.MaxMana);
+        player.Overload = 0;
+        player.Mana = player.MaxMana - player.LockedMana;
         player.HeroPowerUsedThisTurn = false;
         player.CardsPlayedLastTurn = player.CardsPlayedThisTurn;
         player.CardsPlayedThisTurn = new List<CardDefinition>();
@@ -244,6 +295,8 @@ public sealed partial class Game
         // "This turn" bonuses wear off for everyone.
         foreach (var character in AllCharacters.Where(c => c.TemporaryAttack != 0))
             character.TemporaryAttack = 0;
+        foreach (var character in AllCharacters.Where(c => c.IsImmune))
+            character.IsImmune = false;
 
         // Characters thaw at the end of their controller's turn, unless they were
         // frozen this turn before getting the chance to attack.

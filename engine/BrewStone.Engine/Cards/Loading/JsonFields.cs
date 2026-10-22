@@ -118,6 +118,22 @@ internal sealed class JsonFields
         return result;
     }
 
+    public IReadOnlyList<string> StringList(string name)
+    {
+        var value = Get(name);
+        if (value is null)
+            return Array.Empty<string>();
+
+        if (value.Value.ValueKind != JsonValueKind.Array
+            || value.Value.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String))
+        {
+            Error($"'{name}' must be a list of strings");
+            return Array.Empty<string>();
+        }
+
+        return value.Value.EnumerateArray().Select(item => item.GetString()!).ToList();
+    }
+
     public bool Bool(string name, bool defaultValue = false)
     {
         var value = Get(name);

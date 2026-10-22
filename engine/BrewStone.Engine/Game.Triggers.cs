@@ -66,6 +66,19 @@ public sealed partial class Game
             }
         }
 
+        // Secrets only work during the opponent's turn. FatalDamage is handled by DealDamage.
+        foreach (var player in Players.Where(p => p != CurrentPlayer))
+        {
+            foreach (var secret in player.Secrets.ToList())
+            {
+                foreach (var trigger in secret.Definition.Triggers)
+                {
+                    if (trigger.Event != TriggerEvent.FatalDamage && Listens(trigger, secret, player))
+                        Enqueue("secret", secret, player, trigger.Effects, subject, position: null);
+                }
+            }
+        }
+
         foreach (var player in Players)
         {
             foreach (var card in player.Hand.Where(c => c.Definition.HandTriggers.Count > 0).ToList())
@@ -122,6 +135,14 @@ public sealed partial class Game
                 throw new InvalidOperationException("Too many chained effects; is there an infinite loop?");
 
             var pending = _pending.Dequeue();
+            if (pending.Kind == "secret")
+            {
+                // A Secret triggers only once, even if two events queued it.
+                if (pending.Source is not Card secret || !pending.Controller.Secrets.Contains(secret))
+                    continue;
+                RevealSecret(secret);
+            }
+
             Raise(new EffectTriggered(pending.Source.Id, pending.Kind));
 
             var context = new EffectContext(this, pending.Controller, pending.Source, Target: null)

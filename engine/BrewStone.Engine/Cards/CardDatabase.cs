@@ -51,7 +51,8 @@ public sealed class CardDatabase
     /// HearthstoneJSON also tags spells and battlecries that freeze.</summary>
     private const Keyword DataKeywords =
         Keyword.Taunt | Keyword.Charge | Keyword.DivineShield | Keyword.Windfury
-        | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal | Keyword.CantAttack | Keyword.Elusive;
+        | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal | Keyword.CantAttack | Keyword.Elusive
+        | Keyword.Secret;
 
     private readonly Dictionary<string, CardDefinition> _cards;
     private readonly Dictionary<int, CardDefinition> _byDbfId;
@@ -182,6 +183,7 @@ public sealed class CardDatabase
                     Health = data.Health,
                     Durability = data.Durability,
                     Armor = data.Armor,
+                    Overload = data.Overload,
                     SpellDamage = data.SpellDamage,
                     Keywords = ours.IgnoreDataKeywords
                         ? ours.Keywords
@@ -252,6 +254,12 @@ public sealed class CardDatabase
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;
         foreach (var error in effects.SelectMany(e => e.Link(this, allowMissingCards)))
             yield return error;
+
+        foreach (var optionId in card.ChooseOne)
+        {
+            if (!TryGet(optionId, out _) && !allowMissingCards)
+                yield return $"unknown Choose One option '{optionId}'";
+        }
 
         if (card.HeroPowerId is { } heroPowerId)
         {

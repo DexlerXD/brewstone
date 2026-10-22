@@ -64,6 +64,11 @@ internal static class Selectors
             Selector.RandomEnemyCharacter => PickRandom(game, enemy.Characters),
             Selector.RandomFriendlyMinion => PickRandom(game, me.Board),
             Selector.RandomOtherFriendlyMinion => PickRandom(game, me.Board.Where(m => m != self)),
+            Selector.Attacker => game.CurrentAttack is { } a ? new[] { a.Attacker } : Array.Empty<Character>(),
+            Selector.Defender => game.CurrentAttack is { } d ? new[] { d.Defender } : Array.Empty<Character>(),
+            Selector.LastSummoned => game.LastSummoned is { } last && last.Controller.Board.Contains(last)
+                ? new Character[] { last }
+                : Array.Empty<Character>(),
             _ => throw new ArgumentOutOfRangeException(nameof(selector)),
         };
     }

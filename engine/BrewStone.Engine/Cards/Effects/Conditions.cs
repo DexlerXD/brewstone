@@ -160,3 +160,24 @@ public sealed class NoDuplicatesCondition : Condition
         return deck.Select(c => c.Definition.Id).Distinct().Count() == deck.Count;
     }
 }
+
+/// <summary>"combo": you played another card earlier this turn.</summary>
+public sealed class ComboCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.CardsPlayedThisTurn.Count > 0;
+}
+
+/// <summary>"hasSecret" / {"secrets": { "min": 1 }}: you have an active Secret.</summary>
+public sealed class HasSecretCondition : Condition
+{
+    public int Min { get; init; } = 1;
+
+    public override bool IsMet(EffectContext context) => context.Controller.Secrets.Count >= Min;
+}
+
+/// <summary>"overloaded": you have locked or pending Overload.</summary>
+public sealed class OverloadedCondition : Condition
+{
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.Overload > 0 || context.Controller.LockedMana > 0;
+}
