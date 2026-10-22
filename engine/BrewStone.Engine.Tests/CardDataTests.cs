@@ -12,7 +12,8 @@ public class CardDataTests
         Assert.True(cards.Count > 200);
         Assert.All(cards.All, card => Assert.True(card.IsAwaitingData));
         Assert.Single(cards.Get("CS2_029").OnPlay);
-        Assert.Equal(9, cards.All.Count(c => c.Type == CardType.Hero && c.HeroPowerId is not null));
+        // 9 class heroes, Lord Jaraxxus and Bloodreaver Gul'dan.
+        Assert.Equal(11, cards.All.Count(c => c.Type == CardType.Hero && c.HeroPowerId is not null));
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public class CardDataTests
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "summon", "card": "T_BLAZE" } ] }""",
         "card 'T_BLAZE' must be a Minion")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "damage", "amount": 1 } ] }""",
-        "deathrattles and triggers have no chosen target")]
+        "deathrattles, triggers and 'onDiscard' have no chosen target")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "attack": 1 }""",
         "a minion needs 'health' above 0")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "effects": [ { "do": "draw" } ] }""",

@@ -36,7 +36,7 @@ public sealed class Player
     /// <summary>Damage the next fatigue draw will deal, minus one.</summary>
     public int Fatigue { get; internal set; }
 
-    public CardDefinition HeroPower { get; }
+    public CardDefinition HeroPower { get; internal set; }
 
     public bool HeroPowerUsedThisTurn { get; internal set; }
 
@@ -45,6 +45,14 @@ public sealed class Player
 
     /// <summary>Cards played during this player's previous turn ("if you played an Elemental last turn").</summary>
     public List<CardDefinition> CardsPlayedLastTurn { get; internal set; } = new();
+
+    /// <summary>Minions of this player that died this game, in order (Bloodreaver Gul'dan, N'Zoth).</summary>
+    public List<CardDefinition> Graveyard { get; } = new();
+
+    /// <summary>Cards this player discarded this game (Cruel Dinomancer).</summary>
+    public List<CardDefinition> Discarded { get; } = new();
+
+    public int SpellsCastThisGame { get; internal set; }
 
     public bool IsBoardFull => Board.Count >= MaxBoardSize;
 

@@ -124,7 +124,7 @@ internal static class PlayCommand
                 _ => "",
             };
             var text = string.IsNullOrEmpty(definition.Text) ? "" : $" — {definition.Text}";
-            Console.WriteLine($"   {playable} #{card.Id,-3} {definition.Name} ({card.Cost}){stats}{text}");
+            Console.WriteLine($"   {playable} #{card.Id,-3} {definition.Name} ({game.GetCost(card)}){stats}{text}");
         }
     }
 

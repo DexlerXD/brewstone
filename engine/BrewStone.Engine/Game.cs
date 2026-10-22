@@ -218,6 +218,10 @@ public sealed partial class Game
 
         Raise(new TurnStarted(player.Index, Turn));
         RefreshAuras();
+
+        // Corruption and the like: "at the start of your turn, destroy it".
+        foreach (var doomed in AllMinions.Where(m => m.DestroyAtTurnStartOf == player))
+            Destroy(doomed);
         Fire(TriggerEvent.TurnStart, player.Hero);
         Settle();
 

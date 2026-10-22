@@ -162,6 +162,9 @@ public enum TriggerEvent
 
     /// <summary>A card was played from hand, before it resolves (subject: the card).</summary>
     CardPlayed,
+
+    /// <summary>A card was discarded from hand (subject: the card).</summary>
+    Discarded,
 }
 
 /// <summary>
@@ -180,4 +183,7 @@ public enum TriggerScope
     OtherFriendlyMinion,
     EnemyMinion,
     AnyMinion,
+
+    /// <summary>Only your hero ("when you take damage").</summary>
+    FriendlyHero,
 }

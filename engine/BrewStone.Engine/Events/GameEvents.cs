@@ -69,6 +69,11 @@ public sealed record WeaponDestroyed(int PlayerIndex, int WeaponId, string CardD
 
 public sealed record MinionTransformed(int PlayerIndex, int OldMinionId, int NewMinionId, string CardDefinitionId) : GameEvent;
 
+/// <summary>A minion left the board without dying (Lord Jaraxxus becoming the hero).</summary>
+public sealed record MinionRemoved(int PlayerIndex, int MinionId) : GameEvent;
+
+public sealed record CardTransformedInHand(int PlayerIndex, int OldCardId, int NewCardId, string CardDefinitionId) : GameEvent;
+
 public sealed record MinionReturnedToHand(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
 
 public sealed record CardShuffledIntoDeck(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
@@ -76,6 +81,12 @@ public sealed record CardShuffledIntoDeck(int PlayerIndex, int CardId, string Ca
 public sealed record WeaponChanged(int WeaponId, int Attack, int Durability) : GameEvent;
 
 public sealed record ManaCrystalsGained(int PlayerIndex, int Amount, bool Empty) : GameEvent;
+
+public sealed record HeroReplaced(int PlayerIndex, int HeroId, string CardDefinitionId, string HeroPowerId) : GameEvent;
+
+public sealed record MinionControlChanged(int MinionId, int NewPlayerIndex) : GameEvent;
+
+public sealed record ManaCrystalsDestroyed(int PlayerIndex, int Amount) : GameEvent;
 
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;

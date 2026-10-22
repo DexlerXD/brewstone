@@ -15,7 +15,7 @@ public sealed class DamageEffect : EffectSpec
     {
         var amount = Amount + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
         foreach (var target in Selectors.Resolve(To, ctx))
-            ctx.Game.DealDamage(ctx.Source, target, amount);
+            ctx.Game.DealDamage(ctx.Source, target, amount, ctx.DamageKeywords);
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -529,5 +529,221 @@ public sealed class RecruitEffect : EffectSpec
     {
         for (var i = 0; i < Count; i++)
             ctx.Game.Recruit(ctx.Controller, Where);
+    }
+}
+
+
+// ---- Warlock and friends ----
+
+/// <summary>
+/// {"do": "damage", "amountFrom": "targetAttack", "to": "enemyMinions"} — damage equal to an attack value
+/// (Shadowflame: the destroyed target's; Sergeant Sally: her own). Not boosted by Spell Damage.
+/// </summary>
+public sealed class DamageFromAttackEffect : EffectSpec
+{
+    public required AmountSource From { get; init; }
+
+    public SelectorSpec To { get; init; } = Selector.EnemyMinions;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var amount = From switch
+        {
+            AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
+            AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
+            _ => 0,
+        };
+
+        foreach (var target in Selectors.Resolve(To, ctx))
+            ctx.Game.DealDamage(ctx.Source, target, amount, ctx.DamageKeywords);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors =>
+        From == AmountSource.TargetAttack ? new[] { To.From, Selector.Target } : new[] { To.From };
+}
+
+public enum AmountSource
+{
+    TargetAttack,
+    SelfAttack,
+}
+
+/// <summary>
+/// {"do": "summonFromHand", "where": { "race": "demon" }} — Skull of the Man'ari;
+/// "player": "enemy" makes the opponent summon from their hand (Dirty Rat).
+/// </summary>
+public sealed class SummonFromHandEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count; i++)
+                ctx.Game.SummonFromHand(player, Where);
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "resurrect", "from": "died", "where": { "race": "demon" }} summons every matching friendly
+/// minion that died this game; with "random": 1 only that many, picked at random.
+/// "from": "discarded" uses the minions you discarded instead (Cruel Dinomancer).
+/// </summary>
+public sealed class ResurrectEffect : EffectSpec
+{
+    public ResurrectSource From { get; init; } = ResurrectSource.Died;
+
+    public Filter? Where { get; init; }
+
+    public int? Random { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        var player = ctx.Controller;
+        var pool = From == ResurrectSource.Died ? player.Graveyard : player.Discarded;
+        ctx.Game.Resurrect(player, pool.ToList(), Where, Random);
+    }
+}
+
+public enum ResurrectSource
+{
+    Died,
+    Discarded,
+}
+
+/// <summary>
+/// {"do": "changeControl", "to": "target"} takes the minions (Mind Control);
+/// with "player": "enemy" gives them to the opponent instead (Treachery).
+/// </summary>
+public sealed class ChangeControlEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var newController = Player == PlayerSelector.Enemy ? ctx.Controller.Opponent : ctx.Controller;
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+            ctx.Game.ChangeControl(minion, newController);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "destroyAtTurnStart", "to": "target"} — destroyed at the start of your next turn (Corruption).</summary>
+public sealed class DestroyAtTurnStartEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
+            minion.DestroyAtTurnStartOf = ctx.Controller;
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "destroyManaCrystals", "amount": 1, "player": "friendly"} — Felguard.</summary>
+public sealed class DestroyManaCrystalsEffect : EffectSpec
+{
+    public int Amount { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.DestroyManaCrystals(player, Amount);
+    }
+}
+
+/// <summary>{"do": "mill", "count": 1, "player": "enemy"} — destroys the top cards of a deck (Gnomeferatu).</summary>
+public sealed class MillEffect : EffectSpec
+{
+    public int Count { get; init; } = 1;
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Enemy;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.Mill(player, Count);
+    }
+}
+
+/// <summary>
+/// {"do": "replaceHero", "card": "id"} — the hero becomes this hero card, with its health and hero power
+/// (Lord Jaraxxus). If the effect comes from a minion, that minion leaves the board.
+/// </summary>
+public sealed class ReplaceHeroEffect : CardReferenceEffect
+{
+    protected override CardType? ExpectedType => CardType.Hero;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Minion minion)
+            ctx.Game.RemoveFromBoard(minion);
+        ctx.Game.ReplaceHero(ctx.Controller, Card(ctx), setHealth: true);
+    }
+}
+
+/// <summary>{"do": "summonThis"} — summons the card the effect is on (Silverware Golem, when discarded).</summary>
+public sealed class SummonThisEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Card { Definition.Type: CardType.Minion } card)
+            ctx.Game.Summon(ctx.Controller, card.Definition);
+    }
+}
+
+/// <summary>{"do": "becomeCopy", "of": "target"} — the source minion becomes a copy (Faceless Manipulator).</summary>
+public sealed class BecomeCopyEffect : EffectSpec
+{
+    public SelectorSpec Of { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion self || !self.Controller.Board.Contains(self))
+            return;
+        if (Selectors.Resolve(Of, ctx).OfType<Minion>().FirstOrDefault() is { } original && original != self)
+            ctx.Game.BecomeCopy(self, original);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { Of.From };
+}
+
+/// <summary>{"do": "triggerDeathrattle", "to": "eventSubject"} — runs deathrattles without killing (Spiritsinger Umbra).</summary>
+public sealed class TriggerDeathrattleEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
+            ctx.Game.TriggerDeathrattle(minion);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "transformInHand", "card": "id"} — the card this is on turns into another card while
+/// in hand (a Spellstone upgrading). Used from "handTriggers".
+/// </summary>
+public sealed class TransformInHandEffect : CardReferenceEffect
+{
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Card card)
+            ctx.Game.TransformInHand(card, Card(ctx));
     }
 }

@@ -21,12 +21,20 @@ public sealed class TargetDiedCondition : Condition
     internal override bool UsesTarget => true;
 }
 
-/// <summary>{"target": { filter }}: the chosen target matches ("if it's a Beast, draw a card").</summary>
+/// <summary>
+/// {"target": { filter }}: the chosen target matches ("if it's a Beast, draw a card").
+/// With "friendly": true / false it must also be yours / the opponent's (Demonfire).
+/// </summary>
 public sealed class TargetMatchesCondition : Condition
 {
     public required Filter Filter { get; init; }
 
-    public override bool IsMet(EffectContext context) => context.Target is { } target && Filter.Matches(target);
+    public bool? Friendly { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Target is { } target
+        && Filter.Matches(target)
+        && (Friendly is null || (target.Controller == context.Controller) == Friendly);
 
     internal override bool UsesTarget => true;
 }
@@ -117,4 +125,38 @@ public sealed class NotCondition : Condition
     public override bool IsMet(EffectContext context) => !Inner.IsMet(context);
 
     internal override bool UsesTarget => Inner.UsesTarget;
+}
+
+/// <summary>{"heroHealth": { "max": 15 }}: your hero's health is in range (Hooked Reaver).</summary>
+public sealed class HeroHealthCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    public override bool IsMet(EffectContext context) =>
+        context.Players(Player).All(p => (Min is null || p.Hero.Health >= Min) && (Max is null || p.Hero.Health <= Max));
+}
+
+/// <summary>{"discardedThisGame": { filter, "min": 1 }} — not printed often, but handy for custom cards.</summary>
+public sealed class DiscardedCondition : Condition
+{
+    public Filter? Filter { get; init; }
+
+    public int Min { get; init; } = 1;
+
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.Discarded.Count(c => Filter is null || Filter.Matches(c)) >= Min;
+}
+
+/// <summary>"noDuplicatesInDeck": your deck has no two copies of any card (Krul the Unshackled; empty counts).</summary>
+public sealed class NoDuplicatesCondition : Condition
+{
+    public override bool IsMet(EffectContext context)
+    {
+        var deck = context.Controller.Deck;
+        return deck.Select(c => c.Definition.Id).Distinct().Count() == deck.Count;
+    }
 }

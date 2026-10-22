@@ -63,12 +63,12 @@ internal static class TestGame
         return minion;
     }
 
-    /// <summary>Gives the player enough mana and plays the card.</summary>
+    /// <summary>Gives the player the card and enough mana for its current cost, and plays it.</summary>
     public static ActionResult Play(this Game game, CardDefinition definition, Character? target = null, int? position = null)
     {
         var player = game.CurrentPlayer;
-        player.Mana = Math.Max(player.Mana, definition.Cost);
         var card = game.Give(player, definition);
+        player.Mana = Math.Max(player.Mana, game.GetCost(card));
         return game.PlayCard(card.Id, target?.Id, position);
     }
 

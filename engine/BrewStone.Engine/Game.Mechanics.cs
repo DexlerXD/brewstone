@@ -18,7 +18,8 @@ public sealed partial class Game
     /// Deals damage, applying Divine Shield, armor and the source's
     /// Poisonous / Lifesteal / Freeze. Returns the damage actually dealt.
     /// </summary>
-    public int DealDamage(Entity? source, Character target, int amount)
+    /// <param name="keywords">Overrides the source's keywords (a Hero Power with Lifesteal).</param>
+    public int DealDamage(Entity? source, Character target, int amount, Keyword? keywords = null)
     {
         if (amount <= 0)
             return 0;
@@ -41,17 +42,17 @@ public sealed partial class Game
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 
-        var keywords = KeywordsOf(source);
-        if (keywords.HasFlag(Keyword.Poisonous) && target is Minion)
+        keywords ??= KeywordsOf(source);
+        if (keywords.Value.HasFlag(Keyword.Poisonous) && target is Minion)
             target.IsPendingDestroy = true;
-        if (keywords.HasFlag(Keyword.Lifesteal) && ControllerOf(source) is { } healer)
+        if (keywords.Value.HasFlag(Keyword.Lifesteal) && ControllerOf(source) is { } healer)
             Heal(source, healer.Hero, amount);
-        if (keywords.HasFlag(Keyword.Freeze))
+        if (keywords.Value.HasFlag(Keyword.Freeze))
             Freeze(target);
         if (source is Minion { HasStealth: true } stealthed)
             RemoveStealth(stealthed);
 
-        Fire(TriggerEvent.DamageTaken, target);
+        Fire(TriggerEvent.DamageTaken, target, cause: source);
         RefreshAuras(); // Enrage
         return amount;
     }
@@ -133,6 +134,7 @@ public sealed partial class Game
 
         minion.Keywords = Keyword.None;
         minion.IsFrozen = false;
+        minion.DestroyAtTurnStartOf = null;
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
 
@@ -200,7 +202,11 @@ public sealed partial class Game
 
         var card = Rng.Pick(player.Hand);
         player.Hand.Remove(card);
+        player.Discarded.Add(card.Definition);
         Raise(new CardDiscarded(player.Index, card.Id, card.Definition.Id));
+
+        Enqueue("onDiscard", card, player, card.Definition.OnDiscard, card, position: null);
+        Fire(TriggerEvent.Discarded, card);
         return card;
     }
 
@@ -254,6 +260,44 @@ public sealed partial class Game
         player.Board[position] = replacement;
         Raise(new MinionTransformed(player.Index, minion.Id, replacement.Id, into.Id));
         RefreshAuras();
+        return replacement;
+    }
+
+    /// <summary>
+    /// The minion becomes an exact copy of another one: card, buffs, damage and keywords
+    /// (Faceless Manipulator). It stays where it is and keeps its summoning sickness.
+    /// </summary>
+    public Minion BecomeCopy(Minion minion, Minion original)
+    {
+        var copy = Transform(minion, original.Definition);
+        copy.BuffAttack = original.BuffAttack;
+        copy.BuffHealth = original.BuffHealth;
+        copy.Damage = original.Damage;
+        copy.Keywords = original.Keywords;
+        copy.IsSilenced = original.IsSilenced;
+        RefreshAuras();
+        return copy;
+    }
+
+    /// <summary>Runs a living minion's deathrattle (Spiritsinger Umbra); summons go to its right.</summary>
+    public void TriggerDeathrattle(Minion minion)
+    {
+        var index = minion.Controller.Board.IndexOf(minion);
+        Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
+            position: index >= 0 ? index + 1 : null);
+    }
+
+    /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
+    public Card? TransformInHand(Card card, CardDefinition into)
+    {
+        var player = card.Owner;
+        var index = player.Hand.IndexOf(card);
+        if (index < 0)
+            return null;
+
+        var replacement = Register(new Card(NextId(), into, player));
+        player.Hand[index] = replacement;
+        Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
         return replacement;
     }
 
@@ -358,6 +402,136 @@ public sealed partial class Game
             player.Mana = Math.Min(player.Mana + gained, Player.MaxManaCrystals);
         Raise(new ManaCrystalsGained(player.Index, gained, empty));
     }
+
+    #region Heroes
+
+    /// <summary>
+    /// Replaces the player's hero with a hero card: new portrait and hero power.
+    /// A played hero card (Death Knight) keeps the current health and adds its armor;
+    /// with <paramref name="setHealth"/> (Lord Jaraxxus) health becomes the card's.
+    /// </summary>
+    public void ReplaceHero(Player player, CardDefinition heroCard, bool setHealth)
+    {
+        var hero = player.Hero;
+        hero.Definition = heroCard;
+        if (setHealth)
+        {
+            hero.BaseMaxHealth = heroCard.Health;
+            hero.BuffHealth = 0;
+            hero.Damage = 0;
+        }
+
+        if (heroCard.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
+        {
+            player.HeroPower = heroPower;
+            player.HeroPowerUsedThisTurn = false;
+        }
+
+        Raise(new HeroReplaced(player.Index, hero.Id, heroCard.Id, player.HeroPower.Id));
+        GainArmor(player, heroCard.Armor);
+    }
+
+    /// <summary>Takes a minion off the board without killing it: no deathrattle, no death triggers.</summary>
+    public void RemoveFromBoard(Minion minion)
+    {
+        if (!minion.Controller.Board.Remove(minion))
+            return;
+
+        Raise(new MinionRemoved(minion.Controller.Index, minion.Id));
+        RefreshAuras();
+    }
+
+    /// <summary>
+    /// Summons minions that died or were discarded this game. With <paramref name="random"/>
+    /// that many are picked at random; without it, all of them in order (Bloodreaver Gul'dan).
+    /// </summary>
+    public void Resurrect(Player player, IEnumerable<CardDefinition> pool, Filter? filter, int? random)
+    {
+        var candidates = pool
+            .Where(c => c.Type == CardType.Minion && (filter is null || filter.Matches(c)))
+            .ToList();
+
+        if (random is { } count)
+        {
+            for (var i = 0; i < count && candidates.Count > 0 && !player.IsBoardFull; i++)
+                Summon(player, Rng.Pick(candidates));
+            return;
+        }
+
+        foreach (var card in candidates)
+        {
+            if (player.IsBoardFull)
+                break;
+            Summon(player, card);
+        }
+    }
+
+    #endregion
+
+    #region Control and mana
+
+    /// <summary>Moves a minion to the other side (Mind Control). Destroyed if that board is full.</summary>
+    public void ChangeControl(Minion minion, Player newController)
+    {
+        var oldController = minion.Controller;
+        if (oldController == newController || !oldController.Board.Contains(minion))
+            return;
+
+        if (newController.IsBoardFull)
+        {
+            Destroy(minion);
+            return;
+        }
+
+        oldController.Board.Remove(minion);
+        minion.Controller = newController;
+        newController.Board.Add(minion);
+        minion.IsSummoningSick = true;
+        minion.AttacksThisTurn = 0;
+        Raise(new MinionControlChanged(minion.Id, newController.Index));
+        RefreshAuras();
+    }
+
+    public void DestroyManaCrystals(Player player, int amount)
+    {
+        var destroyed = Math.Min(amount, player.MaxMana);
+        if (destroyed <= 0)
+            return;
+
+        player.MaxMana -= destroyed;
+        player.Mana = Math.Min(player.Mana, player.MaxMana);
+        Raise(new ManaCrystalsDestroyed(player.Index, destroyed));
+    }
+
+    /// <summary>Destroys cards from the top of the deck (Gnomeferatu).</summary>
+    public void Mill(Player player, int count)
+    {
+        for (var i = 0; i < count && player.Deck.Count > 0; i++)
+        {
+            var card = player.Deck[0];
+            player.Deck.RemoveAt(0);
+            Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
+        }
+    }
+
+    /// <summary>Summons a random matching minion from the player's hand (Skull of the Man'ari).</summary>
+    public Minion? SummonFromHand(Player player, Filter? filter)
+    {
+        if (player.IsBoardFull)
+            return null;
+
+        var candidates = player.Hand
+            .Where(c => c.Definition.Type == CardType.Minion && (filter is null || filter.Matches(c.Definition)))
+            .ToList();
+        if (candidates.Count == 0)
+            return null;
+
+        var card = Rng.Pick(candidates);
+        player.Hand.Remove(card);
+        return SummonFromCard(card, player.Board.Count);
+    }
+
+    #endregion
 
     #region Weapons
 
