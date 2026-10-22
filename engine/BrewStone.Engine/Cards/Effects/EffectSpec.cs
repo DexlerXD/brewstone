@@ -136,6 +136,9 @@ public static class CardScripts
             ["koboldIllusionist"] = BuiltInScripts.KoboldIllusionist,
             ["bladeFlurry"] = BuiltInScripts.BladeFlurry,
             ["etherealPeddler"] = BuiltInScripts.EtherealPeddler,
+            ["koboldHermit"] = BuiltInScripts.KoboldHermit,
+            ["farSight"] = BuiltInScripts.FarSight,
+            ["healingRain"] = BuiltInScripts.HealingRain,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -661,6 +664,37 @@ internal static class BuiltInScripts
     {
         foreach (var card in ctx.Controller.Hand.Where(c => c.Definition.Class is not (CardClass.Neutral or CardClass.Rogue)))
             ctx.Game.ChangeCost(card, -2);
+    }
+
+    /// <summary>Kobold Hermit: choose a basic Totem and summon it.</summary>
+    public static void KoboldHermit(EffectContext ctx)
+    {
+        var totems = BasicTotems.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>().ToList();
+        if (totems.Count == 0)
+            return;
+
+        var chosen = ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, totems, ctx.Source));
+        ctx.Game.Summon(ctx.Controller, chosen);
+    }
+
+    /// <summary>Far Sight: draw a card; it costs (3) less.</summary>
+    public static void FarSight(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is { } card && ctx.Controller.Hand.Contains(card))
+            ctx.Game.ChangeCost(card, -3);
+    }
+
+    /// <summary>Healing Rain: restore 12 health split randomly among your characters.</summary>
+    public static void HealingRain(EffectContext ctx)
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            var damaged = ctx.Controller.Characters.Where(c => c.IsDamaged).ToList();
+            if (damaged.Count == 0)
+                return;
+            ctx.Game.Heal(ctx.Source, ctx.Game.Rng.Pick(damaged), 1);
+        }
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

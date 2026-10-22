@@ -46,6 +46,7 @@ public sealed partial class Game
         ConsumeCostEffects(card);
         player.Hand.Remove(card);
         player.Overload += definition.Overload;
+        player.OverloadedThisGame += definition.Overload;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.

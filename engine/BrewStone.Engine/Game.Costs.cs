@@ -95,6 +95,8 @@ public sealed partial class Game
         CostCounter.SecretsPlayedThisGame => owner.SecretsPlayedThisGame,
         CostCounter.SelfAttack => (self as Character)?.Attack ?? 0,
         CostCounter.CardsPlayedThisTurn => owner.CardsPlayedThisTurn.Count,
+        CostCounter.SummonedThisGame => owner.MinionsSummonedThisGame.Count(c => where is null || where.Matches(c)),
+        CostCounter.OverloadedThisGame => owner.OverloadedThisGame,
         CostCounter.OtherClassCardsPlayed => owner.CardsPlayedThisGame.Count(c =>
             c.Class != CardClass.Neutral && c.Class != owner.Hero.Definition.Class),
         CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,

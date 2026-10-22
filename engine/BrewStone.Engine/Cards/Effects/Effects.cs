@@ -14,12 +14,18 @@ public sealed class DamageEffect : EffectSpec
     /// <summary>Multiply by a count: {"per": "cardsPlayedThisTurn"} (Spectral Pillager).</summary>
     public CostCounter Per { get; init; } = CostCounter.None;
 
+    /// <summary>A random amount from "amount" to this for each target (Lightning Storm: 2-3).</summary>
+    public int? AmountMax { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
                      + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
-        foreach (var target in Selectors.Resolve(To, ctx))
-            ctx.Game.DealDamage(ctx.Source, target, amount, ctx.DamageKeywords);
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
+        {
+            var dealt = AmountMax is { } max ? amount + ctx.Game.Rng.Next(max - Amount + 1) : amount;
+            ctx.Game.DealDamage(ctx.Source, target, dealt, ctx.DamageKeywords);
+        }
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -356,12 +362,19 @@ public sealed class ReturnToHandEffect : EffectSpec
     /// <summary>The returned card costs this much more (Freezing Trap: 2) or less (Shadowstep: -2).</summary>
     public int CostChange { get; init; }
 
+    /// <summary>The returned card costs exactly this (Grumble: 1).</summary>
+    public int? Cost { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
         {
-            if (ctx.Game.ReturnToHand(minion) is { } card && CostChange != 0)
+            if (ctx.Game.ReturnToHand(minion) is not { } card)
+                continue;
+            if (CostChange != 0)
                 ctx.Game.ChangeCost(card, CostChange);
+            if (Cost is { } cost)
+                ctx.Game.ChangeCost(card, cost - card.Definition.Cost);
         }
     }
 
@@ -866,12 +879,15 @@ public sealed class TransformInHandEffect : CardReferenceEffect
     /// <summary>Only after this many triggers (Diamond Spellstone: "after": 4 spells).</summary>
     public int After { get; init; } = 1;
 
+    /// <summary>Count the Overload of the played card instead of 1 (Sapphire Spellstone).</summary>
+    public bool ByOverload { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Source is not Card card || !card.Owner.Hand.Contains(card))
             return;
 
-        card.Progress++;
+        card.Progress += ByOverload ? (ctx.EventSubject as Card)?.Definition.Overload ?? 0 : 1;
         if (card.Progress >= After)
             ctx.Game.TransformInHand(card, Card(ctx));
     }
@@ -1592,5 +1608,43 @@ public sealed class AddOneOfEffect : EffectSpec
             if (!database.TryGet(id, out _) && !allowMissingCards)
                 yield return $"unknown card '{id}'";
         }
+    }
+}
+
+/// <summary>
+/// {"do": "transformRandom", "to": "friendlyMinions", "costChange": 1} — each minion becomes a random minion that
+/// costs that much more (Evolve, Master of Evolution) or less (Devolve).
+/// </summary>
+public sealed class TransformRandomEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public int CostChange { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+        {
+            var cost = Math.Max(0, minion.Definition.Cost + CostChange);
+            var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
+            if (pool.Count > 0)
+                ctx.Game.Transform(minion, ctx.Game.Rng.Pick(pool));
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "changeCostInHand", "where": { "race": "elemental" }, "amount": -1} — Fire Plume Harbinger.</summary>
+public sealed class ChangeCostInHandEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public required int Amount { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.Where(c => Where is null || Where.Matches(c.Definition)).ToList())
+            ctx.Game.ChangeCost(card, Amount);
     }
 }

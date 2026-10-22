@@ -320,6 +320,7 @@ public sealed partial class Game
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
         player.Board.Insert(position, minion);
+        player.MinionsSummonedThisGame.Add(card.Definition);
         LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 

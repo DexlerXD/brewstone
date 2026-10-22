@@ -49,6 +49,7 @@ internal sealed class CardLoader
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
         "loseImmune", "destroySecrets", "summonOneOf", "attack", "giveWeaponKeywords", "returnNextTurn", "addOneOf",
+        "transformRandom", "changeCostInHand",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -404,6 +405,7 @@ internal sealed class CardLoader
                 Amount = f.Int("amount", required: true),
                 To = To(f),
                 Per = f.Enum("per", CostCounter.None),
+                AmountMax = f.Has("amountMax") ? f.Int("amountMax") : null,
                 If = condition,
             },
             "splitDamage" => new SplitDamageEffect
@@ -509,7 +511,13 @@ internal sealed class CardLoader
                 If = condition,
             },
             "transform" => new TransformEffect { CardId = f.String("card", required: true) ?? "", To = To(f), If = condition },
-            "returnToHand" => new ReturnToHandEffect { To = To(f), CostChange = f.Int("costChange"), If = condition },
+            "returnToHand" => new ReturnToHandEffect
+            {
+                To = To(f),
+                CostChange = f.Int("costChange"),
+                Cost = f.Has("cost") ? f.Int("cost") : null,
+                If = condition,
+            },
             "equipWeapon" => new EquipWeaponEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "destroyWeapon" => new DestroyWeaponEffect { Player = f.Enum("player", PlayerSelector.Enemy), If = condition },
             "buffWeapon" => new BuffWeaponEffect
@@ -608,6 +616,8 @@ internal sealed class CardLoader
             },
             "giveWeaponKeywords" => new GiveWeaponKeywordsEffect { Keywords = f.Keywords("keywords"), If = condition },
             "returnNextTurn" => new ReturnNextTurnEffect { If = condition },
+            "transformRandom" => new TransformRandomEffect { To = To(f), CostChange = f.Int("costChange"), If = condition },
+            "changeCostInHand" => new ChangeCostInHandEffect { Where = Where(f), Amount = f.Int("amount", required: true), If = condition },
             "addOneOf" => new AddOneOfEffect { Cards = f.StringList("cards"), Count = f.Int("count", 1), If = condition },
             "attack" => new ForceAttackEffect { To = ParseSelector(f, "to", Selector.EventSubject), If = condition },
             "grantKeywords" => new GrantKeywordsEffect { Keywords = f.Keywords("keywords"), Where = Where(f) ?? new Filter(), If = condition },
@@ -635,6 +645,7 @@ internal sealed class CardLoader
             {
                 CardId = f.String("card", required: true) ?? "",
                 After = f.Int("after", 1),
+                ByOverload = f.Bool("byOverload"),
                 If = condition,
             },
             "becomeCopy" => new BecomeCopyEffect { Of = ParseSelector(f, "of", Selector.Target), If = condition },
@@ -727,6 +738,7 @@ internal sealed class CardLoader
             Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
             Frozen = f.Has("frozen") ? f.Bool("frozen") : null,
             HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
+            HasOverload = f.Has("hasOverload") ? f.Bool("hasOverload") : null,
         };
     }
 

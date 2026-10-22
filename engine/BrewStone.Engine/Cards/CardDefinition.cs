@@ -237,6 +237,12 @@ public enum CostCounter
 
     /// <summary>Cards from another class you played this game (Obsidian Shard).</summary>
     OtherClassCardsPlayed,
+
+    /// <summary>Your minions summoned this game that match "where" (Thing from Below: Totems).</summary>
+    SummonedThisGame,
+
+    /// <summary>Mana crystals you Overloaded this game (Snowfury Giant).</summary>
+    OverloadedThisGame,
 }
 
 /// <summary>

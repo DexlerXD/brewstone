@@ -49,6 +49,8 @@ public sealed class Filter
 
     public bool? HasDeathrattle { get; init; }
 
+    public bool? HasOverload { get; init; }
+
     public bool Matches(Character character)
     {
         var minion = character as Minion;
@@ -66,7 +68,8 @@ public sealed class Filter
                && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
                && (Damaged is null || character.IsDamaged == Damaged)
                && (Frozen is null || character.IsFrozen == Frozen)
-               && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle);
+               && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle)
+               && (HasOverload is null || (definition?.Overload > 0) == HasOverload);
     }
 
     public bool Matches(CardDefinition card)
@@ -82,7 +85,8 @@ public sealed class Filter
                && (Id is null || card.Id == Id)
                && (Keywords == Keyword.None || card.HasKeyword(Keywords))
                && (Damaged is null || Damaged == false)
-               && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle);
+               && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle)
+               && (HasOverload is null || (card.Overload > 0) == HasOverload);
     }
 
     private bool MatchesRace(Race race)

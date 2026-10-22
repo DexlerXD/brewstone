@@ -59,6 +59,12 @@ public sealed class Player
 
     public int SecretsPlayedThisGame { get; internal set; }
 
+    /// <summary>Every minion summoned for this player this game (Thing from Below counts Totems).</summary>
+    public List<CardDefinition> MinionsSummonedThisGame { get; } = new();
+
+    /// <summary>Mana crystals this player Overloaded this game (Snowfury Giant).</summary>
+    public int OverloadedThisGame { get; internal set; }
+
     /// <summary>Every card this player played from hand this game (Obsidian Shard).</summary>
     public List<CardDefinition> CardsPlayedThisGame { get; } = new();
 

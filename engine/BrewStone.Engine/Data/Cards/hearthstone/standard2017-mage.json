@@ -153,6 +153,7 @@
         { "do": "summon", "card": "ICC_833t" },
         { "do": "grantKeywords", "keywords": ["lifesteal"], "where": { "race": "elemental" } }
       ] },
+    { "id": "ICC_833t", "name": "Water Elemental (Jaina)", "type": "minion", "keywords": ["freeze"] },
     { "id": "ICC_833h", "name": "Icy Touch", "type": "heroPower", "target": "anyCharacter",
       "effects": [
         { "do": "damage", "amount": 1, "to": "target" },
