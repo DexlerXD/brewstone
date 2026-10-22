@@ -242,6 +242,14 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        if (card.Definition.CastWhenDrawn && Phase == GamePhase.Playing)
+        {
+            player.Hand.Remove(card);
+            Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
+            RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null));
+            return card;
+        }
+
         if (Phase == GamePhase.Playing && Turn > 0)
             Fire(TriggerEvent.CardDrawn, card);
         return card;
@@ -312,6 +320,7 @@ public sealed partial class Game
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
         player.Board.Insert(position, minion);
+        player.MinionsSummonedThisGame.Add(card.Definition);
         LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 
@@ -410,6 +419,29 @@ public sealed partial class Game
 
     public void GiveImmune(Character character) => character.IsImmune = true;
 
+    /// <summary>Puts a Secret from the deck straight into play (Glacial Mysteries, Professor Putricide).</summary>
+    public void PutSecretFromDeck(Card secret)
+    {
+        var player = secret.Owner;
+        if (!player.Deck.Remove(secret))
+            return;
+
+        player.Secrets.Add(secret);
+        player.SecretsPlayedThisGame++;
+        Raise(new SecretPlayed(player.Index, secret.Id));
+    }
+
+    /// <summary>Puts a new copy of a Secret into play (Professor Putricide's random Hunter Secret).</summary>
+    public void PutSecret(Player player, CardDefinition definition)
+    {
+        if (player.Secrets.Count >= Player.MaxSecrets || player.Secrets.Any(s => s.Definition.Id == definition.Id))
+            return;
+
+        var card = Register(new Card(NextId(), definition, player));
+        player.Secrets.Add(card);
+        Raise(new SecretPlayed(player.Index, card.Id));
+    }
+
     public void UnlockOverload(Player player)
     {
         player.Mana += player.LockedMana;
@@ -450,6 +482,7 @@ public sealed partial class Game
     {
         secret.Owner.Secrets.Remove(secret);
         Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id));
+        Fire(TriggerEvent.SecretRevealed, secret);
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
@@ -467,15 +500,38 @@ public sealed partial class Game
     }
 
     /// <summary>Returns a minion to its owner's hand as a fresh card (destroyed if the hand is full).</summary>
-    public void ReturnToHand(Minion minion)
+    public Card? ReturnToHand(Minion minion)
     {
         var player = minion.Controller;
         if (!player.Board.Remove(minion))
-            return;
+            return null;
 
         Raise(new MinionReturnedToHand(player.Index, minion.Id, minion.Definition.Id));
-        AddToHand(player, minion.Definition);
+        var card = AddToHand(player, minion.Definition);
         RefreshAuras();
+        return card;
+    }
+
+    /// <summary>A minion attacks outside the normal rules: no attack is used up, no taunt check.</summary>
+    public void ForceAttack(Minion attacker, Character defender)
+    {
+        if (!attacker.Controller.Board.Contains(attacker) || attacker.IsMortallyWounded)
+            return;
+
+        Raise(new AttackDeclared(attacker.Id, defender.Id));
+        var damageToDefender = attacker.Attack;
+        var damageToAttacker = defender is Hero ? 0 : defender.Attack;
+        DealDamage(attacker, defender, damageToDefender);
+        DealDamage(defender, attacker, damageToAttacker);
+    }
+
+    public void DestroySecrets(Player player)
+    {
+        foreach (var secret in player.Secrets.ToList())
+        {
+            player.Secrets.Remove(secret);
+            Raise(new SecretDestroyed(player.Index, secret.Id, secret.Definition.Id));
+        }
     }
 
     /// <summary>Summons an exact copy of a minion (buffs, damage, keywords) next to it.</summary>
@@ -548,11 +604,15 @@ public sealed partial class Game
     }
 
     /// <summary>Puts a new card into a random place in the deck.</summary>
-    public void ShuffleIntoDeck(Player player, CardDefinition definition)
+    public void ShuffleIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition);
+
+    /// <summary>Shuffles a new card into the deck and returns it (to give it bonuses, like Kingsbane).</summary>
+    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition)
     {
         var card = Register(new Card(NextId(), definition, player));
         player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
         Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
+        return card;
     }
 
     /// <summary>Gains mana crystals; empty ones fill up next turn. Capped at 10.</summary>
@@ -742,9 +802,13 @@ public sealed partial class Game
 
         // Like minions, the weapon keeps the card's id.
         var weapon = Register(new Weapon(card.Id, player, card.Definition));
+        weapon.Attack += card.BuffAttack;
+        weapon.Durability += card.BuffHealth;
+        weapon.ExtraKeywords = card.ExtraKeywords;
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
         RefreshAuras(); // "while you have a weapon"
+        Fire(TriggerEvent.WeaponEquipped, weapon);
         return weapon;
     }
 
@@ -756,7 +820,8 @@ public sealed partial class Game
             DestroyWeapon(weapon.Owner);
     }
 
-    public void DestroyWeapon(Player player)
+    /// <param name="triggerDeathrattle">False when the weapon leaves without breaking (Doomerang).</param>
+    public void DestroyWeapon(Player player, bool triggerDeathrattle = true)
     {
         if (player.Weapon is not { } weapon)
             return;
@@ -764,16 +829,17 @@ public sealed partial class Game
         player.Weapon = null;
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
         RefreshAuras();
-        Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
+        if (triggerDeathrattle)
+            Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
     }
 
     #endregion
 
     private static Keyword KeywordsOf(Entity? source) => source switch
     {
-        Minion minion => minion.Keywords | minion.AuraKeywords,
-        Hero hero => hero.Controller.Weapon?.Definition.Keywords ?? Keyword.None,
-        Weapon weapon => weapon.Definition.Keywords,
+        Minion minion => minion.AllKeywords,
+        Hero hero => hero.Controller.Weapon?.Keywords ?? Keyword.None,
+        Weapon weapon => weapon.Keywords,
         Card card => card.Definition.Keywords,
         _ => Keyword.None,
     };

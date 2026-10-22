@@ -114,6 +114,38 @@ public static class CardScripts
             ["psychicScream"] = BuiltInScripts.PsychicScream,
             ["benedictus"] = BuiltInScripts.Benedictus,
             ["forbiddenShaping"] = BuiltInScripts.ForbiddenShaping,
+            ["breathOfSindragosa"] = BuiltInScripts.BreathOfSindragosa,
+            ["explosiveRunes"] = BuiltInScripts.ExplosiveRunes,
+            ["manicSoulcaster"] = BuiltInScripts.ManicSoulcaster,
+            ["simulacrum"] = BuiltInScripts.Simulacrum,
+            ["dragonsFury"] = BuiltInScripts.DragonsFury,
+            ["glacialMysteries"] = BuiltInScripts.GlacialMysteries,
+            ["alanna"] = BuiltInScripts.Alanna,
+            ["forbiddenFlame"] = BuiltInScripts.ForbiddenFlame,
+            ["tracking"] = BuiltInScripts.Tracking,
+            ["putricide"] = BuiltInScripts.Putricide,
+            ["knuckles"] = BuiltInScripts.Knuckles,
+            ["seepingOozeling"] = BuiltInScripts.SeepingOozeling,
+            ["crushingWalls"] = BuiltInScripts.CrushingWalls,
+            ["kingsbane"] = BuiltInScripts.Kingsbane,
+            ["doomerang"] = BuiltInScripts.Doomerang,
+            ["rollTheBones"] = BuiltInScripts.RollTheBones,
+            ["betrayal"] = BuiltInScripts.Betrayal,
+            ["mimicPod"] = BuiltInScripts.MimicPod,
+            ["thistleTea"] = BuiltInScripts.ThistleTea,
+            ["koboldIllusionist"] = BuiltInScripts.KoboldIllusionist,
+            ["bladeFlurry"] = BuiltInScripts.BladeFlurry,
+            ["etherealPeddler"] = BuiltInScripts.EtherealPeddler,
+            ["koboldHermit"] = BuiltInScripts.KoboldHermit,
+            ["farSight"] = BuiltInScripts.FarSight,
+            ["healingRain"] = BuiltInScripts.HealingRain,
+            ["battleRage"] = BuiltInScripts.BattleRage,
+            ["deadMansHand"] = BuiltInScripts.DeadMansHand,
+            ["hobart"] = BuiltInScripts.Hobart,
+            ["recklessFlurry"] = BuiltInScripts.RecklessFlurry,
+            ["brawl"] = BuiltInScripts.Brawl,
+            ["malkorok"] = BuiltInScripts.Malkorok,
+            ["geosculptorYip"] = BuiltInScripts.GeosculptorYip,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -405,6 +437,330 @@ internal static class BuiltInScripts
         var mana = ctx.Controller.Mana;
         ctx.Controller.Mana = 0;
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = mana });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    /// <summary>Breath of Sindragosa: 2 damage to a random enemy minion and Freeze it.</summary>
+    public static void BreathOfSindragosa(EffectContext ctx)
+    {
+        var enemies = ctx.Controller.Opponent.Board.Where(m => !m.IsMortallyWounded).ToList();
+        if (enemies.Count == 0)
+            return;
+
+        var target = ctx.Game.Rng.Pick(enemies);
+        ctx.Game.DealDamage(ctx.Source, target, 2 + ctx.Controller.SpellDamage);
+        ctx.Game.Freeze(target);
+    }
+
+    /// <summary>Explosive Runes: 6 damage to the minion just played, the rest to its hero.</summary>
+    public static void ExplosiveRunes(EffectContext ctx)
+    {
+        if (ctx.EventSubject is not Minion minion)
+            return;
+
+        var damage = 6 + ctx.Controller.SpellDamage;
+        var toMinion = Math.Min(damage, Math.Max(0, minion.Health));
+        ctx.Game.DealDamage(ctx.Source, minion, damage);
+        if (damage > toMinion)
+            ctx.Game.DealDamage(ctx.Source, minion.Controller.Hero, damage - toMinion);
+    }
+
+    /// <summary>Manic Soulcaster: shuffle a copy of the chosen friendly minion into your deck.</summary>
+    public static void ManicSoulcaster(EffectContext ctx)
+    {
+        if (ctx.Target is Minion target)
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, target.Definition);
+    }
+
+    /// <summary>Simulacrum: copy the lowest-cost minion in your hand.</summary>
+    public static void Simulacrum(EffectContext ctx)
+    {
+        var minions = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (minions.Count == 0)
+            return;
+
+        var lowest = minions.Min(c => ctx.Game.GetCost(c));
+        var pick = ctx.Game.Rng.Pick(minions.Where(c => ctx.Game.GetCost(c) == lowest).ToList());
+        ctx.Game.AddToHand(ctx.Controller, pick.Definition);
+    }
+
+    /// <summary>Dragon's Fury: reveal a spell from your deck, deal its cost as damage to all minions.</summary>
+    public static void DragonsFury(EffectContext ctx)
+    {
+        var spells = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Spell).ToList();
+        if (spells.Count == 0)
+            return;
+
+        var damage = ctx.Game.Rng.Pick(spells).Definition.Cost + ctx.Controller.SpellDamage;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, damage);
+    }
+
+    /// <summary>Glacial Mysteries: put one of each Secret from your deck into play.</summary>
+    public static void GlacialMysteries(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        foreach (var secret in me.Deck.Where(c => c.Definition.HasKeyword(Keyword.Secret)).ToList())
+        {
+            if (me.Secrets.Count >= Player.MaxSecrets || me.Secrets.Any(s => s.Definition.Id == secret.Definition.Id))
+                continue;
+            ctx.Game.PutSecretFromDeck(secret);
+        }
+    }
+
+    /// <summary>Dragoncaller Alanna: a 5/5 Dragon for each spell you cast this game that cost (5) or more.</summary>
+    public static void Alanna(EffectContext ctx)
+    {
+        var count = ctx.Controller.SpellsCast.Count(s => s.Cost >= 5);
+        var dragon = ctx.Game.Cards.Get("LOOT_535t");
+        for (var i = 0; i < count; i++)
+            ctx.Game.Summon(ctx.Controller, dragon);
+    }
+
+    /// <summary>Forbidden Flame: spend all your mana, deal that much damage to a minion.</summary>
+    public static void ForbiddenFlame(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        if (ctx.Target is { } target && mana > 0)
+            ctx.Game.DealDamage(ctx.Source, target, mana + ctx.Controller.SpellDamage);
+    }
+
+    /// <summary>Tracking: look at the top 3 cards of your deck, draw one and discard the others.</summary>
+    public static void Tracking(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        var top = me.Deck.Take(3).ToList();
+        if (top.Count == 0)
+            return;
+
+        var chosen = ctx.Game.Choose(me, new ChoiceRequest(ChoiceKind.Discover, top.Select(c => c.Definition).ToList(), ctx.Source));
+        var card = top.First(c => c.Definition == chosen);
+        foreach (var other in top.Where(c => c != card))
+            me.Deck.Remove(other);
+        ctx.Game.DrawSpecific(me, card);
+    }
+
+    private static readonly string[] HunterSecrets =
+        { "EX1_610", "EX1_611", "EX1_554", "EX1_533", "EX1_609", "CFM_026", "KAR_004", "ICC_200", "LOOT_079" };
+
+    /// <summary>Professor Putricide: put a random Hunter Secret you don't have into play.</summary>
+    public static void Putricide(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        var options = HunterSecrets
+            .Where(id => me.Secrets.All(s => s.Definition.Id != id))
+            .Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>()
+            .Where(c => c.IsImplemented)
+            .ToList();
+        if (options.Count > 0)
+            ctx.Game.PutSecret(me, ctx.Game.Rng.Pick(options));
+    }
+
+    /// <summary>Knuckles: after attacking a minion, also hit the enemy hero.</summary>
+    public static void Knuckles(EffectContext ctx)
+    {
+        if (ctx.Source is Minion self && ctx.Game.CurrentAttack is { Defender: Minion } && !self.IsMortallyWounded)
+            ctx.Game.DealDamage(self, ctx.Controller.Opponent.Hero, self.Attack);
+    }
+
+    /// <summary>Seeping Oozeling: gain the Deathrattle of a random minion in your deck.</summary>
+    public static void SeepingOozeling(EffectContext ctx)
+    {
+        var withDeathrattle = ctx.Controller.Deck.Where(c => c.Definition.Deathrattle.Count > 0).ToList();
+        if (ctx.Source is Minion self && withDeathrattle.Count > 0)
+            self.ExtraDeathrattles.Add(ctx.Game.Rng.Pick(withDeathrattle).Definition.Deathrattle);
+    }
+
+    /// <summary>Crushing Walls: destroy your opponent's left- and right-most minions.</summary>
+    public static void CrushingWalls(EffectContext ctx)
+    {
+        var board = ctx.Controller.Opponent.Board;
+        if (board.Count == 0)
+            return;
+        ctx.Game.Destroy(board[0]);
+        ctx.Game.Destroy(board[^1]);
+    }
+
+    /// <summary>Kingsbane: shuffle this weapon into your deck, keeping its attack bonuses and keywords.</summary>
+    public static void Kingsbane(EffectContext ctx)
+    {
+        if (ctx.Source is not Weapon weapon)
+            return;
+
+        var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, weapon.Definition);
+        card.BuffAttack = weapon.Attack - weapon.Definition.Attack;
+        card.ExtraKeywords = weapon.ExtraKeywords;
+    }
+
+    /// <summary>Doomerang: your weapon hits a minion, then returns to your hand.</summary>
+    public static void Doomerang(EffectContext ctx)
+    {
+        if (ctx.Controller.Weapon is not { } weapon || ctx.Target is not { } target)
+            return;
+
+        ctx.Game.DealDamage(weapon, target, weapon.Attack);
+        var definition = weapon.Definition;
+        ctx.Game.DestroyWeapon(ctx.Controller, triggerDeathrattle: false);
+        ctx.Game.AddToHand(ctx.Controller, definition);
+    }
+
+    /// <summary>Roll the Bones: draw a card; if it has Deathrattle, do it again.</summary>
+    public static void RollTheBones(EffectContext ctx)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var card = ctx.Game.DrawCard(ctx.Controller);
+            if (card is null || card.Definition.Deathrattle.Count == 0)
+                return;
+        }
+    }
+
+    /// <summary>Betrayal: an enemy minion deals its damage to the minions next to it.</summary>
+    public static void Betrayal(EffectContext ctx)
+    {
+        if (ctx.Target is not Minion traitor)
+            return;
+
+        foreach (var neighbour in Selectors.Resolve(Selector.AdjacentToTarget, ctx).ToList())
+            ctx.Game.DealDamage(traitor, neighbour, traitor.Attack);
+    }
+
+    /// <summary>Mimic Pod: draw a card and add a copy of it.</summary>
+    public static void MimicPod(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is { } card)
+            ctx.Game.AddToHand(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Thistle Tea: draw a card and add 2 copies of it.</summary>
+    public static void ThistleTea(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is not { } card)
+            return;
+        ctx.Game.AddToHand(ctx.Controller, card.Definition);
+        ctx.Game.AddToHand(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Kobold Illusionist: summon a 1/1 copy of a minion from your hand.</summary>
+    public static void KoboldIllusionist(EffectContext ctx)
+    {
+        var minions = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (minions.Count == 0)
+            return;
+        if (ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition, ctx.Position) is { } copy)
+            ctx.Game.SetStats(copy, 1, 1);
+    }
+
+    /// <summary>Blade Flurry: destroy your weapon and deal its damage to all enemy minions.</summary>
+    public static void BladeFlurry(EffectContext ctx)
+    {
+        if (ctx.Controller.Weapon is not { } weapon)
+            return;
+
+        var damage = weapon.Attack + ctx.Controller.SpellDamage;
+        ctx.Game.DestroyWeapon(ctx.Controller);
+        foreach (var minion in ctx.Controller.Opponent.Board.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, damage);
+    }
+
+    /// <summary>Ethereal Peddler: your cards from other classes (not Rogue) cost (2) less.</summary>
+    public static void EtherealPeddler(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.Where(c => c.Definition.Class is not (CardClass.Neutral or CardClass.Rogue)))
+            ctx.Game.ChangeCost(card, -2);
+    }
+
+    /// <summary>Kobold Hermit: choose a basic Totem and summon it.</summary>
+    public static void KoboldHermit(EffectContext ctx)
+    {
+        var totems = BasicTotems.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>().ToList();
+        if (totems.Count == 0)
+            return;
+
+        var chosen = ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, totems, ctx.Source));
+        ctx.Game.Summon(ctx.Controller, chosen);
+    }
+
+    /// <summary>Far Sight: draw a card; it costs (3) less.</summary>
+    public static void FarSight(EffectContext ctx)
+    {
+        if (ctx.Game.DrawCard(ctx.Controller) is { } card && ctx.Controller.Hand.Contains(card))
+            ctx.Game.ChangeCost(card, -3);
+    }
+
+    /// <summary>Healing Rain: restore 12 health split randomly among your characters.</summary>
+    public static void HealingRain(EffectContext ctx)
+    {
+        for (var i = 0; i < 12; i++)
+        {
+            var damaged = ctx.Controller.Characters.Where(c => c.IsDamaged).ToList();
+            if (damaged.Count == 0)
+                return;
+            ctx.Game.Heal(ctx.Source, ctx.Game.Rng.Pick(damaged), 1);
+        }
+    }
+
+    /// <summary>Battle Rage: draw a card for each damaged friendly character.</summary>
+    public static void BattleRage(EffectContext ctx)
+    {
+        var count = ctx.Controller.Characters.Count(c => c.IsDamaged);
+        for (var i = 0; i < count; i++)
+            ctx.Game.DrawCard(ctx.Controller);
+    }
+
+    /// <summary>Dead Man's Hand: shuffle a copy of your hand into your deck.</summary>
+    public static void DeadMansHand(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.ToList())
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Hobart Grapplehammer: weapons in your hand and deck get +1 Attack.</summary>
+    public static void Hobart(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.Concat(ctx.Controller.Deck).Where(c => c.Definition.Type == CardType.Weapon).ToList())
+            ctx.Game.BuffInHand(card, 1, 0);
+    }
+
+    /// <summary>Reckless Flurry: spend all your armor, deal that much damage to all minions.</summary>
+    public static void RecklessFlurry(EffectContext ctx)
+    {
+        var armor = ctx.Controller.Hero.Armor;
+        ctx.Controller.Hero.Armor = 0;
+        if (armor <= 0)
+            return;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, armor + ctx.Controller.SpellDamage);
+    }
+
+    /// <summary>Brawl: destroy all minions except one, chosen randomly.</summary>
+    public static void Brawl(EffectContext ctx)
+    {
+        var minions = ctx.Game.AllMinions.Where(m => !m.IsMortallyWounded).ToList();
+        if (minions.Count < 2)
+            return;
+        var survivor = ctx.Game.Rng.Pick(minions);
+        foreach (var minion in minions.Where(m => m != survivor))
+            ctx.Game.Destroy(minion);
+    }
+
+    /// <summary>Malkorok: equip a random weapon.</summary>
+    public static void Malkorok(EffectContext ctx)
+    {
+        var weapons = ctx.Game.RandomCardPool(new Filter { Type = CardType.Weapon });
+        if (weapons.Count > 0)
+            ctx.Game.EquipWeapon(ctx.Controller, ctx.Game.Rng.Pick(weapons));
+    }
+
+    /// <summary>Geosculptor Yip: summon a random minion that costs as much as your armor (up to 10).</summary>
+    public static void GeosculptorYip(EffectContext ctx)
+    {
+        var cost = Math.Min(10, ctx.Controller.Hero.Armor);
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
     }

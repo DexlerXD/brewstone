@@ -54,6 +54,32 @@ public sealed class Player
 
     public int SpellsCastThisGame { get; internal set; }
 
+    /// <summary>Every spell this player cast this game, in order (Dragoncaller Alanna).</summary>
+    public List<CardDefinition> SpellsCast { get; } = new();
+
+    public int SecretsPlayedThisGame { get; internal set; }
+
+    /// <summary>Every minion summoned for this player this game (Thing from Below counts Totems).</summary>
+    public List<CardDefinition> MinionsSummonedThisGame { get; } = new();
+
+    /// <summary>Mana crystals this player Overloaded this game (Snowfury Giant).</summary>
+    public int OverloadedThisGame { get; internal set; }
+
+    /// <summary>Every card this player played from hand this game (Obsidian Shard).</summary>
+    public List<CardDefinition> CardsPlayedThisGame { get; } = new();
+
+    /// <summary>Cards that go into the hand at the start of this player's next turn (Headcrack).</summary>
+    public List<CardDefinition> CardsForNextTurn { get; } = new();
+
+    /// <summary>
+    /// Temporary cost changes for the player's next cards: "the next Secret you play this turn costs (0)"
+    /// (Kirin Tor Mage), Preparation, Millhouse Manastorm.
+    /// </summary>
+    public List<CostEffect> CostEffects { get; } = new();
+
+    /// <summary>Keywords this player's matching minions have for the rest of the game (Frost Lich Jaina).</summary>
+    public List<(Cards.Effects.Filter Filter, Keyword Keywords)> GrantedKeywords { get; } = new();
+
     /// <summary>Active Secrets, hidden from the opponent (at most 5, no duplicates).</summary>
     public List<Card> Secrets { get; } = new();
 

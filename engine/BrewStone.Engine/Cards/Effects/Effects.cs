@@ -11,11 +11,21 @@ public sealed class DamageEffect : EffectSpec
 
     public SelectorSpec To { get; init; } = Selector.Target;
 
+    /// <summary>Multiply by a count: {"per": "cardsPlayedThisTurn"} (Spectral Pillager).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
+    /// <summary>A random amount from "amount" to this for each target (Lightning Storm: 2-3).</summary>
+    public int? AmountMax { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var amount = Amount + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
-        foreach (var target in Selectors.Resolve(To, ctx))
-            ctx.Game.DealDamage(ctx.Source, target, amount, ctx.DamageKeywords);
+        var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
+                     + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
+        {
+            var dealt = AmountMax is { } max ? amount + ctx.Game.Rng.Next(max - Amount + 1) : amount;
+            ctx.Game.DealDamage(ctx.Source, target, dealt, ctx.DamageKeywords);
+        }
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -31,16 +41,24 @@ public sealed class SplitDamageEffect : EffectSpec
 
     public SelectorSpec Among { get; init; } = Selector.EnemyCharacters;
 
+    /// <summary>
+    /// Damage of each missile ("each": 3 — Greater Arcane Missiles: "Amount" missiles of 3).
+    /// Without it each missile deals 1 and Spell Damage adds missiles.
+    /// </summary>
+    public int? Each { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var missiles = Amount + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        var spellDamage = ctx.IsSpell ? ctx.Controller.SpellDamage : 0;
+        var missiles = Each is null ? Amount + spellDamage : Amount;
+        var damage = Each is { } each ? each + spellDamage : 1;
         for (var i = 0; i < missiles; i++)
         {
             var candidates = Selectors.Resolve(Among, ctx).Where(c => !c.IsMortallyWounded).ToList();
             if (candidates.Count == 0)
                 return;
 
-            ctx.Game.DealDamage(ctx.Source, ctx.Game.Rng.Pick(candidates), 1);
+            ctx.Game.DealDamage(ctx.Source, ctx.Game.Rng.Pick(candidates), damage, ctx.DamageKeywords);
         }
     }
 
@@ -227,6 +245,9 @@ public sealed class GainArmorEffect : EffectSpec
     /// <summary>{"amountFrom": "targetAttack"} instead of a fixed amount (Earthen Scales).</summary>
     public AmountSource? AmountFrom { get; init; }
 
+    /// <summary>Multiply by a count (Drywhisker Armorer: 2 per enemy minion).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
     protected override void Run(EffectContext ctx)
@@ -237,7 +258,9 @@ public sealed class GainArmorEffect : EffectSpec
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
             AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
             AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
-            _ => Amount,
+            AmountSource.EventCost => (ctx.EventSubject as Card)?.Definition.Cost ?? 0,
+            AmountSource.Armor => ctx.Controller.Hero.Armor,
+            _ => Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source),
         };
 
         foreach (var player in ctx.Players(Player))
@@ -256,6 +279,9 @@ public sealed class SummonEffect : CardReferenceEffect
 {
     public int Count { get; init; } = 1;
 
+    /// <summary>Multiply the count: {"per": "enemyMinions"} (Unleash the Hounds).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
     protected override CardType? ExpectedType => CardType.Minion;
@@ -266,7 +292,8 @@ public sealed class SummonEffect : CardReferenceEffect
         foreach (var player in ctx.Players(Player))
         {
             var position = StartPosition(ctx, player);
-            for (var i = 0; i < Count; i++)
+            var count = Count * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source);
+            for (var i = 0; i < count; i++)
             {
                 var minion = ctx.Game.Summon(player, card, position);
                 if (minion is not null && position is not null)
@@ -335,10 +362,23 @@ public sealed class ReturnToHandEffect : EffectSpec
 {
     public SelectorSpec To { get; init; } = Selector.Target;
 
+    /// <summary>The returned card costs this much more (Freezing Trap: 2) or less (Shadowstep: -2).</summary>
+    public int CostChange { get; init; }
+
+    /// <summary>The returned card costs exactly this (Grumble: 1).</summary>
+    public int? Cost { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
-            ctx.Game.ReturnToHand(minion);
+        {
+            if (ctx.Game.ReturnToHand(minion) is not { } card)
+                continue;
+            if (CostChange != 0)
+                ctx.Game.ChangeCost(card, CostChange);
+            if (Cost is { } cost)
+                ctx.Game.ChangeCost(card, cost - card.Definition.Cost);
+        }
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -351,13 +391,43 @@ public sealed class CopyToHandEffect : EffectSpec
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    public int Count { get; init; } = 1;
+
+    /// <summary>The copies cost this much (Mana Bind: 0).</summary>
+    public int? Cost { get; init; }
+
+    /// <summary>The copies cost this much more or less (Cheat Death: -2).</summary>
+    public int CostChange { get; init; }
+
+    /// <summary>The copies are this size (Sonya Shadowdancer: 1/1).</summary>
+    public int? Attack { get; init; }
+
+    public int? Health { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var minions = Selectors.Resolve(To, ctx).OfType<Minion>().ToList();
+        // A minion, or the card of an event (Mana Bind copies the spell being cast).
+        var definitions = To.From == Selector.EventSubject && ctx.EventSubject is Card card
+            ? new List<CardDefinition> { card.Definition }
+            : Selectors.Resolve(To, ctx).OfType<Minion>().Select(m => m.Definition).ToList();
+
         foreach (var player in ctx.Players(Player))
         {
-            foreach (var minion in minions)
-                ctx.Game.AddToHand(player, minion.Definition);
+            foreach (var definition in definitions)
+            {
+                for (var i = 0; i < Count; i++)
+                {
+                    if (ctx.Game.AddToHand(player, definition) is not { } copy)
+                        continue;
+                    if (Cost is { } cost)
+                        ctx.Game.ChangeCost(copy, cost - definition.Cost);
+                    if (CostChange != 0)
+                        ctx.Game.ChangeCost(copy, CostChange);
+                    if (Attack is not null || Health is not null)
+                        ctx.Game.BuffInHand(copy, (Attack ?? definition.Attack) - definition.Attack,
+                            (Health ?? definition.Health) - definition.Health);
+                }
+            }
         }
     }
 
@@ -398,9 +468,15 @@ public sealed class AddRandomToHandEffect : EffectSpec
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    /// <summary>Only cards of the opponent's class (Swashburglar).</summary>
+    public bool OpponentClass { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var pool = ctx.Game.RandomCardPool(Where);
+        var opponentClass = ctx.Controller.Opponent.Hero.Definition.Class;
+        var pool = ctx.Game.RandomCardPool(Where)
+            .Where(c => !OpponentClass || c.Class == opponentClass || c.Classes.Contains(opponentClass))
+            .ToList();
         if (pool.Count == 0)
             return;
 
@@ -577,6 +653,8 @@ public sealed class DamageFromAttackEffect : EffectSpec
             AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
             AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
+            AmountSource.Armor => ctx.Controller.Hero.Armor,
+            AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
             _ => 0,
         };
 
@@ -598,6 +676,12 @@ public enum AmountSource
 
     /// <summary>The attack of your opponent's weapon (Gluttonous Ooze).</summary>
     EnemyWeaponAttack,
+
+    /// <summary>The cost of the card the event is about (Arcane Artificer).</summary>
+    EventCost,
+
+    /// <summary>Your hero's armor (Shield Slam).</summary>
+    Armor,
 }
 
 /// <summary>
@@ -798,12 +882,15 @@ public sealed class TransformInHandEffect : CardReferenceEffect
     /// <summary>Only after this many triggers (Diamond Spellstone: "after": 4 spells).</summary>
     public int After { get; init; } = 1;
 
+    /// <summary>Count the Overload of the played card instead of 1 (Sapphire Spellstone).</summary>
+    public bool ByOverload { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Source is not Card card || !card.Owner.Hand.Contains(card))
             return;
 
-        card.Progress++;
+        card.Progress += ByOverload ? (ctx.EventSubject as Card)?.Definition.Overload ?? 0 : 1;
         if (card.Progress >= After)
             ctx.Game.TransformInHand(card, Card(ctx));
     }
@@ -839,12 +926,18 @@ public sealed class DiscoverEffect : EffectSpec
 {
     public Filter? Where { get; init; }
 
+    /// <summary>Change to the discovered card's cost (Primordial Glyph: -2).</summary>
+    public int CostChange { get; init; }
+
     /// <summary>Bonus stats for the discovered card (A Light in the Darkness: +1/+1).</summary>
     public int BuffAttack { get; init; }
 
     public int BuffHealth { get; init; }
 
     public IReadOnlyList<CardClass> Classes { get; init; } = Array.Empty<CardClass>();
+
+    /// <summary>Cards from the opponent's class (Hallucination).</summary>
+    public bool OpponentClass { get; init; }
 
     public DiscoverSource From { get; init; } = DiscoverSource.Pool;
 
@@ -888,7 +981,9 @@ public sealed class DiscoverEffect : EffectSpec
             return;
         }
 
-        var classes = Classes.Count > 0 ? Classes : new[] { CardClass.Neutral, player.Hero.Definition.Class };
+        var classes = OpponentClass ? new[] { player.Opponent.Hero.Definition.Class }
+            : Classes.Count > 0 ? Classes
+            : new[] { CardClass.Neutral, player.Hero.Definition.Class };
         var pool = game.RandomCardPool(Where)
             .Where(c => c.Type != CardType.Hero || c.Cost > 0)
             .Where(c => classes.Contains(c.Class) || c.Classes.Any(classes.Contains))
@@ -908,8 +1003,12 @@ public sealed class DiscoverEffect : EffectSpec
             return;
         }
 
-        if (ctx.Game.AddToHand(ctx.Controller, pick) is { } added && (BuffAttack != 0 || BuffHealth != 0))
+        if (ctx.Game.AddToHand(ctx.Controller, pick) is not { } added)
+            return;
+        if (BuffAttack != 0 || BuffHealth != 0)
             ctx.Game.BuffInHand(added, BuffAttack, BuffHealth);
+        if (CostChange != 0)
+            ctx.Game.ChangeCost(added, CostChange);
     }
 
     private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
@@ -1033,8 +1132,23 @@ public sealed class RedirectAttackEffect : EffectSpec
 {
     public SelectorSpec To { get; init; } = Selector.LastSummoned;
 
+    /// <summary>Another random character instead of "to" (Misdirection).</summary>
+    public bool Random { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
+        if (Random)
+        {
+            if (ctx.Game.CurrentAttack is not { } attack)
+                return;
+            var others = ctx.Game.AllCharacters
+                .Where(c => c != attack.Attacker && c != attack.Defender && !c.IsMortallyWounded)
+                .ToList();
+            if (others.Count > 0)
+                ctx.Game.RedirectAttack(ctx.Game.Rng.Pick(others));
+            return;
+        }
+
         if (Selectors.Resolve(To, ctx).FirstOrDefault() is { } character)
             ctx.Game.RedirectAttack(character);
     }
@@ -1127,7 +1241,8 @@ public sealed class BuffHandEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         var cards = ctx.Controller.Hand
-            .Where(c => c.Definition.Type == CardType.Minion && (Where is null || Where.Matches(c.Definition)))
+            .Where(c => (Where?.Type is not null || c.Definition.Type == CardType.Minion)
+                        && (Where is null || Where.Matches(c.Definition)))
             .ToList();
 
         if (Random is { } count)
@@ -1317,6 +1432,241 @@ public sealed class DoubleHealthEffect : EffectSpec
     {
         foreach (var target in Selectors.Resolve(To, ctx))
             ctx.Game.Buff(target, 0, target.Health);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "nextCost", "where": { "keywords": ["secret"] }, "setTo": 0} — your next matching card this turn costs
+/// that much (Kirin Tor Mage); "amount" changes it instead (Preparation: -3). "player": "enemy" and
+/// "nextTurn": true with "uses": null — Millhouse Manastorm.
+/// </summary>
+public sealed class NextCostEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public int Amount { get; init; }
+
+    public int? SetTo { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    /// <summary>For the player's next turn instead of this one.</summary>
+    public bool NextTurn { get; init; }
+
+    /// <summary>How many cards; null for all matching cards that turn.</summary>
+    public int? Uses { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+        {
+            // Turns alternate, so a player's next turn is two turns from their own, one from the opponent's.
+            var turn = ctx.Game.Turn + (NextTurn ? (player == ctx.Game.CurrentPlayer ? 2 : 1) : 0);
+            player.CostEffects.Add(new CostEffect
+            {
+                Where = Where, Amount = Amount, SetTo = SetTo, Uses = Uses, Turn = turn, FromTurn = turn,
+            });
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "grantKeywords", "keywords": ["lifesteal"], "where": { "race": "elemental" }} — your matching minions
+/// have the keywords for the rest of the game (Frost Lich Jaina).
+/// </summary>
+public sealed class GrantKeywordsEffect : EffectSpec
+{
+    public required Keyword Keywords { get; init; }
+
+    public Filter Where { get; init; } = new();
+
+    protected override void Run(EffectContext ctx) => ctx.Controller.GrantedKeywords.Add((Where, Keywords));
+}
+
+/// <summary>{"do": "loseImmune", "to": "friendlyHero"} — ends Immune (Candleshot: only while attacking).</summary>
+public sealed class LoseImmuneEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.FriendlyHero;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var character in Selectors.Resolve(To, ctx))
+            character.IsImmune = false;
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "destroySecrets", "player": "enemy"} — Flare, Eater of Secrets.</summary>
+public sealed class DestroySecretsEffect : EffectSpec
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Enemy;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.DestroySecrets(player);
+    }
+}
+
+/// <summary>{"do": "summonOneOf", "cards": ["a", "b", "c"]} — a random one of these (Animal Companion).</summary>
+public sealed class SummonOneOfEffect : EffectSpec
+{
+    public required IReadOnlyList<string> Cards { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    /// <summary>All of them instead of a random one (Call of the Wild).</summary>
+    public bool All { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        var options = Cards.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>().ToList();
+        if (options.Count == 0)
+            return;
+
+        if (All)
+        {
+            foreach (var card in options)
+                ctx.Game.Summon(ctx.Controller, card);
+            return;
+        }
+
+        for (var i = 0; i < Count; i++)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(options));
+    }
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        foreach (var id in Cards)
+        {
+            if (!database.TryGet(id, out _) && !allowMissingCards)
+                yield return $"unknown card '{id}'";
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "attack", "to": "eventSubject"} — the source minion attacks right away, outside the
+/// normal rules (Swamp King Dred, Kobold Barbarian). Nothing happens if either is gone.
+/// </summary>
+public sealed class ForceAttackEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.EventSubject;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion attacker)
+            return;
+        if (Selectors.Resolve(To, ctx).Where(c => !c.IsMortallyWounded).FirstOrDefault() is { } defender)
+            ctx.Game.ForceAttack(attacker, defender);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "giveWeaponKeywords", "keywords": ["poisonous"]} — Envenom Weapon, Leeching Poison.</summary>
+public sealed class GiveWeaponKeywordsEffect : EffectSpec
+{
+    public required Keyword Keywords { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Controller.Weapon is { } weapon)
+            weapon.ExtraKeywords |= Keywords;
+    }
+}
+
+/// <summary>{"do": "returnNextTurn"} — a copy of this card goes into your hand at the start of your next turn (Headcrack).</summary>
+public sealed class ReturnNextTurnEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Card card)
+            ctx.Controller.CardsForNextTurn.Add(card.Definition);
+    }
+}
+
+/// <summary>{"do": "addOneOf", "cards": ["a", "b"], "count": 1} — random ones of these cards to your hand (Xaril's Toxins).</summary>
+public sealed class AddOneOfEffect : EffectSpec
+{
+    public required IReadOnlyList<string> Cards { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    protected override void Run(EffectContext ctx)
+    {
+        var options = Cards.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>().ToList();
+        for (var i = 0; i < Count && options.Count > 0; i++)
+            ctx.Game.AddToHand(ctx.Controller, ctx.Game.Rng.Pick(options));
+    }
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        foreach (var id in Cards)
+        {
+            if (!database.TryGet(id, out _) && !allowMissingCards)
+                yield return $"unknown card '{id}'";
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "transformRandom", "to": "friendlyMinions", "costChange": 1} — each minion becomes a random minion that
+/// costs that much more (Evolve, Master of Evolution) or less (Devolve).
+/// </summary>
+public sealed class TransformRandomEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    public int CostChange { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+        {
+            var cost = Math.Max(0, minion.Definition.Cost + CostChange);
+            var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
+            if (pool.Count > 0)
+                ctx.Game.Transform(minion, ctx.Game.Rng.Pick(pool));
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "changeCostInHand", "where": { "race": "elemental" }, "amount": -1} — Fire Plume Harbinger.</summary>
+public sealed class ChangeCostInHandEffect : EffectSpec
+{
+    public Filter? Where { get; init; }
+
+    public required int Amount { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+        {
+            foreach (var card in player.Hand.Where(c => Where is null || Where.Matches(c.Definition)).ToList())
+                ctx.Game.ChangeCost(card, Amount);
+        }
+    }
+}
+
+/// <summary>{"do": "cantAttackHeroes", "to": "target"} — this turn the minion can only attack minions (Charge).</summary>
+public sealed class CantAttackHeroesEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
+            minion.CantAttackHeroesThisTurn = true;
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };

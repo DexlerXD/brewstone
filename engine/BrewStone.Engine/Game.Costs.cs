@@ -41,13 +41,44 @@ public sealed partial class Game
                     || (aura.Where is { } filter && !filter.Matches(definition)))
                     continue;
 
+                if (aura.SetTo is { } fixedCost)
+                {
+                    setTo = fixedCost;
+                    continue;
+                }
+
                 cost = aura.Amount < 0
                     ? Math.Max(Math.Min(cost, aura.Minimum), cost + aura.Amount)
                     : cost + aura.Amount;
             }
         }
 
+        foreach (var effect in ActiveCostEffects(card))
+        {
+            if (effect.SetTo is { } value)
+                setTo = value;
+            else
+                cost += effect.Amount;
+        }
+
         return Math.Max(0, setTo ?? cost + card.CostChange);
+    }
+
+    private IEnumerable<CostEffect> ActiveCostEffects(Card card) =>
+        card.Owner.CostEffects.Where(e => (e.Turn is null || e.Turn >= Turn) && e.FromTurn <= Turn
+                                          && (e.Uses is null || e.Uses > 0)
+                                          && (e.Where is null || e.Where.Matches(card.Definition)));
+
+    /// <summary>Uses up "next card" cost effects that applied to a card being played.</summary>
+    private void ConsumeCostEffects(Card card)
+    {
+        foreach (var effect in ActiveCostEffects(card).ToList())
+        {
+            if (effect.Uses is { } uses)
+                effect.Uses = uses - 1;
+        }
+
+        card.Owner.CostEffects.RemoveAll(e => e.Uses <= 0 || (e.Turn is { } turn && turn < Turn));
     }
 
     /// <summary>
@@ -58,9 +89,16 @@ public sealed partial class Game
     {
         CostCounter.None => 1,
         CostCounter.OtherCardsInHand => owner.Hand.Count(c => c != self),
-        CostCounter.Minions => AllMinions.Count(m => m != self),
+        CostCounter.Minions => AllMinions.Count(m => m != self && (where is null || where.Matches(m))),
         CostCounter.HeroDamage => owner.Hero.Damage,
-        CostCounter.SpellsCastThisGame => owner.SpellsCastThisGame,
+        CostCounter.SpellsCastThisGame => where is null ? owner.SpellsCastThisGame : owner.SpellsCast.Count(where.Matches),
+        CostCounter.SecretsPlayedThisGame => owner.SecretsPlayedThisGame,
+        CostCounter.SelfAttack => (self as Character)?.Attack ?? 0,
+        CostCounter.CardsPlayedThisTurn => owner.CardsPlayedThisTurn.Count,
+        CostCounter.SummonedThisGame => owner.MinionsSummonedThisGame.Count(c => where is null || where.Matches(c)),
+        CostCounter.OverloadedThisGame => owner.OverloadedThisGame,
+        CostCounter.OtherClassCardsPlayed => owner.CardsPlayedThisGame.Count(c =>
+            c.Class != CardClass.Neutral && c.Class != owner.Hero.Definition.Class),
         CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,
         CostCounter.WeaponDurability => owner.Weapon?.Durability ?? 0,
         CostCounter.EnemyMinions => owner.Opponent.Board.Count(m => where is null || where.Matches(m)),

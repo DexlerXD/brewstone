@@ -242,6 +242,7 @@ public sealed partial class Game
     {
         var enemies = attacker.Controller.Opponent.Characters
             .Where(c => !c.IsMortallyWounded && !c.HasStealth)
+            .Where(c => c is not Hero || attacker is not Minion { CantAttackHeroesThisTurn: true })
             .ToList();
 
         var taunts = enemies.Where(c => c.HasTaunt).ToList();
@@ -283,6 +284,9 @@ public sealed partial class Game
             return;
 
         DrawCard(player);
+        foreach (var delayed in player.CardsForNextTurn.ToList())
+            AddToHand(player, delayed);
+        player.CardsForNextTurn.Clear();
         Settle();
     }
 
@@ -300,6 +304,8 @@ public sealed partial class Game
             character.TemporaryAttack = 0;
         foreach (var character in AllCharacters.Where(c => c.IsImmune))
             character.IsImmune = false;
+        foreach (var minion in AllMinions)
+            minion.CantAttackHeroesThisTurn = false;
         foreach (var borrowed in AllMinions.Where(m => m.ReturnAtTurnEndTo is not null).ToList())
             ChangeControl(borrowed, borrowed.ReturnAtTurnEndTo!);
         Settle();

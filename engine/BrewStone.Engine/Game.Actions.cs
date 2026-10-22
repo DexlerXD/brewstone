@@ -43,8 +43,10 @@ public sealed partial class Game
 
         // Everything is valid: commit.
         player.Mana -= GetCost(card);
+        ConsumeCostEffects(card);
         player.Hand.Remove(card);
         player.Overload += definition.Overload;
+        player.OverloadedThisGame += definition.Overload;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
@@ -82,6 +84,7 @@ public sealed partial class Game
             case CardType.Spell:
             {
                 player.SpellsCastThisGame++;
+                player.SpellsCast.Add(definition);
                 // "Whenever you cast a spell" triggers resolve before the spell itself.
                 Fire(TriggerEvent.SpellCast, card);
                 ResolvePending();
@@ -91,6 +94,7 @@ public sealed partial class Game
                 if (definition.HasKeyword(Keyword.Secret))
                 {
                     player.Secrets.Add(card);
+                    player.SecretsPlayedThisGame++;
                     Raise(new SecretPlayed(player.Index, card.Id));
                 }
                 else
@@ -107,6 +111,7 @@ public sealed partial class Game
 
         // Added after the card resolves, so "Combo" means "you played another card before this one".
         player.CardsPlayedThisTurn.Add(definition);
+        player.CardsPlayedThisGame.Add(definition);
 
         Settle();
         return ActionResult.Ok();
@@ -179,7 +184,11 @@ public sealed partial class Game
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
             LoseDurability(weapon);
 
+        // "After this attacks a minion" (Knuckles) can still see who was attacked.
+        CurrentAttack = (attacker, defender);
         Fire(TriggerEvent.AfterAttack, attacker);
+        ResolvePending();
+        CurrentAttack = null;
 
         Settle();
         return ActionResult.Ok();

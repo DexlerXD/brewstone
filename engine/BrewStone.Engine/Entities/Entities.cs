@@ -36,6 +36,9 @@ public sealed class Card : Entity
     /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
     public int CostChange { get; internal set; }
 
+    /// <summary>Keywords a weapon card keeps (Kingsbane shuffled back with its poisons).</summary>
+    public Keyword ExtraKeywords { get; internal set; }
+
     /// <summary>Stat bonuses the card got in hand (Grimestreet Outfitter); the minion keeps them.</summary>
     public int BuffAttack { get; internal set; }
 
@@ -171,6 +174,9 @@ public sealed class Minion : Character
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
 
+    /// <summary>Charge (the spell), Charged Devilsaur: only minions can be attacked this turn.</summary>
+    public bool CantAttackHeroesThisTurn { get; internal set; }
+
     /// <summary>Shadow Madness: the minion goes back to this player at the end of the turn.</summary>
     public Player? ReturnAtTurnEndTo { get; internal set; }
 
@@ -227,7 +233,23 @@ public sealed class Minion : Character
         IsSummoningSick = true;
     }
 
-    public bool HasKeyword(Keyword keyword) => ((Keywords | AuraKeywords) & keyword) == keyword;
+    public bool HasKeyword(Keyword keyword) => (AllKeywords & keyword) == keyword;
+
+    /// <summary>Own keywords, auras' and ones granted for the game (Frost Lich Jaina).</summary>
+    public Keyword AllKeywords
+    {
+        get
+        {
+            var keywords = Keywords | AuraKeywords;
+            foreach (var (filter, granted) in Controller.GrantedKeywords)
+            {
+                if (filter.Race is null || Definition.Race == filter.Race || Definition.Race == Race.All)
+                    keywords |= granted;
+            }
+
+            return keywords;
+        }
+    }
 }
 
 public sealed class Weapon : Entity
@@ -250,7 +272,12 @@ public sealed class Weapon : Entity
         Durability = definition.Durability;
     }
 
-    public bool HasKeyword(Keyword keyword) => (Definition.Keywords & keyword) == keyword;
+    /// <summary>Keywords given to the weapon (Leeching Poison, Envenom Weapon).</summary>
+    public Keyword ExtraKeywords { get; internal set; }
+
+    public Keyword Keywords => Definition.Keywords | ExtraKeywords;
+
+    public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
 
     public override string ToString() => $"#{Id} {Name} {Attack}/{Durability}";
 }
