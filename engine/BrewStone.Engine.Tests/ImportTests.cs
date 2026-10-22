@@ -29,6 +29,9 @@ public class ConverterTests
     [InlineData("[x]<b>Battlecry:</b> Deal $2 damage\nto a minion.", "Battlecry: Deal 2 damage to a minion.")]
     [InlineData("Restore #4 Health.", "Restore 4 Health.")]
     [InlineData("<i>Flavor-like italics</i>", "Flavor-like italics")]
+    [InlineData("Получает Рывок, пока [x]у вас в руках есть оружие.", "Получает Рывок, пока у вас в руках есть оружие.")]
+    [InlineData("<b>Провокация</b>\nВ конце вашего хода вы берете карту.", "Провокация. В конце вашего хода вы берете карту.")]
+    [InlineData("[x]<b>Freeze</b> any character\ndamaged by this minion.", "Freeze any character damaged by this minion.")]
     public void CleanText_RemovesMarkup(string raw, string expected)
     {
         Assert.Equal(expected, HearthstoneJsonConverter.CleanText(raw));
@@ -228,6 +231,20 @@ public class DeckTests
         Assert.Contains(problems, p => p.Contains("Leper Gnome isn't implemented"));
         Assert.Contains(problems, p => p.Contains("Kazakus: 2 copies, at most 1"));
         Assert.DoesNotContain(problems, p => p.Contains("Sen'jin"));
+    }
+
+    [Fact]
+    public void DeathKnightHeroCards_AreDeckable()
+    {
+        var result = HearthstoneJsonConverter.Convert("""
+            [{"id":"ICC_481","dbfId":43398,"name":"Thrall, Deathseer","text":"<b>Battlecry:</b> Transform your minions into random ones that cost (2) more.",
+              "cardClass":"SHAMAN","set":"ICECROWN","type":"HERO","rarity":"LEGENDARY","cost":5,"health":30,"armor":5,
+              "collectible":true,"mechanics":["BATTLECRY"]}]
+            """);
+        var (cards, _) = CardDatabase.Default.WithCardData(("dk.json", result.Json));
+
+        Assert.True(DeckRules.IsDeckable(cards.Get("ICC_481")));
+        Assert.Equal(5, cards.Get("ICC_481").Cost);
     }
 
     [Fact]

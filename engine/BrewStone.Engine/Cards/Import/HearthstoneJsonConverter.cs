@@ -191,8 +191,8 @@ public static class HearthstoneJsonConverter
         if (Str(e, "race") is { } race && Races.Contains(race))
             card["race"] = race.ToLowerInvariant();
 
-        if (type != "hero")
-            card["cost"] = Int(e, "cost");
+        // Starting heroes have no cost; Death Knight hero cards do, and that makes them deckable.
+        card["cost"] = Int(e, "cost");
         if (type is "minion" or "weapon")
             card["attack"] = attack;
         if (type is "minion" or "hero")
@@ -239,12 +239,16 @@ public static class HearthstoneJsonConverter
     /// </summary>
     public static string CleanText(string text)
     {
-        if (text.StartsWith("[x]", StringComparison.Ordinal))
-            text = text[3..];
-
+        // [x] marks manually wrapped text; localized files have it in the middle too.
+        text = text.Replace("[x]", "");
         text = Regex.Replace(text, "</?[bi]>", "");
         text = Regex.Replace(text, @"[$#](\d+)", "$1");
-        text = text.Replace(' ', ' ').Replace('\n', ' ');
+        text = text.Replace('\u00a0', ' ');
+
+        // A line break between two sentences ("Taunt\nDeathrattle: ...") becomes ". ",
+        // a line break inside a sentence ("any character\ndamaged") just a space.
+        text = Regex.Replace(text, @"(?<=\p{L})\s*\n\s*(?=\p{Lu})", ". ");
+        text = text.Replace('\n', ' ');
         return Regex.Replace(text, @"\s+", " ").Trim();
     }
 

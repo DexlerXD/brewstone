@@ -6,7 +6,7 @@
       "keywords": ["divineShield"], "text": "Divine Shield" },
     { "id": "EX1_010", "name": "Worgen Infiltrator", "type": "minion", "cost": 1, "attack": 2, "health": 1,
       "keywords": ["stealth"], "text": "Stealth" },
-    { "id": "CS2_188", "name": "Abusive Sergeant", "type": "minion", "cost": 1, "attack": 2, "health": 1,
+    { "id": "CS2_188", "name": "Abusive Sergeant", "type": "minion", "cost": 1, "attack": 1, "health": 1,
       "text": "Battlecry: Give a minion +2 Attack this turn.", "target": "anyMinion",
       "battlecry": [ { "do": "buff", "attack": 2, "thisTurn": true, "to": "target" } ] },
     { "id": "NEW1_012", "name": "Mana Wyrm", "type": "minion", "class": "mage", "cost": 1, "attack": 1, "health": 3,
