@@ -1,0 +1,10 @@
+<Project Sdk="Godot.NET.Sdk/4.3.0">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Rules engine: plain C# library, knows nothing about Godot -->
+    <ProjectReference Include="..\engine\BrewStone.Engine\BrewStone.Engine.csproj" />
+  </ItemGroup>
+</Project>
