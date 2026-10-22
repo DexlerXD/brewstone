@@ -290,18 +290,20 @@ public sealed class GameSession : IDisposable
 
     private void PublishEvents()
     {
-        if (_pending.Count == 0)
-        {
-            Queue(new EventsUpdate(Array.Empty<GameEvent>(), new Dictionary<int, string>()) { Views = BuildViews() });
-            return;
-        }
-
         var events = _pending.ToList();
         var names = new Dictionary<int, string>(_names);
         _pending.Clear();
         _names.Clear();
-        Queue(new EventsUpdate(events, names) { Views = BuildViews() });
+        Queue(new EventsUpdate(events, names) { Views = BuildViews(), HiddenFrom = HiddenCards() });
     }
+
+    /// <summary>For each player: the ids of the cards in the other player's hand, deck and secrets.</summary>
+    private IReadOnlyList<IReadOnlySet<int>> HiddenCards() =>
+        Game.Players
+            .Select(p => (IReadOnlySet<int>)p.Opponent.Hand.Concat(p.Opponent.Deck).Concat(p.Opponent.Secrets)
+                .Select(c => c.Id)
+                .ToHashSet())
+            .ToList();
 
     private IReadOnlyList<GameView> BuildViews() =>
         Game.Players.Select(p => GameView.Build(Game, p.Index, _revealAll)).ToList();

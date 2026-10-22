@@ -277,3 +277,96 @@ public class RandomDeckTests
         Assert.Empty(DeckRules.Validate(deck.Hero, deck.Deck));
     }
 }
+
+/// <summary>What each player is allowed to learn from an update (what a server sends them).</summary>
+public class VisibilityTests
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private static T Next<T>(GameSession session) where T : SessionUpdate
+    {
+        while (true)
+        {
+            var update = session.WaitForUpdate(Timeout) ?? throw new TimeoutException(typeof(T).Name);
+            if (update is T wanted)
+                return wanted;
+        }
+    }
+
+    private static GameSession Started()
+    {
+        var cards = TestCards.With("""
+            { "id": "T_NEGATE", "name": "Negate", "type": "spell", "cost": 3, "keywords": ["secret"],
+              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] }
+            """);
+        var session = new GameSession(new GameSetup
+        {
+            First = TestDecks.Mage("Alice"),
+            Second = TestDecks.Warlock("Bob"),
+            Cards = cards,
+            CoinId = TestCards.CoinId,
+        }, new SessionOptions { AllowCheats = true });
+        session.Start();
+        for (var player = 0; player < 2; player++)
+        {
+            Next<PromptUpdate>(session);
+            session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = player });
+        }
+
+        Next<EventsUpdate>(session);
+        return session;
+    }
+
+    [Fact]
+    public void Only_the_owner_learns_what_was_drawn()
+    {
+        using var session = Started();
+        session.Send(new EndTurnCommand { Player = 0 });
+        var update = Next<EventsUpdate>(session);
+        var draw = update.Events.OfType<CardDrawn>().Single();
+        Assert.Equal(1, draw.PlayerIndex);
+
+        var bobs = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        var alices = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        Assert.NotEqual("", bobs.Events.OfType<CardDrawn>().Single().CardDefinitionId);
+        Assert.Equal("", alices.Events.OfType<CardDrawn>().Single().CardDefinitionId);
+        Assert.False(alices.Names.ContainsKey(draw.CardId));
+        Assert.Equal(0, alices.Views.Single().Viewer);
+    }
+
+    [Fact]
+    public void A_secret_stays_secret_from_the_opponent()
+    {
+        using var session = Started();
+        session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        Next<EventsUpdate>(session);
+        session.Send(new DebugCommand(DebugAction.AddToHand, "T_NEGATE") { Player = 0 });
+        var secret = Next<EventsUpdate>(session).Views[0].Me.Hand.Single(c => c.Card?.Id == "T_NEGATE");
+        session.Send(new PlayCardCommand(secret.Id) { Player = 0 });
+        var update = Next<EventsUpdate>(session);
+
+        var bobs = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.Equal("", bobs.Events.OfType<CardPlayed>().Single().CardDefinitionId);
+        Assert.False(bobs.Names.ContainsKey(secret.Id));
+        Assert.Null(bobs.Views.Single().Opponent.Secrets.Single().Card);
+        Assert.Equal("T_NEGATE", ((EventsUpdate)Visibility.ForPlayer(update, 0)!).Events.OfType<CardPlayed>().Single().CardDefinitionId);
+    }
+
+    [Fact]
+    public void Refusals_and_prompt_contents_only_go_to_their_player()
+    {
+        using var session = Started();
+        session.Send(new EndTurnCommand { Player = 1 });
+        var failed = Next<CommandFailed>(session);
+
+        Assert.Null(Visibility.ForPlayer(failed, 0));
+        Assert.NotNull(Visibility.ForPlayer(failed, 1));
+
+        var prompt = new PromptUpdate(new ChoicePrompt(ChoiceKind.Discover, new[] { CardInfo.From(TestCards.Mote) }, "Seeker") { Player = 0 })
+        {
+            Views = failed.Views,
+        };
+        Assert.Empty(((ChoicePrompt)((PromptUpdate)Visibility.ForPlayer(prompt, 1)!).Prompt).Options);
+        Assert.Single(((ChoicePrompt)((PromptUpdate)Visibility.ForPlayer(prompt, 0)!).Prompt).Options);
+    }
+}
