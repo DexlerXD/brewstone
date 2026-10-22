@@ -518,6 +518,8 @@
       "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "mill", "count": 3, "player": "friendly" } ] } ] },
 
     // ---------- Other battlecries and triggers ----------
+    { "id": "UNG_099", "name": "Charged Devilsaur", "type": "minion",
+      "battlecry": [ { "do": "cantAttackHeroes", "to": "self" } ] },
     { "id": "ICC_467", "name": "Deathspeaker", "type": "minion", "target": "friendlyMinion",
       "battlecry": [ { "do": "giveImmune", "to": "target" } ] },
     { "id": "UNG_946", "name": "Gluttonous Ooze", "type": "minion",

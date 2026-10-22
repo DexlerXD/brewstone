@@ -196,6 +196,9 @@ public enum TriggerEvent
     /// <summary>After a minion is played from hand and its battlecry resolved (subject: the minion). Repentance.</summary>
     MinionPlayed,
 
+    /// <summary>A weapon was equipped (subject: the weapon). Mithril Spellstone.</summary>
+    WeaponEquipped,
+
     /// <summary>A Secret was revealed (subject: the secret card). Eaglehorn Bow.</summary>
     SecretRevealed,
 

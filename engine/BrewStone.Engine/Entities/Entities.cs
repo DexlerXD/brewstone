@@ -174,6 +174,9 @@ public sealed class Minion : Character
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
 
+    /// <summary>Charge (the spell), Charged Devilsaur: only minions can be attacked this turn.</summary>
+    public bool CantAttackHeroesThisTurn { get; internal set; }
+
     /// <summary>Shadow Madness: the minion goes back to this player at the end of the turn.</summary>
     public Player? ReturnAtTurnEndTo { get; internal set; }
 

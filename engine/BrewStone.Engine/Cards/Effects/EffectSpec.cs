@@ -139,6 +139,13 @@ public static class CardScripts
             ["koboldHermit"] = BuiltInScripts.KoboldHermit,
             ["farSight"] = BuiltInScripts.FarSight,
             ["healingRain"] = BuiltInScripts.HealingRain,
+            ["battleRage"] = BuiltInScripts.BattleRage,
+            ["deadMansHand"] = BuiltInScripts.DeadMansHand,
+            ["hobart"] = BuiltInScripts.Hobart,
+            ["recklessFlurry"] = BuiltInScripts.RecklessFlurry,
+            ["brawl"] = BuiltInScripts.Brawl,
+            ["malkorok"] = BuiltInScripts.Malkorok,
+            ["geosculptorYip"] = BuiltInScripts.GeosculptorYip,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -695,6 +702,67 @@ internal static class BuiltInScripts
                 return;
             ctx.Game.Heal(ctx.Source, ctx.Game.Rng.Pick(damaged), 1);
         }
+    }
+
+    /// <summary>Battle Rage: draw a card for each damaged friendly character.</summary>
+    public static void BattleRage(EffectContext ctx)
+    {
+        var count = ctx.Controller.Characters.Count(c => c.IsDamaged);
+        for (var i = 0; i < count; i++)
+            ctx.Game.DrawCard(ctx.Controller);
+    }
+
+    /// <summary>Dead Man's Hand: shuffle a copy of your hand into your deck.</summary>
+    public static void DeadMansHand(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.ToList())
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Hobart Grapplehammer: weapons in your hand and deck get +1 Attack.</summary>
+    public static void Hobart(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Hand.Concat(ctx.Controller.Deck).Where(c => c.Definition.Type == CardType.Weapon).ToList())
+            ctx.Game.BuffInHand(card, 1, 0);
+    }
+
+    /// <summary>Reckless Flurry: spend all your armor, deal that much damage to all minions.</summary>
+    public static void RecklessFlurry(EffectContext ctx)
+    {
+        var armor = ctx.Controller.Hero.Armor;
+        ctx.Controller.Hero.Armor = 0;
+        if (armor <= 0)
+            return;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+            ctx.Game.DealDamage(ctx.Source, minion, armor + ctx.Controller.SpellDamage);
+    }
+
+    /// <summary>Brawl: destroy all minions except one, chosen randomly.</summary>
+    public static void Brawl(EffectContext ctx)
+    {
+        var minions = ctx.Game.AllMinions.Where(m => !m.IsMortallyWounded).ToList();
+        if (minions.Count < 2)
+            return;
+        var survivor = ctx.Game.Rng.Pick(minions);
+        foreach (var minion in minions.Where(m => m != survivor))
+            ctx.Game.Destroy(minion);
+    }
+
+    /// <summary>Malkorok: equip a random weapon.</summary>
+    public static void Malkorok(EffectContext ctx)
+    {
+        var weapons = ctx.Game.RandomCardPool(new Filter { Type = CardType.Weapon });
+        if (weapons.Count > 0)
+            ctx.Game.EquipWeapon(ctx.Controller, ctx.Game.Rng.Pick(weapons));
+    }
+
+    /// <summary>Geosculptor Yip: summon a random minion that costs as much as your armor (up to 10).</summary>
+    public static void GeosculptorYip(EffectContext ctx)
+    {
+        var cost = Math.Min(10, ctx.Controller.Hero.Armor);
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

@@ -89,7 +89,7 @@ public sealed partial class Game
     {
         CostCounter.None => 1,
         CostCounter.OtherCardsInHand => owner.Hand.Count(c => c != self),
-        CostCounter.Minions => AllMinions.Count(m => m != self),
+        CostCounter.Minions => AllMinions.Count(m => m != self && (where is null || where.Matches(m))),
         CostCounter.HeroDamage => owner.Hero.Damage,
         CostCounter.SpellsCastThisGame => where is null ? owner.SpellsCastThisGame : owner.SpellsCast.Count(where.Matches),
         CostCounter.SecretsPlayedThisGame => owner.SecretsPlayedThisGame,

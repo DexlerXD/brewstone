@@ -808,6 +808,7 @@ public sealed partial class Game
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
         RefreshAuras(); // "while you have a weapon"
+        Fire(TriggerEvent.WeaponEquipped, weapon);
         return weapon;
     }
 

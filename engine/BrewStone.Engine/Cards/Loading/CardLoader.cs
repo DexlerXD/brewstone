@@ -49,7 +49,7 @@ internal sealed class CardLoader
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
         "loseImmune", "destroySecrets", "summonOneOf", "attack", "giveWeaponKeywords", "returnNextTurn", "addOneOf",
-        "transformRandom", "changeCostInHand",
+        "transformRandom", "changeCostInHand", "cantAttackHeroes",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -451,6 +451,7 @@ internal sealed class CardLoader
             {
                 Amount = f.Int("amount", required: !f.Has("amountFrom")),
                 AmountFrom = f.Has("amountFrom") ? f.Enum("amountFrom", AmountSource.TargetAttack) : null,
+                Per = f.Enum("per", CostCounter.None),
                 Player = PlayerOf(f),
                 If = condition,
             },
@@ -617,7 +618,14 @@ internal sealed class CardLoader
             "giveWeaponKeywords" => new GiveWeaponKeywordsEffect { Keywords = f.Keywords("keywords"), If = condition },
             "returnNextTurn" => new ReturnNextTurnEffect { If = condition },
             "transformRandom" => new TransformRandomEffect { To = To(f), CostChange = f.Int("costChange"), If = condition },
-            "changeCostInHand" => new ChangeCostInHandEffect { Where = Where(f), Amount = f.Int("amount", required: true), If = condition },
+            "changeCostInHand" => new ChangeCostInHandEffect
+            {
+                Where = Where(f),
+                Amount = f.Int("amount", required: true),
+                Player = PlayerOf(f),
+                If = condition,
+            },
+            "cantAttackHeroes" => new CantAttackHeroesEffect { To = To(f), If = condition },
             "addOneOf" => new AddOneOfEffect { Cards = f.StringList("cards"), Count = f.Int("count", 1), If = condition },
             "attack" => new ForceAttackEffect { To = ParseSelector(f, "to", Selector.EventSubject), If = condition },
             "grantKeywords" => new GrantKeywordsEffect { Keywords = f.Keywords("keywords"), Where = Where(f) ?? new Filter(), If = condition },

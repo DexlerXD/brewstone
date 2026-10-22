@@ -245,6 +245,9 @@ public sealed class GainArmorEffect : EffectSpec
     /// <summary>{"amountFrom": "targetAttack"} instead of a fixed amount (Earthen Scales).</summary>
     public AmountSource? AmountFrom { get; init; }
 
+    /// <summary>Multiply by a count (Drywhisker Armorer: 2 per enemy minion).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
     protected override void Run(EffectContext ctx)
@@ -257,7 +260,7 @@ public sealed class GainArmorEffect : EffectSpec
             AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
             AmountSource.EventCost => (ctx.EventSubject as Card)?.Definition.Cost ?? 0,
             AmountSource.Armor => ctx.Controller.Hero.Armor,
-            _ => Amount,
+            _ => Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source),
         };
 
         foreach (var player in ctx.Players(Player))
@@ -1238,7 +1241,8 @@ public sealed class BuffHandEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         var cards = ctx.Controller.Hand
-            .Where(c => c.Definition.Type == CardType.Minion && (Where is null || Where.Matches(c.Definition)))
+            .Where(c => (Where?.Type is not null || c.Definition.Type == CardType.Minion)
+                        && (Where is null || Where.Matches(c.Definition)))
             .ToList();
 
         if (Random is { } count)
@@ -1642,9 +1646,28 @@ public sealed class ChangeCostInHandEffect : EffectSpec
 
     public required int Amount { get; init; }
 
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
     protected override void Run(EffectContext ctx)
     {
-        foreach (var card in ctx.Controller.Hand.Where(c => Where is null || Where.Matches(c.Definition)).ToList())
-            ctx.Game.ChangeCost(card, Amount);
+        foreach (var player in ctx.Players(Player))
+        {
+            foreach (var card in player.Hand.Where(c => Where is null || Where.Matches(c.Definition)).ToList())
+                ctx.Game.ChangeCost(card, Amount);
+        }
     }
+}
+
+/// <summary>{"do": "cantAttackHeroes", "to": "target"} — this turn the minion can only attack minions (Charge).</summary>
+public sealed class CantAttackHeroesEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
+            minion.CantAttackHeroesThisTurn = true;
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }
