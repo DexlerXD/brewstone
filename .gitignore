@@ -5,5 +5,17 @@
 # These files are binary imported translations generated from CSV files.
 *.translation
 
-# Visual Studio ignores
+# IDE files (personal settings, local paths)
 .vs/
+.vscode/
+.idea/
+*.user
+*.DotSettings.user
+
+# .NET build output
+bin/
+obj/
+TestResults/
+
+# Local environment
+.env

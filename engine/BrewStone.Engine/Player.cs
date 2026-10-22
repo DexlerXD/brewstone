@@ -1,0 +1,64 @@
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Entities;
+
+namespace BrewStone.Engine;
+
+public sealed class Player
+{
+    public const int MaxHandSize = 10;
+    public const int MaxBoardSize = 7;
+    public const int MaxManaCrystals = 10;
+
+    /// <summary>0 for the player who goes first, 1 for the second.</summary>
+    public int Index { get; }
+
+    public string Name { get; }
+
+    public Hero Hero { get; internal set; } = null!;
+
+    public Player Opponent { get; internal set; } = null!;
+
+    /// <summary>Index 0 is the top of the deck.</summary>
+    public List<Card> Deck { get; } = new();
+
+    public List<Card> Hand { get; } = new();
+
+    /// <summary>Minions in play, left to right.</summary>
+    public List<Minion> Board { get; } = new();
+
+    public int MaxMana { get; internal set; }
+
+    /// <summary>Mana available to spend this turn.</summary>
+    public int Mana { get; internal set; }
+
+    /// <summary>Damage the next fatigue draw will deal, minus one.</summary>
+    public int Fatigue { get; internal set; }
+
+    public CardDefinition HeroPower { get; }
+
+    public bool HeroPowerUsedThisTurn { get; internal set; }
+
+    public bool IsBoardFull => Board.Count >= MaxBoardSize;
+
+    public bool IsHandFull => Hand.Count >= MaxHandSize;
+
+    internal Player(int index, string name, CardDefinition heroPower)
+    {
+        Index = index;
+        Name = name;
+        HeroPower = heroPower;
+    }
+
+    /// <summary>Hero first, then minions left to right.</summary>
+    public IEnumerable<Character> Characters
+    {
+        get
+        {
+            yield return Hero;
+            foreach (var minion in Board)
+                yield return minion;
+        }
+    }
+
+    public override string ToString() => $"{Name} (P{Index + 1})";
+}
