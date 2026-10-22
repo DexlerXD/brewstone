@@ -122,6 +122,11 @@ public static class CardScripts
             ["glacialMysteries"] = BuiltInScripts.GlacialMysteries,
             ["alanna"] = BuiltInScripts.Alanna,
             ["forbiddenFlame"] = BuiltInScripts.ForbiddenFlame,
+            ["tracking"] = BuiltInScripts.Tracking,
+            ["putricide"] = BuiltInScripts.Putricide,
+            ["knuckles"] = BuiltInScripts.Knuckles,
+            ["seepingOozeling"] = BuiltInScripts.SeepingOozeling,
+            ["crushingWalls"] = BuiltInScripts.CrushingWalls,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -501,6 +506,63 @@ internal static class BuiltInScripts
         ctx.Controller.Mana = 0;
         if (ctx.Target is { } target && mana > 0)
             ctx.Game.DealDamage(ctx.Source, target, mana + ctx.Controller.SpellDamage);
+    }
+
+    /// <summary>Tracking: look at the top 3 cards of your deck, draw one and discard the others.</summary>
+    public static void Tracking(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        var top = me.Deck.Take(3).ToList();
+        if (top.Count == 0)
+            return;
+
+        var chosen = ctx.Game.Choose(me, new ChoiceRequest(ChoiceKind.Discover, top.Select(c => c.Definition).ToList(), ctx.Source));
+        var card = top.First(c => c.Definition == chosen);
+        foreach (var other in top.Where(c => c != card))
+            me.Deck.Remove(other);
+        ctx.Game.DrawSpecific(me, card);
+    }
+
+    private static readonly string[] HunterSecrets =
+        { "EX1_610", "EX1_611", "EX1_554", "EX1_533", "EX1_609", "CFM_026", "KAR_004", "ICC_200", "LOOT_079" };
+
+    /// <summary>Professor Putricide: put a random Hunter Secret you don't have into play.</summary>
+    public static void Putricide(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        var options = HunterSecrets
+            .Where(id => me.Secrets.All(s => s.Definition.Id != id))
+            .Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>()
+            .Where(c => c.IsImplemented)
+            .ToList();
+        if (options.Count > 0)
+            ctx.Game.PutSecret(me, ctx.Game.Rng.Pick(options));
+    }
+
+    /// <summary>Knuckles: after attacking a minion, also hit the enemy hero.</summary>
+    public static void Knuckles(EffectContext ctx)
+    {
+        if (ctx.Source is Minion self && ctx.Game.CurrentAttack is { Defender: Minion } && !self.IsMortallyWounded)
+            ctx.Game.DealDamage(self, ctx.Controller.Opponent.Hero, self.Attack);
+    }
+
+    /// <summary>Seeping Oozeling: gain the Deathrattle of a random minion in your deck.</summary>
+    public static void SeepingOozeling(EffectContext ctx)
+    {
+        var withDeathrattle = ctx.Controller.Deck.Where(c => c.Definition.Deathrattle.Count > 0).ToList();
+        if (ctx.Source is Minion self && withDeathrattle.Count > 0)
+            self.ExtraDeathrattles.Add(ctx.Game.Rng.Pick(withDeathrattle).Definition.Deathrattle);
+    }
+
+    /// <summary>Crushing Walls: destroy your opponent's left- and right-most minions.</summary>
+    public static void CrushingWalls(EffectContext ctx)
+    {
+        var board = ctx.Controller.Opponent.Board;
+        if (board.Count == 0)
+            return;
+        ctx.Game.Destroy(board[0]);
+        ctx.Game.Destroy(board[^1]);
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

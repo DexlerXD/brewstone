@@ -182,7 +182,11 @@ public sealed partial class Game
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
             LoseDurability(weapon);
 
+        // "After this attacks a minion" (Knuckles) can still see who was attacked.
+        CurrentAttack = (attacker, defender);
         Fire(TriggerEvent.AfterAttack, attacker);
+        ResolvePending();
+        CurrentAttack = null;
 
         Settle();
         return ActionResult.Ok();

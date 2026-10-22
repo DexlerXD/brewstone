@@ -225,6 +225,9 @@ public enum CostCounter
 
     /// <summary>Secrets you've played this game (Kabal Crystal Runner).</summary>
     SecretsPlayedThisGame,
+
+    /// <summary>The attack of the minion the effect comes from (Rat Pack).</summary>
+    SelfAttack,
 }
 
 /// <summary>
@@ -261,4 +264,7 @@ public sealed class CostAuraSpec
 
     /// <summary>A reduction can't bring the cost below this.</summary>
     public int Minimum { get; init; }
+
+    /// <summary>The cards cost exactly this (Cloaked Huntress: your Secrets cost (0)).</summary>
+    public int? SetTo { get; init; }
 }

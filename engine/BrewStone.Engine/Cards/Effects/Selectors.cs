@@ -65,6 +65,7 @@ internal static class Selectors
             Selector.RandomFriendlyMinion => PickRandom(game, me.Board),
             Selector.RandomOtherFriendlyMinion => PickRandom(game, me.Board.Where(m => m != self)),
             Selector.AdjacentToTarget => Adjacent(ctx.Target as Minion),
+            Selector.AdjacentToDefender => Adjacent(game.CurrentAttack?.Defender as Minion),
             Selector.TargetAndAdjacent => ctx.Target is Minion t
                 ? Adjacent(t).Prepend(t).ToList()
                 : ctx.Target is { } hero ? new[] { hero } : Array.Empty<Character>(),

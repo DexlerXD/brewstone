@@ -266,6 +266,9 @@ public sealed class SummonEffect : CardReferenceEffect
 {
     public int Count { get; init; } = 1;
 
+    /// <summary>Multiply the count: {"per": "enemyMinions"} (Unleash the Hounds).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
     protected override CardType? ExpectedType => CardType.Minion;
@@ -276,7 +279,8 @@ public sealed class SummonEffect : CardReferenceEffect
         foreach (var player in ctx.Players(Player))
         {
             var position = StartPosition(ctx, player);
-            for (var i = 0; i < Count; i++)
+            var count = Count * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source);
+            for (var i = 0; i < count; i++)
             {
                 var minion = ctx.Game.Summon(player, card, position);
                 if (minion is not null && position is not null)
@@ -345,10 +349,16 @@ public sealed class ReturnToHandEffect : EffectSpec
 {
     public SelectorSpec To { get; init; } = Selector.Target;
 
+    /// <summary>The returned card costs this much more (Freezing Trap: 2) or less (Shadowstep: -2).</summary>
+    public int CostChange { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
-            ctx.Game.ReturnToHand(minion);
+        {
+            if (ctx.Game.ReturnToHand(minion) is { } card && CostChange != 0)
+                ctx.Game.ChangeCost(card, CostChange);
+        }
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -1073,8 +1083,23 @@ public sealed class RedirectAttackEffect : EffectSpec
 {
     public SelectorSpec To { get; init; } = Selector.LastSummoned;
 
+    /// <summary>Another random character instead of "to" (Misdirection).</summary>
+    public bool Random { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
+        if (Random)
+        {
+            if (ctx.Game.CurrentAttack is not { } attack)
+                return;
+            var others = ctx.Game.AllCharacters
+                .Where(c => c != attack.Attacker && c != attack.Defender && !c.IsMortallyWounded)
+                .ToList();
+            if (others.Count > 0)
+                ctx.Game.RedirectAttack(ctx.Game.Rng.Pick(others));
+            return;
+        }
+
         if (Selectors.Resolve(To, ctx).FirstOrDefault() is { } character)
             ctx.Game.RedirectAttack(character);
     }
@@ -1408,4 +1433,87 @@ public sealed class GrantKeywordsEffect : EffectSpec
     public Filter Where { get; init; } = new();
 
     protected override void Run(EffectContext ctx) => ctx.Controller.GrantedKeywords.Add((Where, Keywords));
+}
+
+/// <summary>{"do": "loseImmune", "to": "friendlyHero"} — ends Immune (Candleshot: only while attacking).</summary>
+public sealed class LoseImmuneEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.FriendlyHero;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var character in Selectors.Resolve(To, ctx))
+            character.IsImmune = false;
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "destroySecrets", "player": "enemy"} — Flare, Eater of Secrets.</summary>
+public sealed class DestroySecretsEffect : EffectSpec
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Enemy;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var player in ctx.Players(Player))
+            ctx.Game.DestroySecrets(player);
+    }
+}
+
+/// <summary>{"do": "summonOneOf", "cards": ["a", "b", "c"]} — a random one of these (Animal Companion).</summary>
+public sealed class SummonOneOfEffect : EffectSpec
+{
+    public required IReadOnlyList<string> Cards { get; init; }
+
+    public int Count { get; init; } = 1;
+
+    /// <summary>All of them instead of a random one (Call of the Wild).</summary>
+    public bool All { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        var options = Cards.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
+            .OfType<CardDefinition>().ToList();
+        if (options.Count == 0)
+            return;
+
+        if (All)
+        {
+            foreach (var card in options)
+                ctx.Game.Summon(ctx.Controller, card);
+            return;
+        }
+
+        for (var i = 0; i < Count; i++)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(options));
+    }
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        foreach (var id in Cards)
+        {
+            if (!database.TryGet(id, out _) && !allowMissingCards)
+                yield return $"unknown card '{id}'";
+        }
+    }
+}
+
+/// <summary>
+/// {"do": "attack", "to": "eventSubject"} — the source minion attacks right away, outside the
+/// normal rules (Swamp King Dred, Kobold Barbarian). Nothing happens if either is gone.
+/// </summary>
+public sealed class ForceAttackEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.EventSubject;
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion attacker)
+            return;
+        if (Selectors.Resolve(To, ctx).Where(c => !c.IsMortallyWounded).FirstOrDefault() is { } defender)
+            ctx.Game.ForceAttack(attacker, defender);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
 }

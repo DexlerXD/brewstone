@@ -136,6 +136,9 @@ public enum Selector
     /// <summary>The minions next to the chosen target (Meteor, Explosive Shot).</summary>
     AdjacentToTarget,
 
+    /// <summary>During an attack: the minions next to the defender (Cave Hydra).</summary>
+    AdjacentToDefender,
+
     /// <summary>The chosen target and the minions next to it (Cone of Cold).</summary>
     TargetAndAdjacent,
 
@@ -189,6 +192,9 @@ public enum TriggerEvent
 
     /// <summary>After a minion is played from hand and its battlecry resolved (subject: the minion). Repentance.</summary>
     MinionPlayed,
+
+    /// <summary>A Secret was revealed (subject: the secret card). Eaglehorn Bow.</summary>
+    SecretRevealed,
 
     /// <summary>A card was drawn (subject: the card).</summary>
     CardDrawn,

@@ -48,6 +48,7 @@ internal sealed class CardLoader
         "setStats", "doubleAttack", "buffHand", "replaceHeroPower", "resummon",
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
+        "loseImmune", "destroySecrets", "summonOneOf", "attack",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -365,7 +366,8 @@ internal sealed class CardLoader
         var errorsBefore = _errors.Count;
         var aura = new CostAuraSpec
         {
-            Amount = f.Int("amount", required: true),
+            Amount = f.Int("amount", required: !f.Has("setTo")),
+            SetTo = f.Has("setTo") ? f.Int("setTo") : null,
             Where = Where(f),
             Player = PlayerOf(f),
             Minimum = f.Int("minimum"),
@@ -454,6 +456,7 @@ internal sealed class CardLoader
             {
                 CardId = f.String("card", required: true) ?? "",
                 Count = f.Int("count", 1),
+                Per = f.Enum("per", CostCounter.None),
                 Player = PlayerOf(f),
                 If = condition,
             },
@@ -495,7 +498,7 @@ internal sealed class CardLoader
                 If = condition,
             },
             "transform" => new TransformEffect { CardId = f.String("card", required: true) ?? "", To = To(f), If = condition },
-            "returnToHand" => new ReturnToHandEffect { To = To(f), If = condition },
+            "returnToHand" => new ReturnToHandEffect { To = To(f), CostChange = f.Int("costChange"), If = condition },
             "equipWeapon" => new EquipWeaponEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "destroyWeapon" => new DestroyWeaponEffect { Player = f.Enum("player", PlayerSelector.Enemy), If = condition },
             "buffWeapon" => new BuffWeaponEffect
@@ -538,7 +541,12 @@ internal sealed class CardLoader
             "giveDeathrattle" => new GiveDeathrattleEffect { To = To(f), Effects = Effects(f, "effects"), If = condition },
             "counter" => new CounterEffect { If = condition },
             "giveImmune" => new GiveImmuneEffect { To = ParseSelector(f, "to", Selector.Self), If = condition },
-            "redirectAttack" => new RedirectAttackEffect { To = ParseSelector(f, "to", Selector.LastSummoned), If = condition },
+            "redirectAttack" => new RedirectAttackEffect
+            {
+                To = ParseSelector(f, "to", Selector.LastSummoned),
+                Random = f.Bool("random"),
+                If = condition,
+            },
             "summonJade" => new SummonJadeEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "unlockOverload" => new UnlockOverloadEffect { If = condition },
             "refreshMana" => new RefreshManaEffect { If = condition },
@@ -577,6 +585,16 @@ internal sealed class CardLoader
                 Uses = f.Has("uses") ? f.Int("uses") : f.Bool("allCards") ? null : 1,
                 If = condition,
             },
+            "loseImmune" => new LoseImmuneEffect { To = ParseSelector(f, "to", Selector.FriendlyHero), If = condition },
+            "destroySecrets" => new DestroySecretsEffect { Player = f.Enum("player", PlayerSelector.Enemy), If = condition },
+            "summonOneOf" => new SummonOneOfEffect
+            {
+                Cards = f.StringList("cards"),
+                Count = f.Int("count", 1),
+                All = f.Bool("all"),
+                If = condition,
+            },
+            "attack" => new ForceAttackEffect { To = ParseSelector(f, "to", Selector.EventSubject), If = condition },
             "grantKeywords" => new GrantKeywordsEffect { Keywords = f.Keywords("keywords"), Where = Where(f) ?? new Filter(), If = condition },
             "loseKeywords" => new LoseKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
             "buffDeck" => new BuffDeckEffect { Attack = f.Int("attack"), Health = f.Int("health"), Where = Where(f), If = condition },

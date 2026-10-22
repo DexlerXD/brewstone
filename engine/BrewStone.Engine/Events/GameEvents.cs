@@ -103,6 +103,8 @@ public sealed record SecretPlayed(int PlayerIndex, int CardId) : GameEvent;
 /// <summary>A Secret triggered: now everyone sees what it was.</summary>
 public sealed record SecretRevealed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
+public sealed record SecretDestroyed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+
 public sealed record SpellCountered(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
 public sealed record AttackRedirected(int AttackerId, int NewDefenderId) : GameEvent;

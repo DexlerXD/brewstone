@@ -473,6 +473,7 @@ public sealed partial class Game
     {
         secret.Owner.Secrets.Remove(secret);
         Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id));
+        Fire(TriggerEvent.SecretRevealed, secret);
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
@@ -490,15 +491,38 @@ public sealed partial class Game
     }
 
     /// <summary>Returns a minion to its owner's hand as a fresh card (destroyed if the hand is full).</summary>
-    public void ReturnToHand(Minion minion)
+    public Card? ReturnToHand(Minion minion)
     {
         var player = minion.Controller;
         if (!player.Board.Remove(minion))
-            return;
+            return null;
 
         Raise(new MinionReturnedToHand(player.Index, minion.Id, minion.Definition.Id));
-        AddToHand(player, minion.Definition);
+        var card = AddToHand(player, minion.Definition);
         RefreshAuras();
+        return card;
+    }
+
+    /// <summary>A minion attacks outside the normal rules: no attack is used up, no taunt check.</summary>
+    public void ForceAttack(Minion attacker, Character defender)
+    {
+        if (!attacker.Controller.Board.Contains(attacker) || attacker.IsMortallyWounded)
+            return;
+
+        Raise(new AttackDeclared(attacker.Id, defender.Id));
+        var damageToDefender = attacker.Attack;
+        var damageToAttacker = defender is Hero ? 0 : defender.Attack;
+        DealDamage(attacker, defender, damageToDefender);
+        DealDamage(defender, attacker, damageToAttacker);
+    }
+
+    public void DestroySecrets(Player player)
+    {
+        foreach (var secret in player.Secrets.ToList())
+        {
+            player.Secrets.Remove(secret);
+            Raise(new SecretDestroyed(player.Index, secret.Id, secret.Definition.Id));
+        }
     }
 
     /// <summary>Summons an exact copy of a minion (buffs, damage, keywords) next to it.</summary>

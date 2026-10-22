@@ -41,6 +41,12 @@ public sealed partial class Game
                     || (aura.Where is { } filter && !filter.Matches(definition)))
                     continue;
 
+                if (aura.SetTo is { } fixedCost)
+                {
+                    setTo = fixedCost;
+                    continue;
+                }
+
                 cost = aura.Amount < 0
                     ? Math.Max(Math.Min(cost, aura.Minimum), cost + aura.Amount)
                     : cost + aura.Amount;
@@ -87,6 +93,7 @@ public sealed partial class Game
         CostCounter.HeroDamage => owner.Hero.Damage,
         CostCounter.SpellsCastThisGame => where is null ? owner.SpellsCastThisGame : owner.SpellsCast.Count(where.Matches),
         CostCounter.SecretsPlayedThisGame => owner.SecretsPlayedThisGame,
+        CostCounter.SelfAttack => (self as Character)?.Attack ?? 0,
         CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,
         CostCounter.WeaponDurability => owner.Weapon?.Durability ?? 0,
         CostCounter.EnemyMinions => owner.Opponent.Board.Count(m => where is null || where.Matches(m)),
