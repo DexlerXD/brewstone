@@ -274,11 +274,19 @@ public sealed class CardDatabase
             .Concat(card.OnDiscard)
             .Concat(card.HandTriggers.SelectMany(t => t.Effects))
             .Concat(card.DeckTriggers.SelectMany(t => t.Effects))
-            .Concat(card.Triggers.SelectMany(t => t.Effects));
+            .Concat(card.Triggers.SelectMany(t => t.Effects))
+            .Concat(card.StartOfGame);
 
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;
         foreach (var error in effects.SelectMany(e => e.Link(this, allowMissingCards)))
             yield return error;
+
+        var referenced = card.IdentifyInHand.Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
+        foreach (var id in referenced)
+        {
+            if (!TryGet(id, out _) && !allowMissingCards)
+                yield return $"unknown card '{id}'";
+        }
 
         foreach (var optionId in card.ChooseOne)
         {

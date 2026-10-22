@@ -1,8 +1,4 @@
 // Warrior cards of Standard, December 2017 (plus their tokens): behaviour only.
-//
-// Not implemented yet: UNG_934 Fire Plume's Heart (quests), UNG_929 Molten Blade, LOOT_044 Bladed Gauntlet,
-// UNG_922 Explore Un'Goro, NEW1_036 Commanding Shout, KAR_028 Fool's Bane, CFM_756 Alley Armorsmith,
-// LOOT_285 Unidentified Shield, EX1_411 Gorehowl, OG_301 Ancient Shieldbearer (C'Thun).
 {
   "set": "",
   "behaviourOnly": true,
@@ -161,6 +157,31 @@
     { "id": "EX1_414", "name": "Grommash Hellscream", "type": "minion",
       "auras": [ { "attack": 6, "to": "self", "while": "damaged" } ] },
     { "id": "UNG_933", "name": "King Mosh", "type": "minion",
-      "battlecry": [ { "do": "destroy", "to": { "from": "allMinions", "where": { "damaged": true } } } ] }
+      "battlecry": [ { "do": "destroy", "to": { "from": "allMinions", "where": { "damaged": true } } } ] },
+
+    // ---------- Quest, C'Thun and the rest ----------
+    { "id": "UNG_934", "name": "Fire Plume's Heart", "type": "spell", "quest": { "goal": 7, "reward": "UNG_934t1" },
+      "triggers": [ { "on": "minionPlayed", "scope": "friendlyMinion", "where": { "keywords": ["taunt"] }, "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_934t1", "name": "Sulfuras", "type": "weapon", "battlecry": [ { "do": "replaceHeroPower", "card": "UNG_934t2" } ] },
+    { "id": "UNG_934t2", "name": "DIE, INSECT!", "type": "heroPower", "effects": [ { "do": "damage", "amount": 8, "to": "randomEnemyCharacter" } ] },
+    { "id": "UNG_929", "name": "Molten Blade", "type": "weapon", "shiftsInHand": { "type": "weapon" } },
+    { "id": "LOOT_044", "name": "Bladed Gauntlet", "type": "weapon", "attackFromArmor": true, "cantAttackHeroes": true },
+    { "id": "NEW1_036", "name": "Commanding Shout", "type": "spell",
+      "effects": [ { "do": "thisTurnRule", "rule": "minionsSurvive" }, { "do": "draw" } ] },
+    { "id": "UNG_922", "name": "Explore Un'Goro", "type": "spell", "effects": [ { "do": "script", "name": "exploreUngoro" } ] },
+    { "id": "UNG_922t1", "name": "Choose Your Path", "type": "spell", "effects": [ { "do": "discover" } ] },
+    { "id": "CFM_756", "name": "Alley Armorsmith", "type": "minion",
+      "triggers": [ { "on": "damageTaken", "scope": "any", "byThis": true, "effects": [ { "do": "gainArmor", "amountFrom": "eventAmount" } ] } ] },
+    { "id": "KAR_028", "name": "Fool's Bane", "type": "weapon", "unlimitedAttacks": true, "cantAttackHeroes": true },
+    { "id": "LOOT_285", "name": "Unidentified Shield", "type": "spell", "identifyInHand": ["LOOT_285t", "LOOT_285t2", "LOOT_285t3", "LOOT_285t4"],
+      "effects": [ { "do": "gainArmor", "amount": 5 } ] },
+    { "id": "LOOT_285t", "name": "Tower Shield +10", "type": "spell", "effects": [ { "do": "gainArmor", "amount": 15 } ] },
+    { "id": "LOOT_285t2", "name": "Serrated Shield", "type": "spell", "target": "anyCharacter",
+      "effects": [ { "do": "gainArmor", "amount": 5 }, { "do": "damage", "amount": 5, "to": "target" } ] },
+    { "id": "LOOT_285t3", "name": "Runed Shield", "type": "spell", "effects": [ { "do": "gainArmor", "amount": 5 }, { "do": "summon", "card": "LOOT_285t3t" } ] },
+    { "id": "LOOT_285t4", "name": "Spiked Shield", "type": "spell", "effects": [ { "do": "gainArmor", "amount": 5 }, { "do": "equipWeapon", "card": "LOOT_285t4t" } ] },
+    { "id": "OG_301", "name": "Ancient Shieldbearer", "type": "minion",
+      "battlecry": [ { "do": "gainArmor", "amount": 10, "if": { "cthun": { "minAttack": 10 } } } ] },
+    { "id": "EX1_411", "name": "Gorehowl", "type": "weapon", "loseAttackVsMinions": true }
   ]
 }

@@ -103,6 +103,16 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `onDiscard` | существа, заклинания, оружие | список действий, когда карту сбрасывают из руки (Silverware Golem) |
 | `costModifiers` | карты в руке | изменение своей стоимости, см. «Стоимость» |
 | `costAuras` | существа | изменение стоимости карт в руке, пока существо на столе |
+| `quest` | заклинания | Задание: `{ "goal": 5, "reward": "UNG_116t" }`, см. «Задания, К'Тун, спящие существа» |
+| `startsDormant` | существа | входит в игру спящим (The Darkness, Nether Portal) |
+| `playerAuras` | существа | правила для игрока, пока существо на столе: см. ниже |
+| `attacksOnlyAfterHero` | существа | атакует, только если ваш герой атаковал на этом ходу (Silithid Swarmer) |
+| `attackEqualsHealth` | существа | атака всегда равна здоровью (Lightspawn) |
+| `elusiveToEnemies` | существа | целью заклинаний и сил героя его может выбрать только владелец (Shimmering Courser) |
+| `unlimitedAttacks`, `cantAttackHeroes`, `loseAttackVsMinions`, `attackFromArmor` | оружие | атак сколько угодно (Fool's Bane); нельзя атаковать героев; атака по существу стоит 1 атаки вместо прочности (Gorehowl); атака равна броне (Bladed Gauntlet) |
+| `shiftsInHand` | карты в руке | фильтр: каждый ход в руке превращается в случайную подходящую карту (Shifter Zerus: `{ "type": "minion" }`) |
+| `identifyInHand` | карты в руке | id вариантов: попав в руку, карта становится одним из них (Unidentified Maul) |
+| `startOfGame` | карты в колоде | действия в начале партии, до стартовой руки (Prince Malchezaar) |
 
 Если у карты есть `target`, хотя бы одно действие должно использовать `"to": "target"`,
 и наоборот: загрузчик проверит. Боевой клич без доступных целей просто не срабатывает,
@@ -116,9 +126,9 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 |---|---|---|
 | `damage` | `amount`, `to` | `{ "do": "damage", "amount": 6, "to": "target" }` |
 | `damage` | `amount`, `to`, `per`, `amountMax` | `per` — умножить на счётчик (Spectral Pillager); `amountMax` — случайно от `amount` до `amountMax` для каждой цели (Lightning Storm) |
-| `damage` | `amountFrom`, `to` | урон, равный атаке: `targetAttack` — выбранной цели (Shadowflame), `selfAttack` — источника (Sergeant Sally), `heroAttack` — вашего героя (Savagery). Урон заклинаний не добавляется |
-| `splitDamage` | `amount`, `among`, `each` | Arcane Missiles: `{ "do": "splitDamage", "amount": 3, "among": "enemyCharacters" }`; с `each` — `amount` снарядов по `each` урона (Greater Arcane Missiles) |
-| `heal` | `amount`, `to`, `per` | с `per` — за каждый (Cult Apothecary: `"per": "enemyMinions"`), счётчики как в «Стоимости» |
+| `damage` | `amountFrom`, `to` | урон, равный атаке: `targetAttack` — выбранной цели (Shadowflame), `selfAttack` — источника (Sergeant Sally), `heroAttack` — вашего героя (Savagery); `eventAmount` — урону/лечению/броне из события триггера (Eye for an Eye), `eventSubjectAttack`. Урон заклинаний не добавляется |
+| `splitDamage` | `amount`, `among`, `each`, `amountFrom` | Arcane Missiles: `{ "do": "splitDamage", "amount": 3, "among": "enemyCharacters" }`; с `each` — `amount` снарядов по `each` урона (Greater Arcane Missiles); `amountFrom: selfAttack` — столько, какова атака источника (C'Thun) |
+| `heal` | `amount` или `amountFrom`, `to`, `per` | с `per` — за каждый (Cult Apothecary: `"per": "enemyMinions"`), счётчики как в «Стоимости»; `amountFrom: eventAmount` — сколько было в событии (Hallazeal) |
 | `destroy` | `to` | |
 | `buff` | `attack`, `health`, `to`, `thisTurn`, `per`, `perWhere` | `thisTurn: true` — атака только до конца хода; `per` — умножить на счётчик (Twilight Drake: `"health": 1, "per": "otherCardsInHand"`) |
 | `giveKeywords` | `keywords`, `to` | `{ "do": "giveKeywords", "keywords": ["taunt"], "to": "target" }` |
@@ -133,7 +143,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `summonRandom` | `where`, `count`, `player` | случайное коллекционное существо по фильтру |
 | `summonCopy` | `to`, `count` | точная копия (статы, баффы, урон) рядом с оригиналом |
 | `recruit` | `where`, `count` | вербовка: случайное подходящее существо из колоды на стол |
-| `addToHand` | `card`, `count`, `player` | |
+| `addToHand` | `card`, `count`, `player`, `thisTurnOnly` | `thisTurnOnly` — карта исчезает из руки в конце хода |
 | `addRandomToHand` | `where`, `count`, `player` | случайная коллекционная карта по фильтру |
 | `copyToHand` | `to`, `player`, `count`, `cost`, `costChange`, `attack`, `health` | копия карты существа в руку (или заклинания из события — Mana Bind); `cost` — стоит ровно столько, `attack`/`health` — такого размера (Sonya Shadowdancer: 1/1 за 1) |
 | `shuffleIntoDeck` | `card`, `count`, `player` | без `card` — сама карта-источник |
@@ -151,11 +161,11 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `destroyAtTurnStart` | `to` | уничтожить в начале вашего следующего хода (Corruption); немота снимает |
 | `destroyManaCrystals` | `amount`, `player` | уничтожить кристаллы маны (Felguard) |
 | `mill` | `count`, `player` | уничтожить верхние карты колоды; по умолчанию противника (Gnomeferatu) |
-| `transformInHand` | `card`, `after` | карта в руке превращается в другую (улучшение камня-заклинания); `after: 4` — только на четвёртый раз (Diamond Spellstone) |
+| `transformInHand` | `card`, `after`, `byOverload`, `byAmount` | карта в руке превращается в другую (улучшение камня-заклинания); `after: 4` — только на четвёртый раз (Diamond Spellstone); `byAmount` — считать количество из события: броню, лечение (Jasper, Pearl Spellstone) |
 | `becomeCopy` | `of` | существо-источник становится точной копией (Faceless Manipulator) |
 | `triggerDeathrattle` | `to` | вызвать предсмертный хрип без смерти (Spiritsinger Umbra) |
 | `replaceHero` | `card` | заменить героя картой героя: её здоровье и сила героя (Lord Jaraxxus). Существо-источник уходит со стола без смерти |
-| `discover` | `where`, `classes`, `from`, `summon`, `buffAttack`, `buffHealth` | Раскопка: игрок выбирает одну из трёх карт. По умолчанию — коллекционные карты своего класса и нейтральные; `classes` — другие классы (Kabal Courier). `from`: `deck` (взять из колоды), `deckCopy` (копия карты из колоды, Shadow Visions), `enemyDeckCopy`, `graveyard` (погибшие ваши существа). `summon: true` — призвать вместо руки (Free From Amber) |
+| `discover` | `where`, `classes`, `from`, `summon`, `cast`, `buffAttack`, `buffHealth` | Раскопка: игрок выбирает одну из трёх карт. По умолчанию — коллекционные карты своего класса и нейтральные; `classes` — другие классы (Kabal Courier). `from`: `deck` (взять из колоды), `deckCopy` (копия карты из колоды, Shadow Visions), `enemyDeckCopy`, `graveyard` (погибшие ваши существа). `summon: true` — призвать вместо руки (Free From Amber); `cast: true` — разыграть заклинание со случайными целями (Tortollan Primalist) |
 | `adapt` | `to`, `times` | Адаптация: одна из трёх случайных адаптаций для всех выбранных существ (по умолчанию `self`) |
 | `giveDeathrattle` | `to`, `effects` | дать предсмертный хрип (Soul of the Forest, Spikeridged Steed); немота снимает |
 | `summonJade` | `count`, `player` | следующий нефритовый голем: 1/1, 2/2, ... |
@@ -182,13 +192,31 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `loseImmune` | `to` | снять неуязвимость (Candleshot — только на время атаки) |
 | `destroySecrets` | `player` | уничтожить секреты (Flare) |
 | `summonOneOf` | `cards`, `count`, `all` | призвать случайную из этих карт (Animal Companion) или все (`all: true`) |
-| `addOneOf` | `cards`, `count` | случайную из этих карт в руку (токсины Xaril) |
+| `addOneOf` | `cards`, `count`, `player` | случайную из этих карт в руку (токсины Xaril) |
 | `attack` | `to` | источник сразу атакует, вне обычных правил (Swamp King Dred, Kobold Barbarian) |
 | `cantAttackHeroes` | `to` | на этом ходу может атаковать только существ (Charge, Charged Devilsaur) |
-| `transformRandom` | `to`, `costChange` | превратить в случайное существо дороже/дешевле (Evolve, Devolve) |
+| `transformRandom` | `to`, `costChange`, `cost` | превратить в случайное существо дороже/дешевле (Evolve, Devolve) или ровно `cost` (Lotus Illusionist) |
 | `changeCostInHand` | `where`, `amount`, `player` | изменить стоимость карт в руке (Fire Plume Harbinger; Bring It On! — у противника) |
 | `returnNextTurn` | — | копия этой карты вернётся в руку в начале следующего хода (Headcrack) |
-| `script` | `name`, `to` | код на C# для уникальных карт, см. `CardScripts`; `"to": "target"`, если скрипт использует цель. Встроенных скриптов около тридцати — список в `BuiltInScripts` |
+| `extraAttack` | `to` | может атаковать ещё раз на этом ходу (Giant Sand Worm) |
+| `buffCthun` | `attack`, `health`, `taunt` | бафф вашего К'Туна «где бы он ни был»: на столе, в руке, в колоде и будущих копий |
+| `questProgress` | `amount` | в триггерах задания: шаг к цели |
+| `goDormant`, `awaken` | `card`, `player` | источник засыпает; `awaken` будит спящих с этим id (свечи The Darkness: `"card": "LOOT_526", "player": "enemy"`), без `card` — сам источник |
+| `thisTurn` | `trigger` | триггер вашему герою до конца хода (Stampede) |
+| `giveTrigger` | `to`, `trigger` | дать существу триггер; он работает на того, кто его дал (Blessing of Wisdom) |
+| `giveSpellDamage` | `amount`, `to` | +N к урону заклинаний существу (Tuskarr Fisherman, Ancient Mage) |
+| `castRandomSpell` | `where`, `count`, `per` | разыграть случайные заклинания со случайными целями (Servant of Yogg-Saron) |
+| `extraTurn` | `player`, `afterNextTurn` | дополнительный ход (Time Warp); `afterNextTurn` — после следующего своего хода (Temporus) |
+| `setHeroPowerCost` | `cost` | сила героя стоит столько до конца игры (Raza the Chained) |
+| `nextCostsHealth` | `where` | следующая подходящая карта на этом ходу стоит здоровья вместо маны (Cho'gall, Seadevil Stinger) |
+| `thisTurnRule` | `rule` | правило игрока до конца хода: `healingDamages` (Embrace the Shadow), `minionsSurvive` (Commanding Shout) |
+| `buffThisCard` | `attack`, `health` | в `handTriggers`: карта растёт в руке (Blubber Baron) |
+| `doubleNextBattlecry` | — | следующий боевой клич на этом ходу срабатывает дважды (Murmuring Elemental) |
+| `redirectSpell` | `to` | в секрете на `spellCast`: заклинание уходит в новую цель (Spellbender: `lastSummoned`) |
+| `heroStealth` | — | маскировка вашего героя до вашего следующего хода (Valeera the Hollow) |
+| `stealAtTurnStart` | `to` | забрать существо в начале вашего следующего хода (Embrace Darkness) |
+| `minionsAreFiveFive` | — | ваши существа 5/5 до конца игры (Crystal Core) |
+| `script` | `name`, `to` | код на C# для уникальных карт, см. `CardScripts`; `"to": "target"`, если скрипт использует цель. Встроенные скрипты — в `BuiltInScripts` (EffectSpec.cs и RareScripts.cs: Yogg-Saron, Kazakus, Build-A-Beast, King Togwaggle...) |
 
 Случайные карты (`summonRandom`, `addRandomToHand`) берутся из коллекционных
 реализованных карт игры, а если задан формат партии — только из него.
@@ -222,14 +250,18 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 пуле). Все указанные поля должны совпасть:
 `race`, `notRace`, `type`, `class`, `rarity`, `cost`, `minCost`, `maxCost`,
 `attack`, `minAttack`, `maxAttack`, `minHealth`, `maxHealth`, `keywords` (все из списка),
-`damaged`, `frozen`, `hasDeathrattle`, `hasOverload`, `id` (именно эта карта: `{ "id": "CS2_101t" }` — Silver Hand Recruit).
+`damaged`, `frozen`, `hasDeathrattle`, `hasOverload`, `hasBattlecry`, `id` (именно эта карта: `{ "id": "CS2_101t" }` — Silver Hand Recruit),
+`notId` (кроме этой карты — Ysera Awakens), `set` (из этого набора — Un'Goro Pack: `"UNGORO"`).
 
 ### Условия (`if`)
 
 Строкой: `targetDied`, `hasWeapon`, `enemyHasWeapon`, `isMyTurn`, `isEnemyTurn`,
 `damaged` (источник повреждён — для Исступления), `noDuplicatesInDeck` (в колоде
 нет повторяющихся карт — Krul, Kazakus), `combo` (до этой карты на этом ходу
-разыграна другая), `hasSecret`, `overloaded`, `enemyFrozen`.
+разыграна другая), `hasSecret`, `overloaded`, `enemyFrozen`,
+`defenderDied`, `attackedMinion`, `attackedHero` (в триггерах `afterAttack`: «атакует и убивает существо»),
+`selfAlive` (источник жив — «...и выживает»), `heroHealedThisTurn` (Happy Ghoul),
+`hasSpellDamage` (Spirit Claws), `eventStartedInDeck` (карта события была в колоде с начала партии).
 
 Объектом с одним ключом:
 
@@ -249,6 +281,9 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `{ "armor": { "min": 3 } }`, `{ "manaCrystals": { "min": 10 } }` | броня героя, число кристаллов маны |
 | `{ "chance": 50 }` | случайно, в 50% случаев (Nat Pagle) |
 | `{ "weaponAttack": { "min": 3 } }` | атака вашего оружия (Luckydo Buccaneer) |
+| `{ "cthun": { "minAttack": 10 } }` | у вашего К'Туна (где бы он ни был) не меньше 10 атаки |
+| `{ "died": { "id": "OG_280" } }` | ваше подходящее существо погибало в этом матче (Doomcaller) |
+| `{ "castOn": { "type": "minion", "friendly": true } }` | в триггерах на заклинание: оно было сыграно на подходящую цель; `"self": true` — на владельца триггера (The Voraxx) |
 | `{ "all": [ ..., ... ] }` | выполнены все условия списка (Icy Touch: `["targetDied", { "target": { "type": "minion" } }]`) |
 | `{ "not": ... }` | отрицание любого условия |
 
@@ -266,7 +301,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 клича разыгранного из руки существа — Repentance), `damageTaken`, `healed`,
 `attack` (атакующий, до боя), `attacked` (тот, кого атакуют, до боя), `afterAttack`,
 `discarded` (карту сбросили из руки; Malchezaar's Imp), `cardDrawn`,
-`divineShieldLost`, `secretRevealed`, `weaponEquipped`, `fatalDamage` (только для секретов: герой вот-вот получит
+`divineShieldLost`, `secretRevealed`, `weaponEquipped`, `weaponDestroyed`, `frozen`,
+`armorGained`, `fatalDamage` (только для секретов: герой вот-вот получит
 смертельный урон — Ice Block).
 
 Порядок для существа из руки как в Hearthstone: оно занимает место на столе,
@@ -293,6 +329,18 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 ```
 Для `turnStart`/`turnEnd` `friendly` означает «в начале/конце вашего хода».
 
+Ещё поля триггера:
+
+- `byThis: true` — событие вызвал сам владелец триггера (для оружия — ваш герой): «когда это
+  существо наносит урон» (Alley Armorsmith, Ice Breaker);
+- `causeWhere` — фильтр причины события: «когда ваши заклинания наносят урон» —
+  `"by": "friendly", "causeWhere": { "type": "spell" }` (Hallazeal);
+- `if` — условие, проверяемое в момент события, до постановки в очередь. Секрет с
+  невыполненным `if` не раскрывается (Spellbender: только заклинания на существ);
+- `whileDormant: true` — триггер работает, только пока существо спит (Sherazin, Nether Portal).
+
+Количество из события (урон, лечение, броня) доступно действиям через `"amountFrom": "eventAmount"`.
+
 Триггеры и предсмертные хрипы выполняются по очереди после текущего действия,
 как в Hearthstone: Knife Juggler бросает нож уже после боевого клича.
 
@@ -307,9 +355,46 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 и только пока выполнено условие (`"while"`). Исступление:
 `{ "attack": 3, "to": "self", "while": "damaged" }`.
 
+`per` и `perWhere` умножают бонус на счётчик из «Стоимости» (Blood-Queen Lana'thel:
+`{ "to": "self", "attack": 1, "per": "discardedThisGame" }`). `weaponAttack` даёт атаку
+вашему оружию (Spiteful Smith: `{ "weaponAttack": 2, "while": "damaged" }`). Ауры бывают
+и у оружия — тогда `attack` относится к самому оружию (Spirit Claws:
+`{ "attack": 2, "while": "hasSpellDamage" }`).
+
 Аура действует, пока существо на столе и не под немотой. Случайные селекторы
 и `target` в аурах нельзя. Когда аура со здоровьем пропадает, текущее здоровье
 сохраняется, если помещается в новый максимум.
+
+### Правила игрока (`playerAuras`)
+
+Пока существо на столе (не спит и не под немотой), для его владельца действует правило:
+`chooseBoth` (Fandral Staghelm), `heroImmuneOnYourTurn` (Violet Illusionist),
+`weaponKeepsDurability` (Runeforge Haunter), `heroElusive` (Kobold Monk),
+`endOfTurnTwice` (Drakkari Enchanter), `doubleSpellAndPower` (Prophet Velen; складывается),
+`healingDamages` (Auchenai Soulpriest), `heroPowerFreezes` (Ice Walker). Два правила
+действуют на обоих игроков: `heroPowersDisabled` (Mindbreaker) и `randomTargets`
+(Mayor Noggenfogger).
+
+## Задания, К'Тун, спящие существа
+
+**Задание** — заклинание с `quest` и триггерами, которые двигают прогресс:
+
+```json
+{ "id": "UNG_116", "type": "spell", "quest": { "goal": 5, "reward": "UNG_116t" },
+  "triggers": [ { "on": "minionSummoned", "scope": "friendlyMinion", "where": { "minAttack": 5 },
+                  "effects": [ { "do": "questProgress" } ] } ] }
+```
+
+Задание одно на игрока, его прогресс видят оба. Триггеры задания работают на обоих
+ходах; по достижении цели награда идёт в руку.
+
+**К'Тун** ищется по id `OG_280`. `buffCthun` копит бонусы у игрока и применяет их
+ко всем его К'Тунам — на столе, в руке, в колоде и к тем, что появятся позже. Боевой
+клич самого К'Туна — `splitDamage` с `"amountFrom": "selfAttack"`.
+
+**Спящее существо** (`startsDormant`, `goDormant`) не атакует, его нельзя выбрать
+целью, атаковать, повредить или затронуть эффектами; ауры не действуют. Работают
+только его триггеры с `whileDormant`. Будит его `awaken`.
 
 ## Выбор игрока: муллиган, Раскопка, Адаптация, «Выберите эффект»
 
@@ -371,7 +456,9 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `enemyMinions`, `friendlyMinions` и `otherFriendlyMinions` (с `where`: Crystal Lion
 считает Silver Hand Recruits), `secretsPlayedThisGame`, `selfAttack` (Rat Pack),
 `cardsPlayedThisTurn` (Edwin VanCleef), `otherClassCardsPlayed`, `summonedThisGame`
-(с `where` — Thing from Below считает тотемы), `overloadedThisGame`. Эти же счётчики
+(с `where` — Thing from Below считает тотемы), `overloadedThisGame`, `discardedThisGame`,
+`playedLastTurn` (с `where` — Ozruk считает элементалей), `minionsDiedThisTurn` (Wicked Skeleton),
+`armor`. Эти же счётчики
 работают в `per` у `buff`, `damage`, `heal`, `gainArmor`, `summon`. Без `per` изменение применяется один раз.
 У отдельной карты стоимость может меняться и сама (`changeCost` в `handTriggers`).
 
@@ -383,6 +470,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `player` — чьи карты: `friendly` (по умолчанию), `enemy`, `both`. `minimum` —
 скидка не опускает цену ниже этого (если карта и так дешевле, цена не меняется).
 `setTo` вместо `amount` — карты стоят ровно столько (Cloaked Huntress: секреты за 0).
+`firstEachTurn: true` — только первая подходящая карта за ваш ход (Pint-Sized Summoner).
 Немота выключает ауру.
 
 ## Сброс, кладбище, карты героев

@@ -174,6 +174,13 @@ public partial class MatchScreen
             AddWidget(secret);
         }
 
+        if (player.Quest is { } quest)
+        {
+            var questWidget = QuestWidget.Create(quest, player);
+            questWidget.Position = new Vector2(CenterX - 276 - player.Secrets.Count * 44, heroY - 19);
+            AddWidget(questWidget);
+        }
+
         RenderInfo(player, top);
         RenderBoard(player, top ? OpponentBoardY : MyBoardY, choosingPosition: !top && _mode == Mode.ChoosingPosition);
     }
@@ -215,6 +222,8 @@ public partial class MatchScreen
             stats += $"   Урон заклинаний +{player.SpellDamage}";
         if (player.Fatigue > 0)
             stats += $"   Усталость: {player.Fatigue}";
+        if (player.CthunAttack is { } cthunAttack)
+            stats += $"   К'Тун: {cthunAttack}/{player.CthunHealth}";
         box.AddChild(Palette.MakeLabel(stats, 16, Palette.TextDim, Palette.Condensed, outline: 2));
     }
 

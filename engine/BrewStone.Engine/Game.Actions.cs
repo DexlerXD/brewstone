@@ -61,6 +61,7 @@ public sealed partial class Game
             placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
 
         // "Whenever you play a card" resolves before the card's own effects.
+        ReflectPlay(card);
         Fire(TriggerEvent.CardPlayed, card);
         ResolvePending();
 
@@ -525,7 +526,7 @@ public sealed partial class Game
         return Phase == GamePhase.Playing;
     }
 
-    private static bool IsInPlay(Character character) => character switch
+    internal static bool IsInPlay(Character character) => character switch
     {
         Hero hero => hero.Controller.Hero == hero,
         Minion minion => minion.Controller.Board.Contains(minion),

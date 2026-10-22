@@ -323,13 +323,19 @@ public sealed class AddToHandEffect : CardReferenceEffect
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
 
+    /// <summary>The card leaves the hand at the end of the turn (Unstable Evolution).</summary>
+    public bool ThisTurnOnly { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         var card = Card(ctx);
         foreach (var player in ctx.Players(Player))
         {
             for (var i = 0; i < Count; i++)
-                ctx.Game.AddToHand(player, card);
+            {
+                if (ctx.Game.AddToHand(player, card) is { } added && ThisTurnOnly)
+                    added.ExpiresAtTurnEnd = true;
+            }
         }
     }
 }
@@ -1628,12 +1634,17 @@ public sealed class AddOneOfEffect : EffectSpec
 
     public int Count { get; init; } = 1;
 
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
     protected override void Run(EffectContext ctx)
     {
         var options = Cards.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
             .OfType<CardDefinition>().ToList();
-        for (var i = 0; i < Count && options.Count > 0; i++)
-            ctx.Game.AddToHand(ctx.Controller, ctx.Game.Rng.Pick(options));
+        foreach (var player in ctx.Players(Player))
+        {
+            for (var i = 0; i < Count && options.Count > 0; i++)
+                ctx.Game.AddToHand(player, ctx.Game.Rng.Pick(options));
+        }
     }
 
     internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)

@@ -1,8 +1,4 @@
 // Hunter cards of Standard, December 2017 (plus their tokens): behaviour only.
-//
-// Not implemented yet: UNG_920 The Marsh Queen (quests), UNG_916 Stampede (temporary player triggers),
-// ICC_828 Deathstalker Rexxar (Build-A-Beast), OG_308 Giant Sand Worm (extra attacks).
-// Simplified: the Immune from Candleshot and Gladiator's Longbow lasts from the attack until combat ends.
 {
   "set": "",
   "behaviourOnly": true,
@@ -192,6 +188,21 @@
       "battlecry": [ { "do": "recruit", "where": { "race": "beast" } } ],
       "deathrattle": [ { "do": "recruit", "where": { "race": "beast" } } ] },
     { "id": "OG_211", "name": "Call of the Wild", "type": "spell",
-      "effects": [ { "do": "summonOneOf", "cards": ["NEW1_032", "NEW1_033", "NEW1_034"], "all": true } ] }
+      "effects": [ { "do": "summonOneOf", "cards": ["NEW1_032", "NEW1_033", "NEW1_034"], "all": true } ] },
+
+    // ---------- Quest and the rest ----------
+    { "id": "UNG_920", "name": "The Marsh Queen", "type": "spell", "quest": { "goal": 7, "reward": "UNG_920t1" },
+      "triggers": [ { "on": "minionPlayed", "scope": "friendlyMinion", "where": { "cost": 1 }, "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_920t1", "name": "Queen Carnassa", "type": "minion", "battlecry": [ { "do": "shuffleIntoDeck", "card": "UNG_920t2", "count": 15 } ] },
+    { "id": "UNG_920t2", "name": "Carnassa's Brood", "type": "minion", "battlecry": [ { "do": "draw" } ] },
+    { "id": "UNG_916", "name": "Stampede", "type": "spell",
+      "effects": [ { "do": "thisTurn", "trigger": { "on": "minionPlayed", "scope": "friendlyMinion", "where": { "race": "beast" },
+                                                     "effects": [ { "do": "addRandomToHand", "where": { "type": "minion", "race": "beast" } } ] } } ] },
+    { "id": "ICC_828", "name": "Deathstalker Rexxar", "type": "hero", "heroPower": "ICC_828p",
+      "battlecry": [ { "do": "damage", "amount": 2, "to": "enemyMinions" } ] },
+    { "id": "ICC_828p", "name": "Build-A-Beast", "type": "heroPower", "effects": [ { "do": "script", "name": "buildABeast" } ] },
+    { "id": "OG_308", "name": "Giant Sand Worm", "type": "minion",
+      "triggers": [ { "on": "afterAttack", "scope": "self",
+                      "effects": [ { "do": "extraAttack", "if": { "all": [ "attackedMinion", "defenderDied", "selfAlive" ] } } ] } ] }
   ]
 }

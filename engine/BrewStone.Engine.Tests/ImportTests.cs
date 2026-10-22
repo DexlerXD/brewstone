@@ -20,7 +20,7 @@ public class ConverterTests
     {
         var result = Convert();
 
-        Assert.Equal(14, result.Converted);
+        Assert.Equal(15, result.Converted);
         Assert.Equal(1, result.Skipped["enchantment"]);
         Assert.Equal(1, result.Skipped["minion without health/durability"]);
     }
@@ -72,7 +72,8 @@ public class ConverterTests
         Assert.Contains(senjin, report.Added);
 
         Assert.True(cards.Get("EX1_029").IsImplemented);   // has a deathrattle, and we have behaviour for it
-        Assert.False(cards.Get("CFM_621").IsImplemented);  // a battlecry we have no behaviour for
+        Assert.True(cards.Get("CFM_621").IsImplemented);   // a battlecry with behaviour
+        Assert.False(cards.Get("EX1_560").IsImplemented);  // text we have no behaviour for
         Assert.False(cards.Get("EX1_284").IsImplemented);  // spell damage AND a battlecry: not vanilla
     }
 
@@ -202,9 +203,9 @@ public class ConverterTests
         var cards = TestCards.On(LoadSample(out _));
 
         var error = Assert.Throws<ArgumentException>(() =>
-            TestGame.Start(firstDeck: new[] { cards.Get("CFM_621") }, cards: cards));
+            TestGame.Start(firstDeck: new[] { cards.Get("EX1_560") }, cards: cards));
 
-        Assert.Contains("Sample Alchemist", error.Message);
+        Assert.Contains("Sample Timekeeper", error.Message);
     }
 }
 
@@ -250,7 +251,7 @@ public class DeckTests
         var deck = Enumerable.Repeat(cards.Get("CS2_029"), 3)          // 3 copies
             .Append(cards.Get("CS2_112"))                               // a Warrior weapon
             .Append(cards.Get("EX1_029"))                               // fine
-            .Concat(Enumerable.Repeat(cards.Get("CFM_621"), 2))         // 2 copies of a legendary
+            .Concat(Enumerable.Repeat(cards.Get("EX1_560"), 2))         // 2 copies of an unimplemented legendary
             .Concat(Enumerable.Repeat(cards.Get("CS2_179"), 2))
             .ToList();
 
@@ -259,9 +260,9 @@ public class DeckTests
         Assert.Contains(problems, p => p.Contains("needs 30 cards"));
         Assert.Contains(problems, p => p.Contains("Sample Blast: 3 copies"));
         Assert.Contains(problems, p => p.Contains("Sample Axe is a Warrior card"));
-        Assert.Contains(problems, p => p.Contains("Sample Alchemist isn't implemented"));
+        Assert.Contains(problems, p => p.Contains("Sample Timekeeper isn't implemented"));
         Assert.DoesNotContain(problems, p => p.Contains("Sample Gnome"));
-        Assert.Contains(problems, p => p.Contains("Sample Alchemist: 2 copies, at most 1"));
+        Assert.Contains(problems, p => p.Contains("Sample Timekeeper: 2 copies, at most 1"));
         Assert.DoesNotContain(problems, p => p.Contains("Sample Wall"));
     }
 

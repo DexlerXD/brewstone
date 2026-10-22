@@ -313,12 +313,7 @@ public sealed partial class Game
             return null;
 
         var card = Rng.Pick(player.Hand);
-        player.Hand.Remove(card);
-        player.Discarded.Add(card.Definition);
-        Raise(new CardDiscarded(player.Index, card.Id, card.Definition.Id));
-
-        Enqueue("onDiscard", card, player, card.Definition.OnDiscard, card, position: null);
-        Fire(TriggerEvent.Discarded, card);
+        DiscardCard(card);
         return card;
     }
 

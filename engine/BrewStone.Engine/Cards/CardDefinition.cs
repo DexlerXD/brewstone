@@ -217,6 +217,12 @@ public sealed class TriggerSpec
     /// <summary>Only when the cause matches ("whenever your spells deal damage": { "type": "spell" }).</summary>
     public Filter? CauseWhere { get; init; }
 
+    /// <summary>
+    /// Checked when the event happens, before the trigger is queued: a Secret whose "if" fails
+    /// stays hidden (Spellbender only for spells cast on minions).
+    /// </summary>
+    public Condition? If { get; init; }
+
     /// <summary>The trigger works while the minion is dormant, and only then (Sherazin's seed, Nether Portal).</summary>
     public bool WhileDormant { get; init; }
 
@@ -395,4 +401,7 @@ public sealed class CostAuraSpec
 
     /// <summary>The cards cost exactly this (Cloaked Huntress: your Secrets cost (0)).</summary>
     public int? SetTo { get; init; }
+
+    /// <summary>Only until the player plays a matching card this turn (Pint-Sized Summoner).</summary>
+    public bool FirstEachTurn { get; init; }
 }

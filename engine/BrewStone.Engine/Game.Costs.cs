@@ -40,6 +40,9 @@ public sealed partial class Game
                 if (!AffectsPlayer(aura.Player, minion.Controller, owner)
                     || (aura.Where is { } filter && !filter.Matches(definition)))
                     continue;
+                if (aura.FirstEachTurn
+                    && (owner != CurrentPlayer || owner.CardsPlayedThisTurn.Any(c => aura.Where is null || aura.Where.Matches(c))))
+                    continue;
 
                 if (aura.SetTo is { } fixedCost)
                 {

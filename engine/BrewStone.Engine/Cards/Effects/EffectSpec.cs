@@ -148,13 +148,19 @@ public static class CardScripts
             ["geosculptorYip"] = BuiltInScripts.GeosculptorYip,
         };
 
+    static CardScripts()
+    {
+        foreach (var (name, script) in BuiltInScripts.Rare)
+            Scripts[name] = script;
+    }
+
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
 
     public static bool TryGet(string name, out Action<EffectContext>? script) =>
         Scripts.TryGetValue(name, out script);
 }
 
-internal static class BuiltInScripts
+internal static partial class BuiltInScripts
 {
     private static readonly string[] BasicTotems = { "CS2_050", "CS2_051", "NEW1_009", "CS2_052" };
 

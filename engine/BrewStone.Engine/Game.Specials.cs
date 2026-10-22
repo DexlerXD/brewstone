@@ -152,7 +152,14 @@ public sealed partial class Game
     /// into play if they can. Counts as casting a spell for "whenever you cast a spell".
     /// </summary>
     /// <param name="card">An existing card to cast (from the deck); a new one is made if null.</param>
-    public void CastSpellRandomly(Player player, CardDefinition spell, Card? card = null)
+    public void CastSpellRandomly(Player player, CardDefinition spell, Card? card = null) =>
+        CastSpell(player, spell, card, forcedTarget: null);
+
+    /// <summary>
+    /// Casts a spell from an effect. With <paramref name="forcedTarget"/> it goes there if it can
+    /// target it (The Voraxx, Lynessa Sunsorrow); otherwise the target is random.
+    /// </summary>
+    public void CastSpell(Player player, CardDefinition spell, Card? card, Character? forcedTarget)
     {
         if (Phase != GamePhase.Playing || spell.Type != CardType.Spell)
             return;
@@ -187,6 +194,13 @@ public sealed partial class Game
         if (takesTarget)
         {
             var targets = GetValidTargets(played, player);
+            if (forcedTarget is not null)
+            {
+                if (!targets.Contains(forcedTarget))
+                    return; // Lynessa: spells that can't target her now do nothing.
+                targets = new[] { forcedTarget };
+            }
+
             if (targets.Count == 0)
             {
                 Raise(new SpellCastByEffect(player.Index, card.Id, spell.Id, null));
@@ -231,6 +245,59 @@ public sealed partial class Game
         Fire(TriggerEvent.AfterSpellCast, card);
     }
 
+    /// <summary>Puts a card that was already taken out of the hand or deck onto the board.</summary>
+    public Minion? SummonCard(Card card, int? position = null)
+    {
+        var player = card.Owner;
+        if (player.IsBoardFull || card.Definition.Type != CardType.Minion)
+            return null;
+
+        return SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count));
+    }
+
+    /// <summary>Discards a specific card from the hand (Furnacefire Colossus).</summary>
+    public void DiscardCard(Card card)
+    {
+        var player = card.Owner;
+        if (!player.Hand.Remove(card))
+            return;
+
+        player.Discarded.Add(card.Definition);
+        Raise(new CardDiscarded(player.Index, card.Id, card.Definition.Id));
+        RefreshAuras(); // Blood-Queen Lana'thel counts discards
+        Enqueue("onDiscard", card, player, card.Definition.OnDiscard, card, position: null);
+        Fire(TriggerEvent.Discarded, card);
+    }
+
+    /// <summary>Takes a minion off the board and shuffles a fresh copy into its controller's deck.</summary>
+    public Card? ShuffleMinionIntoDeck(Minion minion)
+    {
+        var player = minion.Controller;
+        if (!player.Board.Contains(minion))
+            return null;
+
+        RemoveFromBoard(minion);
+        return ShuffleCardIntoDeck(player, minion.Definition);
+    }
+
+    /// <summary>Takes a card out of the deck without drawing it (Grand Archivist, Army of the Dead).</summary>
+    public bool RemoveFromDeck(Card card) => card.Owner.Deck.Remove(card);
+
+    /// <summary>King Togwaggle: the players swap decks; the cards change owner.</summary>
+    public void SwapDecks()
+    {
+        var (first, second) = (Players[0], Players[1]);
+        var firstDeck = first.Deck.ToList();
+        var secondDeck = second.Deck.ToList();
+        first.Deck.Clear();
+        second.Deck.Clear();
+        foreach (var card in secondDeck)
+            first.Deck.Add(card.MoveTo(first));
+        foreach (var card in firstDeck)
+            second.Deck.Add(card.MoveTo(second));
+        Raise(new DecksSwapped());
+    }
+
     /// <summary>Resolves what's pending and removes the dead, in the middle of an effect (between Yogg-Saron's spells).</summary>
     internal void SettleNow() => Settle();
 
@@ -267,6 +334,18 @@ public sealed partial class Game
 
             if (TransformInHand(card, Rng.Pick(pool)) is { } shifted)
                 shifted.ShiftsInto = filter;
+        }
+    }
+
+    /// <summary>Shadow Reflection: cards that reflect plays become a copy of the card just played.</summary>
+    private void ReflectPlay(Card played)
+    {
+        foreach (var card in played.Owner.Hand.Where(c => c.ReflectsPlays && c != played).ToList())
+        {
+            if (TransformInHand(card, played.Definition) is not { } copy)
+                continue;
+            copy.ExpiresAtTurnEnd = card.ExpiresAtTurnEnd;
+            copy.ReflectsPlays = true;
         }
     }
 

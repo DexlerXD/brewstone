@@ -1,8 +1,4 @@
 // Mage cards of Standard, December 2017 (plus their tokens): behaviour only.
-//
-// Not implemented yet: UNG_028 Open the Waygate (quests), LOOT_104 Shifting Scroll, LOOT_170 Raven Familiar,
-// ICC_068 Ice Walker, tt_010 Spellbender, LOOT_537 Leyline Manipulator, LOOT_106 Deck of Wonders,
-// OG_087 Servant of Yogg-Saron (random spells), OG_303 Cult Sorcerer (C'Thun).
 {
   "set": "",
   "behaviourOnly": true,
@@ -160,6 +156,25 @@
         { "do": "summon", "card": "ICC_833t", "if": { "all": [ "targetDied", { "target": { "type": "minion" } } ] } }
       ] },
     { "id": "EX1_279", "name": "Pyroblast", "type": "spell", "target": "anyCharacter",
-      "effects": [ { "do": "damage", "amount": 10, "to": "target" } ] }
+      "effects": [ { "do": "damage", "amount": 10, "to": "target" } ] },
+
+    // ---------- Quest, C'Thun and the rest ----------
+    { "id": "UNG_028", "name": "Open the Waygate", "type": "spell", "quest": { "goal": 6, "reward": "UNG_028t" },
+      "triggers": [ { "on": "spellCast", "effects": [ { "do": "questProgress", "if": { "not": "eventStartedInDeck" } } ] } ] },
+    { "id": "UNG_028t", "name": "Time Warp", "type": "spell", "effects": [ { "do": "extraTurn" } ] },
+    { "id": "LOOT_104", "name": "Shifting Scroll", "type": "spell", "shiftsInHand": { "type": "spell", "class": "mage" } },
+    { "id": "OG_303", "name": "Cult Sorcerer", "type": "minion",
+      "triggers": [ { "on": "afterSpellCast", "effects": [ { "do": "buffCthun", "attack": 1, "health": 1 } ] } ] },
+    { "id": "ICC_068", "name": "Ice Walker", "type": "minion", "playerAuras": ["heroPowerFreezes"] },
+    { "id": "LOOT_170", "name": "Raven Familiar", "type": "minion", "battlecry": [ { "do": "script", "name": "ravenFamiliar" } ] },
+    { "id": "tt_010", "name": "Spellbender", "type": "spell",
+      "triggers": [ { "on": "spellCast", "scope": "enemy",
+                      "if": { "all": [ { "castOn": { "type": "minion" } }, { "not": { "control": { "min": 7 } } } ] },
+                      "effects": [ { "do": "summon", "card": "tt_010a" }, { "do": "redirectSpell" } ] } ] },
+    { "id": "LOOT_537", "name": "Leyline Manipulator", "type": "minion", "battlecry": [ { "do": "script", "name": "leylineManipulator" } ] },
+    { "id": "LOOT_106", "name": "Deck of Wonders", "type": "spell", "effects": [ { "do": "shuffleIntoDeck", "card": "LOOT_106t", "count": 5 } ] },
+    { "id": "LOOT_106t", "name": "Scroll of Wonder", "type": "spell", "castWhenDrawn": true,
+      "effects": [ { "do": "castRandomSpell" }, { "do": "draw" } ] },
+    { "id": "OG_087", "name": "Servant of Yogg-Saron", "type": "minion", "battlecry": [ { "do": "castRandomSpell", "where": { "maxCost": 5 } } ] }
   ]
 }

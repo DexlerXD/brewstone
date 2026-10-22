@@ -25,7 +25,7 @@ public sealed class Card : Entity
 {
     public CardDefinition Definition { get; }
 
-    public Player Owner { get; }
+    public Player Owner { get; private set; }
 
     /// <summary>Printed cost. The current cost (with modifiers) is <see cref="Game.GetCost"/>.</summary>
     public int Cost => Definition.Cost;
@@ -56,6 +56,12 @@ public sealed class Card : Entity
     /// <summary>Deathrattles the card will give its minion (Val'anyr: "when it dies, reequip this").</summary>
     public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
 
+    /// <summary>Shadow Reflection: becomes a copy of each card its owner plays (and keeps doing so).</summary>
+    public bool ReflectsPlays { get; internal set; }
+
+    /// <summary>Counters for scripts (The Caverns Below: minions played per name).</summary>
+    internal Dictionary<string, int> Counts { get; } = new();
+
     /// <summary>The card leaves the hand at the end of the turn (Unstable Evolution's copy, Shadow Reflection).</summary>
     public bool ExpiresAtTurnEnd { get; internal set; }
 
@@ -66,6 +72,13 @@ public sealed class Card : Entity
     {
         Definition = definition;
         Owner = owner;
+    }
+
+    /// <summary>The card now belongs to another player (King Togwaggle swapped the decks).</summary>
+    internal Card MoveTo(Player owner)
+    {
+        Owner = owner;
+        return this;
     }
 
     public override string ToString() => $"#{Id} {Definition}";
@@ -206,6 +219,9 @@ public sealed class Minion : Character
     /// <summary>Cards this minion "remembers" (Carnivorous Cube: the minion it destroyed).</summary>
     public List<CardDefinition> Remembered { get; } = new();
 
+    /// <summary>Whose minions the remembered ones were (Moat Lurker resummons them for their owner).</summary>
+    internal List<Player> RememberedOwners { get; } = new();
+
     /// <summary>
     /// Global summon order. Used to resolve simultaneous events
     /// (deaths, triggers) in the order Hearthstone does.
@@ -301,6 +317,9 @@ public sealed class Minion : Character
 public sealed class Weapon : Entity
 {
     public CardDefinition Definition { get; }
+
+    /// <summary>Minions this weapon killed (Frostmourne).</summary>
+    public List<CardDefinition> Remembered { get; } = new();
 
     public Player Owner { get; }
 

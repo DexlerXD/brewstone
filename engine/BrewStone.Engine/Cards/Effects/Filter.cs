@@ -51,6 +51,15 @@ public sealed class Filter
 
     public bool? HasOverload { get; init; }
 
+    /// <summary>Not this card (Ysera Awakens: "except Ysera").</summary>
+    public string? NotId { get; init; }
+
+    /// <summary>A minion with a Battlecry (Blubber Baron).</summary>
+    public bool? HasBattlecry { get; init; }
+
+    /// <summary>From this set ("UNGORO": a sealed Un'Goro pack).</summary>
+    public string? Set { get; init; }
+
     public bool Matches(Character character)
     {
         var minion = character as Minion;
@@ -69,7 +78,10 @@ public sealed class Filter
                && (Damaged is null || character.IsDamaged == Damaged)
                && (Frozen is null || character.IsFrozen == Frozen)
                && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle)
-               && (HasOverload is null || (definition?.Overload > 0) == HasOverload);
+               && (HasOverload is null || (definition?.Overload > 0) == HasOverload)
+               && (Set is null || definition?.Set == Set)
+               && (NotId is null || definition?.Id != NotId)
+               && (HasBattlecry is null || (definition?.OnPlay.Count > 0) == HasBattlecry);
     }
 
     public bool Matches(CardDefinition card)
@@ -86,7 +98,10 @@ public sealed class Filter
                && (Keywords == Keyword.None || card.HasKeyword(Keywords))
                && (Damaged is null || Damaged == false)
                && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle)
-               && (HasOverload is null || (card.Overload > 0) == HasOverload);
+               && (HasOverload is null || (card.Overload > 0) == HasOverload)
+               && (Set is null || card.Set == Set)
+               && (NotId is null || card.Id != NotId)
+               && (HasBattlecry is null || (card.Type == CardType.Minion && card.OnPlay.Count > 0) == HasBattlecry);
     }
 
     private bool MatchesRace(Race race)

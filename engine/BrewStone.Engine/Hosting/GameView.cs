@@ -350,6 +350,12 @@ public sealed record HeroPowerView
 
     public required bool Usable { get; init; }
 
+    /// <summary>A passive Hero Power works by itself and is never used (Death's Shadow).</summary>
+    public bool Passive { get; init; }
+
+    /// <summary>Hero Powers are disabled right now (Mindbreaker).</summary>
+    public bool Disabled { get; init; }
+
     public IReadOnlyList<PlayOption> Options { get; init; } = Array.Empty<PlayOption>();
 
     public Targeting Targeting { get; init; } = Targeting.None;
@@ -377,6 +383,8 @@ public sealed record HeroPowerView
             Usable = canUse && (options.Count > 0 ? options.Any(o => o.Playable) : targeting.IsPossible),
             Options = options,
             Targeting = targeting,
+            Passive = Game.IsPassive(power),
+            Disabled = game.HasFlag(player, PlayerFlag.HeroPowersDisabled),
         };
     }
 }

@@ -1,9 +1,4 @@
 // Paladin cards of Standard, December 2017 (plus their tokens): behaviour only.
-//
-// Not implemented yet: UNG_954 The Last Kaleidosaur (quests), EX1_132 Eye for an Eye and ICC_245 Blackguard
-// (damage/heal amounts in triggers), EX1_363 Blessing of Wisdom, LOOT_091 Lesser Pearl Spellstone,
-// UNG_953 Primalfin Champion, LOOT_216 Lynessa Sunsorrow (spells cast on minions), LOOT_286 Unidentified Maul,
-// LOOT_500 Val'anyr, KAR_057 Ivory Knight.
 {
   "set": "",
   "behaviourOnly": true,
@@ -154,6 +149,35 @@
     { "id": "ICC_829", "name": "Uther of the Ebon Blade", "type": "hero", "heroPower": "ICC_829p",
       "battlecry": [ { "do": "equipWeapon", "card": "ICC_829t" } ] },
     { "id": "ICC_829p", "name": "The Four Horsemen", "type": "heroPower",
-      "effects": [ { "do": "script", "name": "fourHorsemen" } ] }
+      "effects": [ { "do": "script", "name": "fourHorsemen" } ] },
+
+    // ---------- Quest and the rest ----------
+    { "id": "UNG_954", "name": "The Last Kaleidosaur", "type": "spell", "quest": { "goal": 6, "reward": "UNG_954t1" },
+      "triggers": [ { "on": "afterSpellCast", "if": { "castOn": { "type": "minion", "friendly": true } }, "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_954t1", "name": "Galvadon", "type": "minion", "battlecry": [ { "do": "adapt", "times": 5 } ] },
+    { "id": "EX1_363", "name": "Blessing of Wisdom", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "giveTrigger", "to": "target", "trigger": { "on": "attack", "scope": "self", "effects": [ { "do": "draw" } ] } } ] },
+    { "id": "EX1_132", "name": "Eye for an Eye", "type": "spell",
+      "triggers": [ { "on": "damageTaken", "scope": "friendlyHero", "effects": [ { "do": "damage", "amountFrom": "eventAmount", "to": "enemyHero" } ] } ] },
+    { "id": "LOOT_091", "name": "Lesser Pearl Spellstone", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_091t" } ],
+      "handTriggers": [ { "on": "healed", "scope": "any", "by": "friendly",
+                          "effects": [ { "do": "transformInHand", "card": "LOOT_091t1", "after": 3, "byAmount": true } ] } ] },
+    { "id": "LOOT_091t1", "name": "Pearl Spellstone", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_091t1t" } ],
+      "handTriggers": [ { "on": "healed", "scope": "any", "by": "friendly",
+                          "effects": [ { "do": "transformInHand", "card": "LOOT_091t2", "after": 3, "byAmount": true } ] } ] },
+    { "id": "LOOT_091t2", "name": "Greater Pearl Spellstone", "type": "spell", "effects": [ { "do": "summon", "card": "LOOT_091t2t" } ] },
+    { "id": "UNG_953", "name": "Primalfin Champion", "type": "minion", "deathrattle": [ { "do": "script", "name": "primalfinChampion" } ] },
+    { "id": "LOOT_286", "name": "Unidentified Maul", "type": "weapon", "identifyInHand": ["LOOT_286t1", "LOOT_286t2", "LOOT_286t3", "LOOT_286t4"] },
+    { "id": "LOOT_286t1", "name": "Champion's Maul", "type": "weapon", "battlecry": [ { "do": "summon", "card": "CS2_101t", "count": 2 } ] },
+    { "id": "LOOT_286t2", "name": "Sacred Maul", "type": "weapon", "battlecry": [ { "do": "giveKeywords", "keywords": ["taunt"], "to": "friendlyMinions" } ] },
+    { "id": "LOOT_286t3", "name": "Blessed Maul", "type": "weapon", "battlecry": [ { "do": "buff", "attack": 1, "to": "friendlyMinions" } ] },
+    { "id": "LOOT_286t4", "name": "Purifier's Maul", "type": "weapon", "battlecry": [ { "do": "giveKeywords", "keywords": ["divineShield"], "to": "friendlyMinions" } ] },
+    { "id": "ICC_245", "name": "Blackguard", "type": "minion",
+      "triggers": [ { "on": "healed", "scope": "friendlyHero", "effects": [ { "do": "damage", "amountFrom": "eventAmount", "to": "randomEnemyMinion" } ] } ] },
+    { "id": "KAR_057", "name": "Ivory Knight", "type": "minion", "battlecry": [ { "do": "script", "name": "ivoryKnight" } ] },
+    { "id": "LOOT_500", "name": "Val'anyr", "type": "weapon", "deathrattle": [ { "do": "script", "name": "valanyr" } ] },
+    { "id": "LOOT_216", "name": "Lynessa Sunsorrow", "type": "minion", "battlecry": [ { "do": "script", "name": "lynessa" } ] }
   ]
 }

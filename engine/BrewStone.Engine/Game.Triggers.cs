@@ -50,7 +50,12 @@ public sealed partial class Game
                 _ => true,
             }))
             && (!trigger.ByThis || IsSameSource(cause, owner))
-            && (trigger.CauseWhere is null || (cause is not null && SubjectMatches(trigger.CauseWhere, cause)));
+            && (trigger.CauseWhere is null || (cause is not null && SubjectMatches(trigger.CauseWhere, cause)))
+            && (trigger.If is null || trigger.If.IsMet(new EffectContext(this, ownerPlayer, owner, Target: null)
+            {
+                EventSubject = subject,
+                EventAmount = amount,
+            }));
 
         void Queue(string kind, Entity source, Player controller, TriggerSpec trigger, int times = 1)
         {
