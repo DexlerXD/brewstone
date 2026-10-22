@@ -21,10 +21,11 @@ public sealed class DamageEffect : EffectSpec
     {
         var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
                      + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        var multiplier = ctx.Game.SpellMultiplier(ctx);
         foreach (var target in Selectors.Resolve(To, ctx).ToList())
         {
             var dealt = AmountMax is { } max ? amount + ctx.Game.Rng.Next(max - Amount + 1) : amount;
-            ctx.Game.DealDamage(ctx.Source, target, dealt, ctx.DamageKeywords);
+            ctx.Game.DealDamage(ctx.Source, target, dealt * multiplier, ctx.DamageKeywords);
         }
     }
 
@@ -47,11 +48,15 @@ public sealed class SplitDamageEffect : EffectSpec
     /// </summary>
     public int? Each { get; init; }
 
+    /// <summary>"amountFrom": "selfAttack" — as many missiles as the source's attack (C'Thun); no Spell Damage.</summary>
+    public AmountSource? AmountFrom { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var spellDamage = ctx.IsSpell ? ctx.Controller.SpellDamage : 0;
-        var missiles = Each is null ? Amount + spellDamage : Amount;
-        var damage = Each is { } each ? each + spellDamage : 1;
+        var spellDamage = ctx.IsSpell && AmountFrom is null ? ctx.Controller.SpellDamage : 0;
+        var amount = AmountFrom is { } from ? Amounts.Of(from, ctx) : Amount;
+        var missiles = Each is null ? amount + spellDamage : amount;
+        var damage = (Each is { } each ? each + spellDamage : 1) * ctx.Game.SpellMultiplier(ctx);
         for (var i = 0; i < missiles; i++)
         {
             var candidates = Selectors.Resolve(Among, ctx).Where(c => !c.IsMortallyWounded).ToList();
@@ -75,10 +80,14 @@ public sealed class HealEffect : EffectSpec
     /// <summary>Multiply by a count: {"per": "enemyMinions"} (Cult Apothecary).</summary>
     public CostCounter Per { get; init; } = CostCounter.None;
 
+    /// <summary>{"amountFrom": "eventAmount"} — as much as the event (Hallazeal: the damage dealt).</summary>
+    public AmountSource? AmountFrom { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
-        var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source);
-        foreach (var target in Selectors.Resolve(To, ctx))
+        var amount = (AmountFrom is { } from ? Amounts.Of(from, ctx) : Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source))
+                     * ctx.Game.SpellMultiplier(ctx);
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
             ctx.Game.Heal(ctx.Source, target, amount);
     }
 
@@ -252,16 +261,9 @@ public sealed class GainArmorEffect : EffectSpec
 
     protected override void Run(EffectContext ctx)
     {
-        var amount = AmountFrom switch
-        {
-            AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
-            AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
-            AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
-            AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
-            AmountSource.EventCost => (ctx.EventSubject as Card)?.Definition.Cost ?? 0,
-            AmountSource.Armor => ctx.Controller.Hero.Armor,
-            _ => Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source),
-        };
+        var amount = AmountFrom is { } from
+            ? Amounts.Of(from, ctx)
+            : Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source);
 
         foreach (var player in ctx.Players(Player))
             ctx.Game.GainArmor(player, amount);
@@ -648,17 +650,9 @@ public sealed class DamageFromAttackEffect : EffectSpec
 
     protected override void Run(EffectContext ctx)
     {
-        var amount = From switch
-        {
-            AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
-            AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
-            AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
-            AmountSource.Armor => ctx.Controller.Hero.Armor,
-            AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
-            _ => 0,
-        };
+        var amount = Amounts.Of(From, ctx) * ctx.Game.SpellMultiplier(ctx);
 
-        foreach (var target in Selectors.Resolve(To, ctx))
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
             ctx.Game.DealDamage(ctx.Source, target, amount, ctx.DamageKeywords);
     }
 
@@ -682,6 +676,29 @@ public enum AmountSource
 
     /// <summary>Your hero's armor (Shield Slam).</summary>
     Armor,
+
+    /// <summary>How much damage, healing or armor the triggering event was about (Eye for an Eye).</summary>
+    EventAmount,
+
+    /// <summary>The attack of the minion the event happened to.</summary>
+    EventSubjectAttack,
+}
+
+/// <summary>Reads an <see cref="AmountSource"/> in an effect's context.</summary>
+internal static class Amounts
+{
+    public static int Of(AmountSource source, EffectContext ctx) => source switch
+    {
+        AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
+        AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
+        AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
+        AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
+        AmountSource.EventCost => (ctx.EventSubject as Card)?.Definition.Cost ?? 0,
+        AmountSource.Armor => ctx.Controller.Hero.Armor,
+        AmountSource.EventAmount => ctx.EventAmount ?? 0,
+        AmountSource.EventSubjectAttack => (ctx.EventSubject as Character)?.Attack ?? 0,
+        _ => 0,
+    };
 }
 
 /// <summary>
@@ -885,12 +902,17 @@ public sealed class TransformInHandEffect : CardReferenceEffect
     /// <summary>Count the Overload of the played card instead of 1 (Sapphire Spellstone).</summary>
     public bool ByOverload { get; init; }
 
+    /// <summary>Count the event's amount: armor gained, health restored (Jasper and Pearl Spellstones).</summary>
+    public bool ByAmount { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Source is not Card card || !card.Owner.Hand.Contains(card))
             return;
 
-        card.Progress += ByOverload ? (ctx.EventSubject as Card)?.Definition.Overload ?? 0 : 1;
+        card.Progress += ByOverload ? (ctx.EventSubject as Card)?.Definition.Overload ?? 0
+            : ByAmount ? ctx.EventAmount ?? 0
+            : 1;
         if (card.Progress >= After)
             ctx.Game.TransformInHand(card, Card(ctx));
     }
@@ -943,6 +965,9 @@ public sealed class DiscoverEffect : EffectSpec
 
     /// <summary>Summon the discovered minion instead of adding it to your hand (Free From Amber).</summary>
     public bool Summon { get; init; }
+
+    /// <summary>Cast the discovered spell with random targets (Tortollan Primalist, The Runespear).</summary>
+    public bool Cast { get; init; }
 
     public const int OptionCount = 3;
 
@@ -997,6 +1022,12 @@ public sealed class DiscoverEffect : EffectSpec
 
     private void Deliver(EffectContext ctx, CardDefinition pick)
     {
+        if (Cast && pick.Type == CardType.Spell)
+        {
+            ctx.Game.CastSpellRandomly(ctx.Controller, pick);
+            return;
+        }
+
         if (Summon && pick.Type == CardType.Minion)
         {
             ctx.Game.Summon(ctx.Controller, pick);
@@ -1625,11 +1656,14 @@ public sealed class TransformRandomEffect : EffectSpec
 
     public int CostChange { get; init; }
 
+    /// <summary>Into a minion of exactly this cost (Lotus Illusionist: 6).</summary>
+    public int? Cost { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
         {
-            var cost = Math.Max(0, minion.Definition.Cost + CostChange);
+            var cost = Cost ?? Math.Max(0, minion.Definition.Cost + CostChange);
             var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
             if (pool.Count > 0)
                 ctx.Game.Transform(minion, ctx.Game.Rng.Pick(pool));

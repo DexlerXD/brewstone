@@ -7,7 +7,8 @@ internal static class Selectors
     /// <summary>Resolves a selector with its optional filter and random pick.</summary>
     public static IReadOnlyList<Character> Resolve(SelectorSpec spec, EffectContext ctx)
     {
-        IEnumerable<Character> result = Resolve(spec.From, ctx);
+        // Dormant minions are out of reach of every effect.
+        IEnumerable<Character> result = Resolve(spec.From, ctx).Where(c => c is not Minion { IsDormant: true });
 
         if (spec.Where is { } filter)
             result = result.Where(filter.Matches);

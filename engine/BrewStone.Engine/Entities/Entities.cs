@@ -47,6 +47,21 @@ public sealed class Card : Entity
     /// <summary>Set by Counterspell: the spell is cast but does nothing.</summary>
     public bool IsCountered { get; internal set; }
 
+    /// <summary>For a spell: the character it was cast on (Voraxx, The Last Kaleidosaur, Spellbender).</summary>
+    public Character? CastOn { get; internal set; }
+
+    /// <summary>The card was in its owner's deck when the game began (Open the Waygate, Leyline Manipulator).</summary>
+    public bool StartedInDeck { get; internal set; }
+
+    /// <summary>Deathrattles the card will give its minion (Val'anyr: "when it dies, reequip this").</summary>
+    public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
+
+    /// <summary>The card leaves the hand at the end of the turn (Unstable Evolution's copy, Shadow Reflection).</summary>
+    public bool ExpiresAtTurnEnd { get; internal set; }
+
+    /// <summary>Keeps turning into a random card like this at the start of its owner's turns (Shifter Zerus).</summary>
+    public Cards.Effects.Filter? ShiftsInto { get; internal set; }
+
     internal Card(int id, CardDefinition definition, Player owner) : base(id)
     {
         Definition = definition;
@@ -144,13 +159,18 @@ public sealed class Hero : Character
 
     public override bool HasTaunt => false;
 
-    public override bool HasStealth => false;
+    /// <summary>Stealth until the owner's next turn (Valeera the Hollow).</summary>
+    public bool IsStealthed { get; internal set; }
+
+    public override bool HasStealth => IsStealthed;
 
     /// <summary>Hero attack = weapon attack + this-turn bonuses (Claw, Shapeshift).</summary>
     public override int Attack =>
         Math.Max(0, (Controller.Weapon?.Attack ?? 0) + BuffAttack + TemporaryAttack);
 
-    public override int MaxAttacksPerTurn => Controller.Weapon?.HasKeyword(Keyword.Windfury) == true ? 2 : 1;
+    public override int MaxAttacksPerTurn =>
+        Controller.Weapon?.Definition.UnlimitedAttacks == true ? int.MaxValue
+        : Controller.Weapon?.HasKeyword(Keyword.Windfury) == true ? 2 : 1;
 
     internal Hero(int id, Player controller, CardDefinition definition) : base(id, controller)
     {
@@ -202,16 +222,42 @@ public sealed class Minion : Character
 
     public override bool CanAttack =>
         base.CanAttack
+        && !IsDormant
         && !HasKeyword(Keyword.CantAttack)
-        && (!IsSummoningSick || HasKeyword(Keyword.Charge));
+        && (!IsSummoningSick || HasKeyword(Keyword.Charge))
+        && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0);
 
-    public int SpellDamage => IsSilenced ? 0 : Definition.SpellDamage;
+    /// <summary>Lightspawn: attack always equals health.</summary>
+    public override int Attack =>
+        !IsSilenced && Definition.AttackEqualsHealth ? Math.Max(0, Health) : base.Attack;
+
+    /// <summary>Spell Damage given by other cards (Tuskarr Fisherman, Ancient Mage).</summary>
+    public int BonusSpellDamage { get; internal set; }
+
+    public int SpellDamage => IsSilenced || IsDormant ? 0 : Definition.SpellDamage + BonusSpellDamage;
+
+    /// <summary>
+    /// Dormant (The Darkness, Sherazin's seed) or permanent (Nether Portal): in a board slot,
+    /// but can't attack, be attacked, targeted or affected; only "whileDormant" triggers work.
+    /// </summary>
+    public bool IsDormant { get; internal set; }
+
+    /// <summary>Triggers given by other cards, working for whoever gave them (Blessing of Wisdom).</summary>
+    public List<(TriggerSpec Trigger, Player Owner)> ExtraTriggers { get; } = new();
+
+    /// <summary>Spells its controller cast on this minion (Primalfin Champion).</summary>
+    public List<CardDefinition> SpellsCastOnThis { get; } = new();
+
+    /// <summary>Embrace Darkness: this player takes control at the start of their turn.</summary>
+    public Player? StolenAtTurnStartBy { get; internal set; }
 
     public IReadOnlyList<TriggerSpec> Triggers =>
-        IsSilenced ? Array.Empty<TriggerSpec>() : Definition.Triggers;
+        IsSilenced ? Array.Empty<TriggerSpec>()
+        : IsDormant ? Definition.Triggers.Where(t => t.WhileDormant).ToList()
+        : Definition.Triggers.Where(t => !t.WhileDormant).ToList();
 
     public IReadOnlyList<AuraSpec> Auras =>
-        IsSilenced ? Array.Empty<AuraSpec>() : Definition.Auras;
+        IsSilenced || IsDormant ? Array.Empty<AuraSpec>() : Definition.Auras;
 
     /// <summary>Deathrattles given by other effects (Living Spores, Ancestral Spirit). Silence removes them.</summary>
     public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
@@ -258,7 +304,18 @@ public sealed class Weapon : Entity
 
     public Player Owner { get; }
 
-    public int Attack { get; internal set; }
+    /// <summary>Attack without auras; changed by buffs (Deadly Poison).</summary>
+    public int BaseAttack { get; internal set; }
+
+    /// <summary>Bonus from auras, recalculated by the game (Spiteful Smith, Spirit Claws, Bladed Gauntlet).</summary>
+    public int AuraAttack { get; internal set; }
+
+    /// <summary>Current attack. Setting it changes the base attack and keeps the aura bonus.</summary>
+    public int Attack
+    {
+        get => Math.Max(0, BaseAttack + AuraAttack);
+        internal set => BaseAttack = value - AuraAttack;
+    }
 
     public int Durability { get; internal set; }
 
@@ -268,7 +325,7 @@ public sealed class Weapon : Entity
     {
         Definition = definition;
         Owner = owner;
-        Attack = definition.Attack;
+        BaseAttack = definition.Attack;
         Durability = definition.Durability;
     }
 

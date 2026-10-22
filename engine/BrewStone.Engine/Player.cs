@@ -94,6 +94,52 @@ public sealed class Player
     /// <summary>Jade Golems summoned so far; the next one is one bigger.</summary>
     public int JadeGolems { get; internal set; }
 
+    /// <summary>Bonuses for C'Thun "wherever it is": they apply to every C'Thun of this player.</summary>
+    public int CthunAttack { get; internal set; }
+
+    public int CthunHealth { get; internal set; }
+
+    public bool CthunTaunt { get; internal set; }
+
+    /// <summary>The active Quest, if any; its progress is <see cref="Card.Progress"/>.</summary>
+    public Card? Quest { get; internal set; }
+
+    /// <summary>The hero was healed this turn (Happy Ghoul).</summary>
+    public bool HeroHealedThisTurn { get; internal set; }
+
+    /// <summary>Rules that last until the end of the turn (Embrace the Shadow, Commanding Shout).</summary>
+    public HashSet<PlayerFlag> TemporaryFlags { get; } = new();
+
+    /// <summary>"This turn, whenever..." triggers (Stampede); they belong to the hero and end with the turn.</summary>
+    public List<TriggerSpec> TurnTriggers { get; } = new();
+
+    /// <summary>Turns this player takes again right after the current one (Time Warp).</summary>
+    public int ExtraTurns { get; internal set; }
+
+    /// <summary>Extra turns that start counting from this player's next turn (Temporus).</summary>
+    public int DeferredExtraTurns { get; internal set; }
+
+    /// <summary>The Hero Power costs this much for the rest of the game (Raza the Chained).</summary>
+    public int? HeroPowerCost { get; internal set; }
+
+    /// <summary>"The next spell you cast this turn costs Health instead of Mana" (Cho'gall, Bloodbloom).</summary>
+    public List<(Cards.Effects.Filter? Where, int Turn)> CostsHealth { get; } = new();
+
+    /// <summary>Weapons this player had destroyed this game (Rummaging Kobold).</summary>
+    public List<CardDefinition> DestroyedWeapons { get; } = new();
+
+    /// <summary>Spells cast on this player's own minions this game (Lynessa Sunsorrow).</summary>
+    public List<CardDefinition> SpellsCastOnOwnMinions { get; } = new();
+
+    /// <summary>The next Battlecry this turn triggers twice (Murmuring Elemental): the turn it applies to.</summary>
+    public int? DoubleBattlecryTurn { get; internal set; }
+
+    /// <summary>Crystal Core: for the rest of the game this player's minions are 5/5.</summary>
+    public bool MinionsAreFiveFive { get; internal set; }
+
+    /// <summary>The cards this player's deck started with (Curious Glimmerroot).</summary>
+    public List<CardDefinition> StartingDeck { get; } = new();
+
     public bool IsBoardFull => Board.Count >= MaxBoardSize;
 
     public bool IsHandFull => Hand.Count >= MaxHandSize;

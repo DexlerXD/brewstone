@@ -109,7 +109,10 @@ public sealed partial class Game
         player.Hero = Register(new Hero(NextId(), player, heroCard));
 
         foreach (var definition in setup.Deck)
-            player.Deck.Add(Register(new Card(NextId(), definition, player)));
+        {
+            player.Deck.Add(Register(new Card(NextId(), definition, player) { StartedInDeck = true }));
+            player.StartingDeck.Add(definition);
+        }
 
         return player;
     }
@@ -127,6 +130,14 @@ public sealed partial class Game
         Raise(new GameStarted(CurrentPlayer.Index, Seed));
 
         var (first, second) = (Players[0], Players[1]);
+
+        // "When the game starts" (Prince Malchezaar).
+        foreach (var player in Players)
+        {
+            foreach (var card in player.Deck.Where(c => c.Definition.StartOfGame.Count > 0).ToList())
+                RunEffects(card.Definition.StartOfGame, new EffectContext(this, player, card, Target: null));
+        }
+
         for (var i = 0; i < StartingHandFirst; i++)
             DrawCard(first);
         for (var i = 0; i < StartingHandSecond; i++)
@@ -211,7 +222,7 @@ public sealed partial class Game
         };
 
         return candidates
-            .Where(c => !c.IsMortallyWounded)
+            .Where(c => !c.IsMortallyWounded && c is not Minion { IsDormant: true })
             .Where(c => c.Controller == controller || !c.HasStealth)
             .ToList();
     }
@@ -234,6 +245,8 @@ public sealed partial class Game
         return targets
             .Where(c => card.TargetFilter is null || card.TargetFilter.Matches(c))
             .Where(c => !isSpellLike || c is not Minion minion || !minion.HasKeyword(Keyword.Elusive))
+            .Where(c => !isSpellLike || c is not Minion { Definition.ElusiveToEnemies: true, IsSilenced: false } || c.Controller == controller)
+            .Where(c => !isSpellLike || c is not Hero hero || !HasFlag(hero.Controller, PlayerFlag.HeroElusive))
             .ToList();
     }
 
@@ -241,8 +254,9 @@ public sealed partial class Game
     public IReadOnlyList<Character> GetValidAttackTargets(Character attacker)
     {
         var enemies = attacker.Controller.Opponent.Characters
-            .Where(c => !c.IsMortallyWounded && !c.HasStealth)
+            .Where(c => !c.IsMortallyWounded && !c.HasStealth && c is not Minion { IsDormant: true })
             .Where(c => c is not Hero || attacker is not Minion { CantAttackHeroesThisTurn: true })
+            .Where(c => c is not Hero || attacker is not Hero { Controller.Weapon.Definition.CantAttackHeroes: true })
             .ToList();
 
         var taunts = enemies.Where(c => c.HasTaunt).ToList();
@@ -270,9 +284,26 @@ public sealed partial class Game
             character.AttacksThisTurn = 0;
         foreach (var minion in player.Board)
             minion.IsSummoningSick = false;
+        player.HeroHealedThisTurn = false;
+        player.ExtraTurns += player.DeferredExtraTurns;
+        player.DeferredExtraTurns = 0;
+        if (player.Hero.IsStealthed)
+        {
+            player.Hero.IsStealthed = false;
+            Raise(new StealthLost(player.Hero.Id));
+        }
 
         Raise(new TurnStarted(player.Index, Turn));
         RefreshAuras();
+
+        // Embrace Darkness: minions marked last turn change sides now.
+        foreach (var stolen in AllMinions.Where(m => m.StolenAtTurnStartBy == player).ToList())
+        {
+            stolen.StolenAtTurnStartBy = null;
+            ChangeControl(stolen, player);
+        }
+
+        ShiftCardsInHand(player);
 
         // Corruption and the like: "at the start of your turn, destroy it".
         foreach (var doomed in AllMinions.Where(m => m.DestroyAtTurnStartOf == player))
@@ -306,6 +337,19 @@ public sealed partial class Game
             character.IsImmune = false;
         foreach (var minion in AllMinions)
             minion.CantAttackHeroesThisTurn = false;
+        foreach (var each in Players)
+        {
+            each.TemporaryFlags.Clear();
+            each.TurnTriggers.Clear();
+        }
+
+        foreach (var expired in player.Hand.Where(c => c.ExpiresAtTurnEnd).ToList())
+        {
+            player.Hand.Remove(expired);
+            Raise(new CardExpired(player.Index, expired.Id, expired.Definition.Id));
+        }
+
+        MinionsDiedThisTurn = 0;
         foreach (var borrowed in AllMinions.Where(m => m.ReturnAtTurnEndTo is not null).ToList())
             ChangeControl(borrowed, borrowed.ReturnAtTurnEndTo!);
         Settle();
@@ -331,6 +375,8 @@ public sealed partial class Game
     private T Register<T>(T entity) where T : Entity
     {
         _entities[entity.Id] = entity;
+        if (entity is Card card)
+            ApplyCthunBonuses(card);
         return entity;
     }
 

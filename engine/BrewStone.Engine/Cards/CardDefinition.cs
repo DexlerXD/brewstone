@@ -134,6 +134,45 @@ public sealed record CardDefinition
     /// <summary>For hero cards: id of the hero power.</summary>
     public string? HeroPowerId { get; init; }
 
+    /// <summary>Quest: progress towards a goal, then the reward goes to your hand (Un'Goro quests).</summary>
+    public QuestSpec? Quest { get; init; }
+
+    /// <summary>The minion enters play dormant (The Darkness).</summary>
+    public bool StartsDormant { get; init; }
+
+    /// <summary>Rules for the whole player while this minion is in play (Fandral, Auchenai, Prophet Velen...).</summary>
+    public IReadOnlyList<PlayerFlag> PlayerAuras { get; init; } = Array.Empty<PlayerFlag>();
+
+    /// <summary>Silithid Swarmer: can only attack if your hero attacked this turn.</summary>
+    public bool AttacksOnlyAfterHero { get; init; }
+
+    /// <summary>Lightspawn: attack is always equal to health.</summary>
+    public bool AttackEqualsHealth { get; init; }
+
+    /// <summary>Only its controller can target it with spells and Hero Powers (Shimmering Courser).</summary>
+    public bool ElusiveToEnemies { get; init; }
+
+    /// <summary>Weapons: the hero can attack any number of times per turn (Fool's Bane).</summary>
+    public bool UnlimitedAttacks { get; init; }
+
+    /// <summary>Weapons: the hero can't attack heroes with it (Fool's Bane, Bladed Gauntlet).</summary>
+    public bool CantAttackHeroes { get; init; }
+
+    /// <summary>Weapons: attacking a minion costs 1 Attack instead of 1 Durability (Gorehowl).</summary>
+    public bool LoseAttackVsMinions { get; init; }
+
+    /// <summary>Weapons: attack equals your hero's Armor (Bladed Gauntlet).</summary>
+    public bool AttackFromArmor { get; init; }
+
+    /// <summary>While in hand, turns into a random matching card every turn (Shifter Zerus, Molten Blade).</summary>
+    public Effects.Filter? ShiftsInHand { get; init; }
+
+    /// <summary>On entering the hand, becomes one of these cards (Unidentified Maul).</summary>
+    public IReadOnlyList<string> IdentifyInHand { get; init; } = Array.Empty<string>();
+
+    /// <summary>Effects when the game starts, for this card in the starting deck (Prince Malchezaar).</summary>
+    public IReadOnlyList<EffectSpec> StartOfGame { get; init; } = Array.Empty<EffectSpec>();
+
     public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
 
     /// <summary>Whether a hero of the given class may put this card in a deck.</summary>
@@ -172,7 +211,61 @@ public sealed class TriggerSpec
     /// </summary>
     public PlayerSelector? By { get; init; }
 
+    /// <summary>Only when the cause is the trigger's owner itself ("whenever this minion deals damage").</summary>
+    public bool ByThis { get; init; }
+
+    /// <summary>Only when the cause matches ("whenever your spells deal damage": { "type": "spell" }).</summary>
+    public Filter? CauseWhere { get; init; }
+
+    /// <summary>The trigger works while the minion is dormant, and only then (Sherazin's seed, Nether Portal).</summary>
+    public bool WhileDormant { get; init; }
+
     public required IReadOnlyList<EffectSpec> Effects { get; init; }
+}
+
+/// <summary>A quest's goal and reward ("Summon 7 Deathrattle minions. Reward: Amara").</summary>
+public sealed class QuestSpec
+{
+    public required int Goal { get; init; }
+
+    public required string RewardId { get; init; }
+}
+
+/// <summary>Rules a minion in play sets for its controller (or, where noted, for everyone).</summary>
+public enum PlayerFlag
+{
+    /// <summary>Choose One cards and powers have both effects (Fandral Staghelm).</summary>
+    ChooseBoth,
+
+    /// <summary>Your hero is Immune during your turn (Violet Illusionist).</summary>
+    HeroImmuneOnYourTurn,
+
+    /// <summary>Your weapon doesn't lose durability during your turn (Runeforge Haunter).</summary>
+    WeaponKeepsDurability,
+
+    /// <summary>Your hero can't be targeted by spells or Hero Powers (Kobold Monk).</summary>
+    HeroElusive,
+
+    /// <summary>Nobody can use their Hero Power (Mindbreaker; affects both players).</summary>
+    HeroPowersDisabled,
+
+    /// <summary>Your end of turn effects trigger twice (Drakkari Enchanter).</summary>
+    EndOfTurnTwice,
+
+    /// <summary>Double the damage and healing of your spells and Hero Power (Prophet Velen; stacks).</summary>
+    DoubleSpellAndPower,
+
+    /// <summary>Your healing deals damage instead (Auchenai Soulpriest, Embrace the Shadow).</summary>
+    HealingDamages,
+
+    /// <summary>Your Hero Power also Freezes its target (Ice Walker).</summary>
+    HeroPowerFreezes,
+
+    /// <summary>All targets are chosen randomly (Mayor Noggenfogger; affects both players).</summary>
+    RandomTargets,
+
+    /// <summary>Your minions can't go below 1 Health (Commanding Shout, this turn).</summary>
+    MinionsSurvive,
 }
 
 /// <summary>
@@ -191,6 +284,14 @@ public sealed class AuraSpec
     public required SelectorSpec To { get; init; }
 
     public Condition? While { get; init; }
+
+    /// <summary>Multiply the bonus by a count (Blood-Queen Lana'thel: per card discarded this game).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
+    public Filter? PerWhere { get; init; }
+
+    /// <summary>Attack bonus for the controller's weapon (Spiteful Smith's Enrage, Spirit Claws).</summary>
+    public int WeaponAttack { get; init; }
 }
 
 /// <summary>What a cost modifier counts ("costs (1) less for each ...").</summary>
@@ -243,6 +344,18 @@ public enum CostCounter
 
     /// <summary>Mana crystals you Overloaded this game (Snowfury Giant).</summary>
     OverloadedThisGame,
+
+    /// <summary>Cards you discarded this game (Blood-Queen Lana'thel).</summary>
+    DiscardedThisGame,
+
+    /// <summary>Cards you played last turn that match "where" (Ozruk: Elementals).</summary>
+    PlayedLastTurn,
+
+    /// <summary>Minions that died this turn, on both sides (Wicked Skeleton).</summary>
+    MinionsDiedThisTurn,
+
+    /// <summary>Your hero's Armor.</summary>
+    Armor,
 }
 
 /// <summary>

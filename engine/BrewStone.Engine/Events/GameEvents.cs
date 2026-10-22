@@ -135,6 +135,31 @@ public sealed record MinionControlChanged(int MinionId, int NewPlayerIndex) : Ga
 
 public sealed record ManaCrystalsDestroyed(int PlayerIndex, int Amount) : GameEvent;
 
+/// <summary>A card that only lasted this turn left the hand (Unstable Evolution's copy).</summary>
+public sealed record CardExpired(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+
+/// <summary>A minion went dormant (The Darkness, Sherazin) or woke up.</summary>
+public sealed record DormancyChanged(int MinionId, bool Dormant) : GameEvent;
+
+/// <summary>A Quest was started; its progress is shown with <see cref="QuestProgress"/>.</summary>
+public sealed record QuestStarted(int PlayerIndex, int CardId, string CardDefinitionId, int Goal) : GameEvent;
+
+public sealed record QuestProgress(int PlayerIndex, int CardId, int Progress, int Goal) : GameEvent;
+
+public sealed record QuestCompleted(int PlayerIndex, int CardId, string CardDefinitionId, string RewardId) : GameEvent;
+
+/// <summary>A spell was cast by an effect rather than played from hand (Yogg-Saron, Grand Archivist).</summary>
+public sealed record SpellCastByEffect(int PlayerIndex, int CardId, string CardDefinitionId, int? TargetId) : GameEvent;
+
+/// <summary>Bonuses for C'Thun "wherever it is".</summary>
+public sealed record CthunBuffed(int PlayerIndex, int Attack, int Health, bool Taunt) : GameEvent;
+
+/// <summary>A player gets an extra turn.</summary>
+public sealed record ExtraTurnGained(int PlayerIndex) : GameEvent;
+
+/// <summary>Players swapped decks (King Togwaggle).</summary>
+public sealed record DecksSwapped : GameEvent;
+
 /// <summary>A debug action was used (see Game.Debug*).</summary>
 public sealed record CheatUsed(int PlayerIndex, string What) : GameEvent;
 
