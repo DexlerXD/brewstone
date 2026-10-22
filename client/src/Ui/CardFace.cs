@@ -72,12 +72,11 @@ public partial class CardFace : Control
 
         // Name banner.
         AddChild(Palette.Decor(V(6, 128), V(188, 32), Palette.Box(new Color("1b1814"), classColor.Lightened(0.25f), Math.Max(1, F(2)), F(6))));
-        var nameSize = card.Name.Length switch { > 24 => 11.5f, > 18 => 13f, _ => 15f };
-        var name = Palette.Placed(card.Name, F(nameSize), V(8, 128), V(184, 32), Palette.Text, Palette.CondensedBold, outline: F(3));
-        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        name.Position = V(8, 128);
-        name.Size = V(184, 32);
-        AddChild(name);
+        // The biggest font size that fits the banner.
+        var nameSize = F(15);
+        while (nameSize > 6 && Palette.CondensedBold.GetStringSize(card.Name, HorizontalAlignment.Left, -1, nameSize).X > 178 * s)
+            nameSize--;
+        AddChild(Palette.Placed(card.Name, nameSize, V(8, 128), V(184, 32), Palette.Text, Palette.CondensedBold, outline: F(3)));
         AddChild(Palette.Decor(V(94, 157), V(12, 12), Palette.Box(Palette.RarityColor(card.Rarity), Colors.Black, 1, F(6))));
 
         // Rules text.

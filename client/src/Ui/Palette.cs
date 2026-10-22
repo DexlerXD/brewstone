@@ -114,10 +114,13 @@ public static class Palette
     /// <summary>A label placed at a fixed rectangle, centered in it.</summary>
     public static Label Placed(string text, int size, Vector2 position, Vector2 boxSize, Color? color = null, Font? font = null, int outline = 0)
     {
+        // Clipping keeps the label's minimum width at zero. Otherwise the size set here (before the
+        // label is in the tree and knows its font size) could be stretched to fit the text at the
+        // default font size, and the text would end up off center.
         var label = MakeLabel(text, size, color, font, HorizontalAlignment.Center, outline);
+        label.ClipText = true;
         label.Position = position;
         label.Size = boxSize;
-        label.ClipText = false;
         return label;
     }
 
