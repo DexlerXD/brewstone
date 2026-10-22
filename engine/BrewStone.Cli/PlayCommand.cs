@@ -159,7 +159,7 @@ internal static class PlayCommand
             var playable = game.CanPlayCard(card.Id) ? "*" : " ";
             var stats = definition.Type switch
             {
-                CardType.Minion => $" {definition.Attack}/{definition.Health}",
+                CardType.Minion => $" {definition.Attack + card.BuffAttack}/{definition.Health + card.BuffHealth}",
                 CardType.Weapon => $" {definition.Attack}/{definition.Durability} weapon",
                 _ => "",
             };

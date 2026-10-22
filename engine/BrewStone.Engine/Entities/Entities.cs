@@ -30,6 +30,14 @@ public sealed class Card : Entity
     /// <summary>Printed cost. The current cost (with modifiers) is <see cref="Game.GetCost"/>.</summary>
     public int Cost => Definition.Cost;
 
+    /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
+    public int CostChange { get; internal set; }
+
+    /// <summary>Stat bonuses the card got in hand (Grimestreet Outfitter); the minion keeps them.</summary>
+    public int BuffAttack { get; internal set; }
+
+    public int BuffHealth { get; internal set; }
+
     /// <summary>Set by Counterspell: the spell is cast but does nothing.</summary>
     public bool IsCountered { get; internal set; }
 

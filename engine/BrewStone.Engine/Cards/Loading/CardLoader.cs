@@ -38,7 +38,7 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "chooseOne" };
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -51,6 +51,8 @@ internal sealed class CardLoader
         "transform", "returnToHand", "summonFromHand", "resurrect", "summonThis", "changeControl",
         "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle", "transformInHand",
         "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload", "refreshMana",
+        "setStats", "doubleAttack", "buffHand", "replaceHeroPower", "resummon",
+        "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
     };
 
@@ -148,6 +150,7 @@ internal sealed class CardLoader
         var auras = f.Objects("auras").Select(ParseAura).OfType<AuraSpec>().ToList();
         var onDiscard = Effects(f, "onDiscard");
         var handTriggers = f.Objects("handTriggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
+        var deckTriggers = f.Objects("deckTriggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
         var costModifiers = f.Objects("costModifiers").Select(ParseCostModifier).OfType<CostModifierSpec>().ToList();
         var costAuras = f.Objects("costAuras").Select(ParseCostAura).OfType<CostAuraSpec>().ToList();
 
@@ -198,6 +201,7 @@ internal sealed class CardLoader
             Auras = auras,
             OnDiscard = onDiscard,
             HandTriggers = handTriggers,
+            DeckTriggers = deckTriggers,
             CostModifiers = costModifiers,
             CostAuras = costAuras,
             HeroPowerId = f.String("heroPower"),
@@ -276,6 +280,7 @@ internal sealed class CardLoader
         var noChosenTarget = card.Deathrattle
             .Concat(card.OnDiscard)
             .Concat(card.HandTriggers.SelectMany(t => t.Effects))
+            .Concat(card.DeckTriggers.SelectMany(t => t.Effects))
             .Concat(card.Triggers.SelectMany(t => t.Effects));
         if (noChosenTarget.Any(UsesTarget))
             f.Error("deathrattles, triggers and 'onDiscard' have no chosen target; use a selector like 'randomEnemyMinion' instead of 'target'");
@@ -348,6 +353,7 @@ internal sealed class CardLoader
         {
             Amount = f.Int("amount"),
             Per = f.Enum("per", CostCounter.None),
+            Where = Where(f),
             SetTo = setTo,
             If = f.Has("if") ? ParseConditionValue(f, "if") : null,
         };
@@ -398,7 +404,13 @@ internal sealed class CardLoader
                 Among = ParseSelector(f, "among", Selector.EnemyCharacters),
                 If = condition,
             },
-            "heal" => new HealEffect { Amount = f.Int("amount", required: true), To = To(f), If = condition },
+            "heal" => new HealEffect
+            {
+                Amount = f.Int("amount", required: true),
+                To = To(f),
+                Per = f.Enum("per", CostCounter.None),
+                If = condition,
+            },
             "destroy" => new DestroyEffect { To = To(f), Remember = f.Bool("remember"), If = condition },
             "summonRemembered" => new SummonRememberedEffect { Count = f.Int("count", 1), If = condition },
             "recruit" => new RecruitEffect { Where = Where(f), Count = f.Int("count", 1), If = condition },
@@ -408,6 +420,8 @@ internal sealed class CardLoader
                 Health = f.Int("health"),
                 ThisTurn = f.Bool("thisTurn"),
                 To = To(f),
+                Per = f.Enum("per", CostCounter.None),
+                PerWhere = f.Has("perWhere") ? ParseFilter(f.Child("perWhere")) : null,
                 If = condition,
             },
             "giveKeywords" => new GiveKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
@@ -502,6 +516,8 @@ internal sealed class CardLoader
             "discover" => new DiscoverEffect
             {
                 Where = Where(f),
+                BuffAttack = f.Int("buffAttack"),
+                BuffHealth = f.Int("buffHealth"),
                 Classes = f.EnumList<CardClass>("classes"),
                 FromDeck = f.Enum("from", DiscoverSource.Pool) == DiscoverSource.Deck,
                 If = condition,
@@ -514,6 +530,34 @@ internal sealed class CardLoader
             "summonJade" => new SummonJadeEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "unlockOverload" => new UnlockOverloadEffect { If = condition },
             "refreshMana" => new RefreshManaEffect { If = condition },
+            "setStats" => new SetStatsEffect
+            {
+                Attack = f.Has("attack") ? f.Int("attack") : null,
+                Health = f.Has("health") ? f.Int("health") : null,
+                To = To(f),
+                If = condition,
+            },
+            "doubleAttack" => new DoubleAttackEffect { To = To(f), If = condition },
+            "swapStats" => new SwapStatsEffect { To = To(f), If = condition },
+            "loseKeywords" => new LoseKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
+            "buffDeck" => new BuffDeckEffect { Attack = f.Int("attack"), Health = f.Int("health"), Where = Where(f), If = condition },
+            "changeCost" => new ChangeCostEffect { Amount = f.Int("amount", required: true), If = condition },
+            "refreshHeroPower" => new RefreshHeroPowerEffect { If = condition },
+            "buffHand" => new BuffHandEffect
+            {
+                Attack = f.Int("attack"),
+                Health = f.Int("health"),
+                Where = Where(f),
+                Random = f.Has("random") ? f.Int("random") : null,
+                If = condition,
+            },
+            "replaceHeroPower" => new ReplaceHeroPowerEffect { CardId = f.String("card", required: true) ?? "", If = condition },
+            "resummon" => new ResummonEffect
+            {
+                To = ParseSelector(f, "to", Selector.EventSubject),
+                Health = f.Has("health") ? f.Int("health") : null,
+                If = condition,
+            },
             "transformInHand" => new TransformInHandEffect { CardId = f.String("card", required: true) ?? "", If = condition },
             "becomeCopy" => new BecomeCopyEffect { Of = ParseSelector(f, "of", Selector.Target), If = condition },
             "triggerDeathrattle" => new TriggerDeathrattleEffect { To = To(f), If = condition },
@@ -522,7 +566,12 @@ internal sealed class CardLoader
             "destroyManaCrystals" => new DestroyManaCrystalsEffect { Amount = f.Int("amount", 1), Player = PlayerOf(f), If = condition },
             "mill" => new MillEffect { Count = f.Int("count", 1), Player = f.Enum("player", PlayerSelector.Enemy), If = condition },
             "replaceHero" => new ReplaceHeroEffect { CardId = f.String("card", required: true) ?? "", If = condition },
-            "script" => new ScriptEffect { Name = f.String("name", required: true) ?? "", If = condition },
+            "script" => new ScriptEffect
+            {
+                Name = f.String("name", required: true) ?? "",
+                UsesTarget = f.Has("to") && f.Enum("to", Selector.Target) == Selector.Target,
+                If = condition,
+            },
             _ => UnknownAction(f, action),
         };
 
@@ -588,6 +637,8 @@ internal sealed class CardLoader
             MinAttack = Optional("minAttack"),
             MaxAttack = Optional("maxAttack"),
             MinHealth = Optional("minHealth"),
+            MaxHealth = Optional("maxHealth"),
+            Id = f.String("id"),
             Keywords = f.Keywords("keywords"),
             Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
             HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
@@ -634,6 +685,10 @@ internal sealed class CardLoader
             "playedLastTurn" => new PlayedLastTurnCondition { Filter = ParseFilter(f.Child(key)) },
             "target" => ParseTargetCondition(f.Child(key)),
             "heroHealth" => ParseHeroHealth(f.Child(key)),
+            "self" => new SelfMatchesCondition { Filter = ParseFilter(f.Child(key)) },
+            "deckHasNo" => new DeckHasNoCondition { Filter = ParseFilter(f.Child(key)) },
+            "playedThisTurn" => new PlayedThisTurnCondition { Filter = ParseFilter(f.Child(key)) },
+            "chance" => new ChanceCondition { Percent = f.Int(key) },
             "armor" => ParseRange(f.Child(key), (min, max) => new ArmorCondition { Min = min, Max = max }),
             "manaCrystals" => ParseRange(f.Child(key), (min, max) => new ManaCrystalsCondition { Min = min, Max = max }),
             "discardedThisGame" => ParseDiscarded(f.Child(key)),

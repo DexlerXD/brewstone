@@ -81,6 +81,15 @@ public sealed partial class Game
 
         foreach (var player in Players)
         {
+            foreach (var card in player.Deck.Where(c => c.Definition.DeckTriggers.Count > 0).ToList())
+            {
+                foreach (var trigger in card.Definition.DeckTriggers)
+                {
+                    if (Listens(trigger, card, player))
+                        Enqueue("deckTrigger", card, player, trigger.Effects, subject, position: null);
+                }
+            }
+
             foreach (var card in player.Hand.Where(c => c.Definition.HandTriggers.Count > 0).ToList())
             {
                 foreach (var trigger in card.Definition.HandTriggers)

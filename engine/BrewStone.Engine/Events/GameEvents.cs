@@ -107,6 +107,16 @@ public sealed record SpellCountered(int PlayerIndex, int CardId, string CardDefi
 
 public sealed record AttackRedirected(int AttackerId, int NewDefenderId) : GameEvent;
 
+public sealed record CardCostChanged(int PlayerIndex, int CardId, int Amount) : GameEvent;
+
+public sealed record KeywordsLost(int MinionId, string Keywords) : GameEvent;
+
+public sealed record StatsSet(int CharacterId, int? Attack, int? Health) : GameEvent;
+
+public sealed record CardBuffedInHand(int PlayerIndex, int CardId, int Attack, int Health) : GameEvent;
+
+public sealed record HeroPowerReplaced(int PlayerIndex, string HeroPowerId) : GameEvent;
+
 public sealed record MinionReturnedToHand(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
 
 public sealed record CardShuffledIntoDeck(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;

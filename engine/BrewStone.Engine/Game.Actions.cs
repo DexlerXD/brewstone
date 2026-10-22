@@ -62,7 +62,9 @@ public sealed partial class Game
             {
                 RunEffects(played.OnPlay, new EffectContext(this, player, placed!, target));
                 // A battlecry may have transformed it (Druid of the Claw): the board has the new minion.
-                Fire(TriggerEvent.MinionSummoned, LastSummonedFrom(placed!));
+                var summoned = LastSummonedFrom(placed!);
+                Fire(TriggerEvent.MinionSummoned, summoned);
+                Fire(TriggerEvent.MinionPlayed, summoned);
                 break;
             }
             case CardType.Weapon:

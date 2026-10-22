@@ -209,3 +209,37 @@ public sealed class ManaCrystalsCondition : Condition
         return (Min is null || crystals >= Min) && (Max is null || crystals <= Max);
     }
 }
+
+/// <summary>{"self": { filter }}: the source minion matches (Meanstreet Marshal: "if this has 2 or more Attack").</summary>
+public sealed class SelfMatchesCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Source is Character self && Filter.Matches(self);
+}
+
+/// <summary>{"deckHasNo": { "cost": 2 }}: no card in your deck matches (Prince Keleseth).</summary>
+public sealed class DeckHasNoCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        !context.Controller.Deck.Any(c => Filter.Matches(c.Definition));
+}
+
+/// <summary>{"playedThisTurn": { "type": "spell", "minCost": 5 }}: you played a matching card this turn (Arcane Tyrant).</summary>
+public sealed class PlayedThisTurnCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.CardsPlayedThisTurn.Any(Filter.Matches);
+}
+
+/// <summary>{"chance": 50}: true that percent of the time (Nat Pagle).</summary>
+public sealed class ChanceCondition : Condition
+{
+    public required int Percent { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Game.Rng.Next(100) < Percent;
+}

@@ -33,6 +33,7 @@ public sealed partial class Game
         {
             minion.Keywords &= ~Keyword.DivineShield;
             Raise(new DivineShieldLost(minion.Id));
+            Fire(TriggerEvent.DivineShieldLost, minion);
             return 0;
         }
 
@@ -111,6 +112,65 @@ public sealed partial class Game
         Raise(new CharacterBuffed(target.Id, attack, health, thisTurn));
     }
 
+    /// <summary>Sets attack and/or health to a value, removing earlier buffs (Humility, Equality, Sunkeeper Tarim).</summary>
+    public void SetStats(Character target, int? attack, int? health)
+    {
+        if (attack is { } newAttack)
+        {
+            target.BaseAttack = newAttack;
+            target.BuffAttack = 0;
+            target.TemporaryAttack = 0;
+        }
+
+        if (health is { } newHealth)
+        {
+            target.BaseMaxHealth = newHealth;
+            target.BuffHealth = 0;
+            target.Damage = 0;
+        }
+
+        Raise(new StatsSet(target.Id, attack, health));
+        RefreshAuras();
+    }
+
+    /// <summary>Changes the cost of one card (Corridor Creeper getting cheaper in hand).</summary>
+    public void ChangeCost(Card card, int amount)
+    {
+        card.CostChange += amount;
+        Raise(new CardCostChanged(card.Owner.Index, card.Id, amount));
+    }
+
+    /// <summary>Summons a minion straight from the deck (Patches the Pirate, Y'Shaarj).</summary>
+    public Minion? SummonFromDeck(Card card)
+    {
+        var player = card.Owner;
+        if (player.IsBoardFull || !player.Deck.Remove(card))
+            return null;
+        return SummonFromCard(card, player.Board.Count);
+    }
+
+    public void RemoveKeywords(Minion minion, Keyword keywords)
+    {
+        minion.Keywords &= ~keywords;
+        Raise(new KeywordsLost(minion.Id, keywords.ToString()));
+        RefreshAuras();
+    }
+
+    /// <summary>Buffs a card in hand; a minion summoned from it keeps the bonus.</summary>
+    public void BuffInHand(Card card, int attack, int health)
+    {
+        card.BuffAttack += attack;
+        card.BuffHealth += health;
+        Raise(new CardBuffedInHand(card.Owner.Index, card.Id, attack, health));
+    }
+
+    public void ReplaceHeroPower(Player player, CardDefinition heroPower)
+    {
+        player.HeroPower = heroPower;
+        player.HeroPowerUsedThisTurn = false;
+        Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
+    }
+
     public void GiveKeywords(Minion minion, Keyword keywords)
     {
         minion.Keywords |= keywords;
@@ -182,6 +242,8 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        if (Phase == GamePhase.Playing && Turn > 0)
+            Fire(TriggerEvent.CardDrawn, card);
         return card;
     }
 
@@ -247,6 +309,8 @@ public sealed partial class Game
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
         var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
+        minion.BuffAttack = card.BuffAttack;
+        minion.BuffHealth = card.BuffHealth;
         player.Board.Insert(position, minion);
         LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));

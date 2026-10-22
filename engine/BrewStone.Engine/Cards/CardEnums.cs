@@ -181,6 +181,15 @@ public enum TriggerEvent
     /// <summary>A card was discarded from hand (subject: the card).</summary>
     Discarded,
 
+    /// <summary>After a minion is played from hand and its battlecry resolved (subject: the minion). Repentance.</summary>
+    MinionPlayed,
+
+    /// <summary>A card was drawn (subject: the card).</summary>
+    CardDrawn,
+
+    /// <summary>A minion lost Divine Shield (subject: the minion).</summary>
+    DivineShieldLost,
+
     /// <summary>A character is about to be attacked (subject: the defender).</summary>
     Attacked,
 

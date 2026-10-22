@@ -222,6 +222,9 @@ public sealed partial class Game
     /// </summary>
     public IReadOnlyList<Character> GetValidTargets(CardDefinition card, Player controller)
     {
+        if (card.TargetIf is { } condition && !condition.IsMet(new EffectContext(this, controller, controller.Hero, Target: null)))
+            return Array.Empty<Character>();
+
         var targets = GetValidTargets(card.Target, controller);
         var isSpellLike = card.Type is CardType.Spell or CardType.HeroPower;
 

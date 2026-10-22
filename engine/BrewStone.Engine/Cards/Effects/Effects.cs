@@ -54,10 +54,14 @@ public sealed class HealEffect : EffectSpec
 
     public SelectorSpec To { get; init; } = Selector.Target;
 
+    /// <summary>Multiply by a count: {"per": "enemyMinions"} (Cult Apothecary).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
     protected override void Run(EffectContext ctx)
     {
+        var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source);
         foreach (var target in Selectors.Resolve(To, ctx))
-            ctx.Game.Heal(ctx.Source, target, Amount);
+            ctx.Game.Heal(ctx.Source, target, amount);
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -98,10 +102,16 @@ public sealed class BuffEffect : EffectSpec
 
     public SelectorSpec To { get; init; } = Selector.Target;
 
+    /// <summary>Multiply by a count: {"per": "enemyMinions"} (Cyclopian Horror).</summary>
+    public CostCounter Per { get; init; } = CostCounter.None;
+
+    public Filter? PerWhere { get; init; }
+
     protected override void Run(EffectContext ctx)
     {
+        var times = ctx.Game.Count(Per, PerWhere, ctx.Controller, ctx.Source);
         foreach (var target in Selectors.Resolve(To, ctx))
-            ctx.Game.Buff(target, Attack, Health, ThisTurn);
+            ctx.Game.Buff(target, Attack * times, Health * times, ThisTurn);
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -226,6 +236,7 @@ public sealed class GainArmorEffect : EffectSpec
             AmountSource.TargetAttack => ctx.Target?.Attack ?? 0,
             AmountSource.SelfAttack => (ctx.Source as Character)?.Attack ?? 0,
             AmountSource.HeroAttack => ctx.Controller.Hero.Attack,
+            AmountSource.EnemyWeaponAttack => ctx.Controller.Opponent.Weapon?.Attack ?? 0,
             _ => Amount,
         };
 
@@ -584,6 +595,9 @@ public enum AmountSource
 
     /// <summary>Your hero's attack (Savagery).</summary>
     HeroAttack,
+
+    /// <summary>The attack of your opponent's weapon (Gluttonous Ooze).</summary>
+    EnemyWeaponAttack,
 }
 
 /// <summary>
@@ -718,7 +732,13 @@ public sealed class SummonThisEffect : EffectSpec
 {
     protected override void Run(EffectContext ctx)
     {
-        if (ctx.Source is Card { Definition.Type: CardType.Minion } card)
+        if (ctx.Source is not Card { Definition.Type: CardType.Minion } card)
+            return;
+
+        // From the deck the card itself goes to the board (Patches); otherwise a new one (Silverware Golem).
+        if (card.Owner.Deck.Contains(card))
+            ctx.Game.SummonFromDeck(card);
+        else
             ctx.Game.Summon(ctx.Controller, card.Definition);
     }
 }
@@ -777,6 +797,11 @@ public sealed class DiscoverEffect : EffectSpec
 {
     public Filter? Where { get; init; }
 
+    /// <summary>Bonus stats for the discovered card (A Light in the Darkness: +1/+1).</summary>
+    public int BuffAttack { get; init; }
+
+    public int BuffHealth { get; init; }
+
     public IReadOnlyList<CardClass> Classes { get; init; } = Array.Empty<CardClass>();
 
     public bool FromDeck { get; init; }
@@ -812,7 +837,8 @@ public sealed class DiscoverEffect : EffectSpec
             return;
 
         var pick = game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, offered, ctx.Source));
-        game.AddToHand(player, pick);
+        if (game.AddToHand(player, pick) is { } added && (BuffAttack != 0 || BuffHealth != 0))
+            game.BuffInHand(added, BuffAttack, BuffHealth);
     }
 
     private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
@@ -979,4 +1005,170 @@ public sealed class RefreshManaEffect : EffectSpec
 public sealed class UnlockOverloadEffect : EffectSpec
 {
     protected override void Run(EffectContext ctx) => ctx.Game.UnlockOverload(ctx.Controller);
+}
+
+/// <summary>{"do": "setStats", "attack": 1, "to": "target"} — Humility; with "health" too (Dinosize).</summary>
+public sealed class SetStatsEffect : EffectSpec
+{
+    public int? Attack { get; init; }
+
+    public int? Health { get; init; }
+
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
+            ctx.Game.SetStats(target, Attack, Health);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "doubleAttack", "to": "target"} — Blessed Champion.</summary>
+public sealed class DoubleAttackEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var target in Selectors.Resolve(To, ctx))
+            ctx.Game.Buff(target, target.Attack, 0);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>
+/// {"do": "buffHand", "attack": 1, "health": 1, "where": { "race": "murloc" }, "random": 1} — buffs minion
+/// cards in your hand (all of them, or "random" of them). The minions keep the bonus when played.
+/// </summary>
+public sealed class BuffHandEffect : EffectSpec
+{
+    public int Attack { get; init; }
+
+    public int Health { get; init; }
+
+    public Filter? Where { get; init; }
+
+    public int? Random { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        var cards = ctx.Controller.Hand
+            .Where(c => c.Definition.Type == CardType.Minion && (Where is null || Where.Matches(c.Definition)))
+            .ToList();
+
+        if (Random is { } count)
+        {
+            var picked = new List<Card>();
+            for (var i = 0; i < count && cards.Count > 0; i++)
+            {
+                var card = ctx.Game.Rng.Pick(cards);
+                cards.Remove(card);
+                picked.Add(card);
+            }
+
+            cards = picked;
+        }
+
+        foreach (var card in cards)
+            ctx.Game.BuffInHand(card, Attack, Health);
+    }
+}
+
+/// <summary>{"do": "replaceHeroPower", "card": "OG_006b"} — Vilefin Inquisitor.</summary>
+public sealed class ReplaceHeroPowerEffect : CardReferenceEffect
+{
+    protected override CardType? ExpectedType => CardType.HeroPower;
+
+    protected override void Run(EffectContext ctx) => ctx.Game.ReplaceHeroPower(ctx.Controller, Card(ctx));
+}
+
+/// <summary>
+/// {"do": "resummon", "to": "eventSubject", "health": 1} — summons a fresh copy of each selected minion's
+/// card for you (Redemption; Desperate Stand with "to": "self" in a deathrattle). With "health" it has that much.
+/// </summary>
+public sealed class ResummonEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.EventSubject;
+
+    public int? Health { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+        {
+            var copy = ctx.Game.Summon(ctx.Controller, minion.Definition, ctx.Position);
+            if (copy is not null && Health is { } health)
+                copy.Damage = Math.Max(0, copy.MaxHealth - health);
+        }
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "swapStats", "to": "target"} — swaps Attack and Health (Crazed Alchemist).</summary>
+public sealed class SwapStatsEffect : EffectSpec
+{
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var target in Selectors.Resolve(To, ctx).ToList())
+            ctx.Game.SetStats(target, target.Health, target.Attack);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "loseKeywords", "keywords": ["stealth"], "to": "enemyMinions"} — Streetwise Investigator.</summary>
+public sealed class LoseKeywordsEffect : EffectSpec
+{
+    public required Keyword Keywords { get; init; }
+
+    public SelectorSpec To { get; init; } = Selector.Target;
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>().ToList())
+            ctx.Game.RemoveKeywords(minion, Keywords);
+    }
+
+    internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
+}
+
+/// <summary>{"do": "buffDeck", "attack": 1, "health": 1, "where": { "type": "minion" }} — Prince Keleseth.</summary>
+public sealed class BuffDeckEffect : EffectSpec
+{
+    public int Attack { get; init; }
+
+    public int Health { get; init; }
+
+    public Filter? Where { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion
+                                                            && (Where is null || Where.Matches(c.Definition))))
+            ctx.Game.BuffInHand(card, Attack, Health);
+    }
+}
+
+/// <summary>{"do": "changeCost", "amount": -1} — changes the cost of the card the effect is on (in hand triggers).</summary>
+public sealed class ChangeCostEffect : EffectSpec
+{
+    public required int Amount { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ctx.Source is Card card)
+            ctx.Game.ChangeCost(card, Amount);
+    }
+}
+
+/// <summary>{"do": "refreshHeroPower"} — you can use your Hero Power again (Auctionmaster Beardo).</summary>
+public sealed class RefreshHeroPowerEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx) => ctx.Controller.HeroPowerUsedThisTurn = false;
 }
