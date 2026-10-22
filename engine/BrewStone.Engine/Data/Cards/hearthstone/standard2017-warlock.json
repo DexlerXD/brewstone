@@ -1,12 +1,5 @@
 // Warlock cards of Standard, December 2017 (plus the Warlock tokens): behaviour only.
 // Names, costs, stats, keywords and texts come from imported card data (HearthstoneJSON build 22611).
-//
-// Not implemented yet (need mechanics the engine doesn't have):
-//   UNG_829 Lakkari Sacrifice (quests), UNG_832 Bloodbloom, CFM_699 Seadevil Stinger, OG_121 Cho'gall
-//   (paying health instead of mana), OG_118 Renounce Darkness, UNG_836 Clutchmother Zavas (buffs in hand),
-//   UNG_835 Chittering Tunneler (Discover), UNG_047 Ravenous Pterrordax (Adapt),
-//   LOOT_415 Rin, the First Disciple (the seals), ICC_841 Blood-Queen Lana'thel
-//   (attack from a game counter), OG_302 Usher of Souls (C'Thun).
 {
   "set": "",
   "behaviourOnly": true,
@@ -180,6 +173,37 @@
     { "id": "EX1_tk33", "name": "INFERNO!", "type": "heroPower",
       "effects": [ { "do": "summon", "card": "EX1_tk34" } ] },
     { "id": "ICC_831p", "name": "Siphon Life", "type": "heroPower", "target": "anyCharacter",
-      "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] }
+      "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
+
+    // ---------- Quest, C'Thun and the rest ----------
+    { "id": "UNG_829", "name": "Lakkari Sacrifice", "type": "spell", "quest": { "goal": 6, "reward": "UNG_829t1" },
+      "triggers": [ { "on": "discarded", "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_829t1", "name": "Nether Portal", "type": "spell", "effects": [ { "do": "summon", "card": "UNG_829t2" } ] },
+    { "id": "UNG_829t2", "name": "Nether Portal", "type": "minion", "startsDormant": true,
+      "triggers": [ { "on": "turnEnd", "whileDormant": true, "effects": [ { "do": "summon", "card": "UNG_829t3", "count": 2 } ] } ] },
+    { "id": "UNG_832", "name": "Bloodbloom", "type": "spell", "effects": [ { "do": "nextCostsHealth", "where": { "type": "spell" } } ] },
+    { "id": "UNG_836", "name": "Clutchmother Zavas", "type": "minion", "onDiscard": [ { "do": "script", "name": "clutchmotherZavas" } ] },
+    { "id": "OG_118", "name": "Renounce Darkness", "type": "spell", "effects": [ { "do": "script", "name": "renounceDarkness" } ] },
+    { "id": "UNG_835", "name": "Chittering Tunneler", "type": "minion", "battlecry": [ { "do": "script", "name": "chitteringTunneler" } ] },
+    { "id": "UNG_047", "name": "Ravenous Pterrordax", "type": "minion", "target": "friendlyMinion",
+      "battlecry": [ { "do": "destroy", "to": "target" }, { "do": "adapt", "times": 2, "if": "targetDied" } ] },
+    { "id": "CFM_699", "name": "Seadevil Stinger", "type": "minion",
+      "battlecry": [ { "do": "nextCostsHealth", "where": { "type": "minion", "race": "murloc" } } ] },
+    { "id": "ICC_841", "name": "Blood-Queen Lana'thel", "type": "minion", "auras": [ { "to": "self", "attack": 1, "per": "discardedThisGame" } ] },
+    { "id": "OG_302", "name": "Usher of Souls", "type": "minion",
+      "triggers": [ { "on": "minionDied", "scope": "friendlyMinion", "effects": [ { "do": "buffCthun", "attack": 1, "health": 1 } ] } ] },
+    { "id": "LOOT_415", "name": "Rin, the First Disciple", "type": "minion", "deathrattle": [ { "do": "addToHand", "card": "LOOT_415t1" } ] },
+    { "id": "LOOT_415t1", "name": "The First Seal", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_415t1t" }, { "do": "addToHand", "card": "LOOT_415t2" } ] },
+    { "id": "LOOT_415t2", "name": "The Second Seal", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_415t2t" }, { "do": "addToHand", "card": "LOOT_415t3" } ] },
+    { "id": "LOOT_415t3", "name": "The Third Seal", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_415t3t" }, { "do": "addToHand", "card": "LOOT_415t4" } ] },
+    { "id": "LOOT_415t4", "name": "The Fourth Seal", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_415t4t" }, { "do": "addToHand", "card": "LOOT_415t5" } ] },
+    { "id": "LOOT_415t5", "name": "The Final Seal", "type": "spell",
+      "effects": [ { "do": "summon", "card": "LOOT_415t5t" }, { "do": "addToHand", "card": "LOOT_415t6" } ] },
+    { "id": "LOOT_415t6", "name": "Azari, the Devourer", "type": "minion", "battlecry": [ { "do": "script", "name": "azari" } ] },
+    { "id": "OG_121", "name": "Cho'gall", "type": "minion", "battlecry": [ { "do": "nextCostsHealth", "where": { "type": "spell" } } ] }
   ]
 }

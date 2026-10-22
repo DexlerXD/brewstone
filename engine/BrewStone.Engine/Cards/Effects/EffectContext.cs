@@ -14,6 +14,9 @@ public sealed record EffectContext(Game Game, Player Controller, Entity Source, 
     /// <summary>For triggers: the entity the event happened to (the minion that died, etc.).</summary>
     public Entity? EventSubject { get; init; }
 
+    /// <summary>For triggers: how much damage, healing or armor the event was about.</summary>
+    public int? EventAmount { get; init; }
+
     /// <summary>For deathrattles: board position the minion died at.</summary>
     public int? Position { get; init; }
 

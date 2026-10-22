@@ -279,3 +279,78 @@ public sealed class WeaponAttackCondition : Condition
         && (Min is null || weapon.Attack >= Min)
         && (Max is null || weapon.Attack <= Max);
 }
+
+/// <summary>"defenderDied": in "after this attacks" triggers, the attacked character is dead (Lotus Assassin).</summary>
+public sealed class DefenderDiedCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Game.CurrentAttack is { Defender.IsMortallyWounded: true };
+}
+
+/// <summary>"attackedMinion" / "attackedHero": what the attack being resolved was against.</summary>
+public sealed class AttackedCondition : Condition
+{
+    public bool Hero { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Game.CurrentAttack is { } attack && (attack.Defender is Hero) == Hero;
+}
+
+/// <summary>"selfAlive": the source is still alive ("attacks a minion and survives").</summary>
+public sealed class SelfAliveCondition : Condition
+{
+    public override bool IsMet(EffectContext context) =>
+        context.Source is Character { IsMortallyWounded: false } self && Game.IsInPlay(self);
+}
+
+/// <summary>"heroHealedThisTurn": your hero was healed this turn (Happy Ghoul).</summary>
+public sealed class HeroHealedThisTurnCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.HeroHealedThisTurn;
+}
+
+/// <summary>"hasSpellDamage": you have Spell Damage (Spirit Claws).</summary>
+public sealed class HasSpellDamageCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.SpellDamage > 0;
+}
+
+/// <summary>{"cthun": { "minAttack": 10 }}: your C'Thun has at least this much Attack (wherever it is).</summary>
+public sealed class CthunCondition : Condition
+{
+    public int MinAttack { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Game.CthunAttack(context.Controller) >= MinAttack;
+}
+
+/// <summary>{"died": { "id": "OG_280" }}: one of your minions that matches died this game (Doomcaller).</summary>
+public sealed class DiedCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Controller.Graveyard.Any(Filter.Matches);
+}
+
+/// <summary>
+/// {"castOn": { "friendly": true, "type": "minion" }}: in spell triggers, the spell was cast on a matching
+/// character. {"castOn": { "self": true }}: on the trigger's owner (The Voraxx).
+/// </summary>
+public sealed class CastOnCondition : Condition
+{
+    public Filter? Filter { get; init; }
+
+    public bool? Friendly { get; init; }
+
+    public bool Self { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.EventSubject is Card { CastOn: { } target }
+        && (!Self || target == context.Source)
+        && (Filter is null || Filter.Matches(target))
+        && (Friendly is null || (target.Controller == context.Controller) == Friendly);
+}
+
+/// <summary>"started in deck": the event's card started in its owner's deck (Open the Waygate counts the others).</summary>
+public sealed class EventStartedInDeckCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.EventSubject is Card { StartedInDeck: true };
+}

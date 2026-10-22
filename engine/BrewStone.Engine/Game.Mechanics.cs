@@ -24,9 +24,17 @@ public sealed partial class Game
         if (amount <= 0)
             return 0;
 
+        if (IsUntouchable(target))
+            return 0;
         if (target is Hero endangered && !endangered.IsImmune && amount >= endangered.Health + endangered.Armor)
             RunFatalDamageSecrets(endangered);
-        if (target.IsImmune)
+        if (IsUntouchable(target))
+            return 0;
+
+        // Commanding Shout: the minion stays at 1 Health.
+        if (target is Minion survivor && HasFlag(survivor.Controller, PlayerFlag.MinionsSurvive))
+            amount = Math.Min(amount, Math.Max(0, survivor.Health - 1));
+        if (amount <= 0)
             return 0;
 
         if (target is Minion minion && minion.HasKeyword(Keyword.DivineShield))
@@ -58,21 +66,36 @@ public sealed partial class Game
         if (source is Minion { HasStealth: true } stealthed)
             RemoveStealth(stealthed);
 
-        Fire(TriggerEvent.DamageTaken, target, cause: source);
-        RefreshAuras(); // Enrage
+        Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount);
+        RefreshAuras(); // Enrage, Bladed Gauntlet
         return amount;
     }
+
+    /// <summary>Immune, dormant, or a hero during its own turn with Violet Illusionist.</summary>
+    private bool IsUntouchable(Character target) =>
+        target.IsImmune
+        || target is Minion { IsDormant: true }
+        || (target is Hero hero && CurrentPlayer == hero.Controller && HasFlag(hero.Controller, PlayerFlag.HeroImmuneOnYourTurn));
 
     /// <summary>Restores health, up to the maximum. Returns the amount actually healed.</summary>
     public int Heal(Entity? source, Character target, int amount)
     {
+        // Auchenai Soulpriest, Embrace the Shadow: healing hurts instead.
+        if (amount > 0 && ControllerOf(source) is { } healer && HasFlag(healer, PlayerFlag.HealingDamages))
+            return DealDamage(source, target, amount);
+
+        if (target is Minion { IsDormant: true })
+            return 0;
+
         var healed = Math.Min(amount, target.Damage);
         if (healed <= 0)
             return 0;
 
         target.Damage -= healed;
+        if (target is Hero hero)
+            hero.Controller.HeroHealedThisTurn = true;
         Raise(new Healed(source?.Id, target.Id, healed));
-        Fire(TriggerEvent.Healed, target);
+        Fire(TriggerEvent.Healed, target, cause: source, amount: healed);
         RefreshAuras();
         return healed;
     }
@@ -84,10 +107,16 @@ public sealed partial class Game
 
         player.Hero.Armor += amount;
         Raise(new ArmorGained(player.Index, amount));
+        Fire(TriggerEvent.ArmorGained, player.Hero, amount: amount);
+        RefreshAuras(); // Bladed Gauntlet
     }
 
-    /// <summary>Marks a character for destruction; it dies at the next death check.</summary>
-    public void Destroy(Character target) => target.IsPendingDestroy = true;
+    /// <summary>Marks a character for destruction; it dies at the next death check. Dormant minions can't be destroyed.</summary>
+    public void Destroy(Character target)
+    {
+        if (target is not Minion { IsDormant: true })
+            target.IsPendingDestroy = true;
+    }
 
     #endregion
 
@@ -179,9 +208,13 @@ public sealed partial class Game
 
     public void Freeze(Character target)
     {
+        if (target is Minion { IsDormant: true })
+            return;
+
         target.IsFrozen = true;
         target.FrozenOnTurn = Turn;
         Raise(new CharacterFrozen(target.Id));
+        Fire(TriggerEvent.Frozen, target);
     }
 
     /// <summary>
@@ -201,6 +234,8 @@ public sealed partial class Game
         minion.IsFrozen = false;
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
+        minion.ExtraTriggers.Clear();
+        minion.BonusSpellDamage = 0;
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
 
@@ -242,6 +277,7 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        card = Identify(card);
         if (card.Definition.CastWhenDrawn && Phase == GamePhase.Playing)
         {
             player.Hand.Remove(card);
@@ -268,7 +304,7 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardAddedToHand(player.Index, card.Id, definition.Id));
-        return card;
+        return Identify(card);
     }
 
     public Card? DiscardRandomCard(Player player)
@@ -277,12 +313,7 @@ public sealed partial class Game
             return null;
 
         var card = Rng.Pick(player.Hand);
-        player.Hand.Remove(card);
-        player.Discarded.Add(card.Definition);
-        Raise(new CardDiscarded(player.Index, card.Id, card.Definition.Id));
-
-        Enqueue("onDiscard", card, player, card.Definition.OnDiscard, card, position: null);
-        Fire(TriggerEvent.Discarded, card);
+        DiscardCard(card);
         return card;
     }
 
@@ -319,6 +350,18 @@ public sealed partial class Game
         var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
+        minion.Keywords |= card.ExtraKeywords;
+        minion.ExtraDeathrattles.AddRange(card.ExtraDeathrattles);
+        minion.IsDormant = card.Definition.StartsDormant;
+        if (player.MinionsAreFiveFive)
+        {
+            // Crystal Core.
+            minion.BaseAttack = 5;
+            minion.BaseMaxHealth = 5;
+            minion.BuffAttack = 0;
+            minion.BuffHealth = 0;
+        }
+
         player.Board.Insert(position, minion);
         player.MinionsSummonedThisGame.Add(card.Definition);
         LastSummoned = minion;
@@ -812,8 +855,22 @@ public sealed partial class Game
         return weapon;
     }
 
-    private void LoseDurability(Weapon weapon)
+    private void LoseDurability(Weapon weapon, Character? defender = null)
     {
+        var owner = weapon.Owner;
+        if (CurrentPlayer == owner && HasFlag(owner, PlayerFlag.WeaponKeepsDurability))
+            return;
+
+        // Gorehowl: attacking a minion costs attack instead.
+        if (weapon.Definition.LoseAttackVsMinions && defender is Minion)
+        {
+            weapon.Attack = Math.Max(0, weapon.Attack - 1);
+            Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
+            if (weapon.Attack <= 0)
+                DestroyWeapon(owner);
+            return;
+        }
+
         weapon.Durability--;
         Raise(new WeaponDurabilityLost(weapon.Id, weapon.Durability));
         if (weapon.Durability <= 0)
@@ -827,10 +884,12 @@ public sealed partial class Game
             return;
 
         player.Weapon = null;
+        player.DestroyedWeapons.Add(weapon.Definition);
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
         RefreshAuras();
         if (triggerDeathrattle)
             Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
+        Fire(TriggerEvent.WeaponDestroyed, weapon);
     }
 
     #endregion

@@ -216,6 +216,15 @@ public enum TriggerEvent
     /// and it resolves immediately, before the damage.
     /// </summary>
     FatalDamage,
+
+    /// <summary>A character was frozen (subject: the character). Moorabi.</summary>
+    Frozen,
+
+    /// <summary>A weapon was destroyed (subject: the weapon). Grave Shambler.</summary>
+    WeaponDestroyed,
+
+    /// <summary>A hero gained armor (subject: the hero; amount: the armor). Lesser Jasper Spellstone.</summary>
+    ArmorGained,
 }
 
 /// <summary>

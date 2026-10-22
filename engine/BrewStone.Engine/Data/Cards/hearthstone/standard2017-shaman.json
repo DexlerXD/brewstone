@@ -1,9 +1,5 @@
 // Shaman cards of Standard, December 2017 (plus their tokens): behaviour only.
 // Cards whose only text is Overload get an empty entry: the Overload itself comes from the card data.
-//
-// Not implemented yet: UNG_942 Unite the Murlocs (quests), LOOT_504 Unstable Evolution, KAR_063 Spirit Claws,
-// LOOT_517 Murmuring Elemental, ICC_236 Ice Breaker, CFM_697 Lotus Illusionist, OG_209 Hallazeal the Ascended,
-// ICC_289 Moorabi, UNG_211 Kalimos, LOOT_506 The Runespear.
 {
   "set": "",
   "behaviourOnly": true,
@@ -154,6 +150,36 @@
     { "id": "LOOT_064t2", "name": "Greater Sapphire Spellstone", "type": "spell", "target": "friendlyMinion",
       "effects": [ { "do": "summonCopy", "to": "target", "count": 3 } ] },
     { "id": "ICC_090", "name": "Snowfury Giant", "type": "minion",
-      "costModifiers": [ { "amount": -1, "per": "overloadedThisGame" } ] }
+      "costModifiers": [ { "amount": -1, "per": "overloadedThisGame" } ] },
+
+    // ---------- Quest and the rest ----------
+    { "id": "UNG_942", "name": "Unite the Murlocs", "type": "spell", "quest": { "goal": 10, "reward": "UNG_942t" },
+      "triggers": [ { "on": "minionSummoned", "scope": "friendlyMinion", "where": { "race": "murloc" }, "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_942t", "name": "Megafin", "type": "minion", "battlecry": [ { "do": "script", "name": "megafin" } ] },
+    { "id": "LOOT_504", "name": "Unstable Evolution", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "transformRandom", "to": "target", "costChange": 1 }, { "do": "script", "name": "unstableEvolution" } ] },
+    { "id": "LOOT_504t", "name": "Unstable Evolution", "type": "spell", "target": "friendlyMinion",
+      "effects": [ { "do": "transformRandom", "to": "target", "costChange": 1 }, { "do": "script", "name": "unstableEvolution" } ] },
+    { "id": "LOOT_517", "name": "Murmuring Elemental", "type": "minion", "battlecry": [ { "do": "doubleNextBattlecry" } ] },
+    { "id": "KAR_063", "name": "Spirit Claws", "type": "weapon", "auras": [ { "attack": 2, "while": "hasSpellDamage" } ] },
+    { "id": "ICC_236", "name": "Ice Breaker", "type": "weapon",
+      "triggers": [ { "on": "damageTaken", "scope": "anyMinion", "byThis": true, "where": { "frozen": true },
+                      "effects": [ { "do": "destroy", "to": "eventSubject" } ] } ] },
+    { "id": "CFM_697", "name": "Lotus Illusionist", "type": "minion",
+      "triggers": [ { "on": "afterAttack", "scope": "self",
+                      "effects": [ { "do": "transformRandom", "to": "self", "cost": 6, "if": { "all": [ "attackedHero", "selfAlive" ] } } ] } ] },
+    { "id": "OG_209", "name": "Hallazeal the Ascended", "type": "minion",
+      "triggers": [ { "on": "damageTaken", "scope": "any", "by": "friendly", "causeWhere": { "type": "spell" },
+                      "effects": [ { "do": "heal", "amountFrom": "eventAmount", "to": "friendlyHero" } ] } ] },
+    { "id": "ICC_289", "name": "Moorabi", "type": "minion",
+      "triggers": [ { "on": "frozen", "scope": "otherAny", "where": { "type": "minion" }, "effects": [ { "do": "copyToHand", "to": "eventSubject" } ] } ] },
+    { "id": "UNG_211", "name": "Kalimos, Primal Lord", "type": "minion",
+      "battlecry": [ { "do": "script", "name": "kalimos", "if": { "playedLastTurn": { "race": "elemental" } } } ] },
+    { "id": "UNG_211a", "name": "Invocation of Earth", "type": "spell", "effects": [ { "do": "summon", "card": "UNG_211aa", "count": 7 } ] },
+    { "id": "UNG_211b", "name": "Invocation of Water", "type": "spell", "effects": [ { "do": "heal", "amount": 12, "to": "friendlyHero" } ] },
+    { "id": "UNG_211c", "name": "Invocation of Fire", "type": "spell", "effects": [ { "do": "damage", "amount": 6, "to": "enemyHero" } ] },
+    { "id": "UNG_211d", "name": "Invocation of Air", "type": "spell", "effects": [ { "do": "damage", "amount": 3, "to": "enemyMinions" } ] },
+    { "id": "LOOT_506", "name": "The Runespear", "type": "weapon",
+      "triggers": [ { "on": "afterAttack", "scope": "friendlyHero", "effects": [ { "do": "discover", "where": { "type": "spell" }, "cast": true } ] } ] }
   ]
 }

@@ -40,6 +40,9 @@ public sealed partial class Game
                 if (!AffectsPlayer(aura.Player, minion.Controller, owner)
                     || (aura.Where is { } filter && !filter.Matches(definition)))
                     continue;
+                if (aura.FirstEachTurn
+                    && (owner != CurrentPlayer || owner.CardsPlayedThisTurn.Any(c => aura.Where is null || aura.Where.Matches(c))))
+                    continue;
 
                 if (aura.SetTo is { } fixedCost)
                 {
@@ -104,6 +107,10 @@ public sealed partial class Game
         CostCounter.EnemyMinions => owner.Opponent.Board.Count(m => where is null || where.Matches(m)),
         CostCounter.FriendlyMinions => owner.Board.Count(m => where is null || where.Matches(m)),
         CostCounter.OtherFriendlyMinions => owner.Board.Count(m => m != self && (where is null || where.Matches(m))),
+        CostCounter.DiscardedThisGame => owner.Discarded.Count(c => where is null || where.Matches(c)),
+        CostCounter.PlayedLastTurn => owner.CardsPlayedLastTurn.Count(c => where is null || where.Matches(c)),
+        CostCounter.MinionsDiedThisTurn => MinionsDiedThisTurn,
+        CostCounter.Armor => owner.Hero.Armor,
         _ => 0,
     };
 

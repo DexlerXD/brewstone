@@ -135,8 +135,15 @@ public partial class MinionWidget : Widget
         if (m.Silenced) icons.Add("✖");
         AddChild(Palette.Placed(string.Join(" ", icons), 18, new Vector2(0, 78), new Vector2(size.X, 30), Palette.Selected, Palette.Bold, 3));
 
-        if (m.Sleeping)
+        if (m.Sleeping && !m.Dormant)
             AddChild(Palette.Placed("z z", 16, new Vector2(0, 104), new Vector2(size.X, 22), Palette.TextDim, Palette.Bold, 2));
+
+        if (m.Dormant)
+        {
+            // Dormant: out of play until it wakes up. Greyed out, no stats that matter.
+            bodyPanel.Modulate = new Color(0.55f, 0.55f, 0.65f, 0.8f);
+            AddChild(Palette.Placed("☾ спит", 16, new Vector2(0, 104), new Vector2(size.X, 22), new Color("c9c3ff"), Palette.Bold, 2));
+        }
 
         if (m.Frozen)
         {
@@ -153,7 +160,8 @@ public partial class MinionWidget : Widget
         if (m.Frozen) keywords.Add("Заморожено");
         if (m.Silenced) keywords.Add("Немота");
         if (m.Immune) keywords.Add("Неуязвимость");
-        if (m.Sleeping) keywords.Add("Только что призвано");
+        if (m.Dormant) keywords.Add("Спит: не атакует, на него нельзя воздействовать");
+        else if (m.Sleeping) keywords.Add("Только что призвано");
         TooltipText = keywords.Count > 0 ? string.Join(", ", keywords) : "";
 
         var card = m.Card;
@@ -185,7 +193,10 @@ public partial class HeroWidget : Widget
         var style = Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26);
         if (h.Immune)
             Palette.SetBorder(style, Colors.White, 6);
-        AddChild(Palette.Decor(Vector2.Zero, Size, style));
+        var portrait = Palette.Decor(Vector2.Zero, Size, style);
+        AddChild(portrait);
+        if (h.Stealth)
+            portrait.Modulate = new Color(1, 1, 1, 0.55f);
         AddChild(Palette.Decor(new Vector2(12, 12), Size - new Vector2(24, 52), Palette.Box(Palette.ClassColor(h.Card.Class).Darkened(0.45f), radius: 20)));
 
         var name = Palette.MakeLabel(h.Card.Name, 15, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 3);
@@ -208,7 +219,7 @@ public partial class HeroWidget : Widget
         if (h.Armor > 0)
             AddChild(Palette.Badge(h.Armor.ToString(), Palette.ArmorColor, new Vector2(Size.X - 20, Size.Y - 70), 40, 20));
 
-        TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : "";
+        TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : h.Stealth ? "Маскировка" : "";
         var card = h.Card;
         Preview = () => CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner);
     }
@@ -232,6 +243,9 @@ public partial class HeroPowerWidget : Widget
         widget.AddChild(Palette.Badge(power.Cost.ToString(), Palette.Mana, new Vector2(48, 6), 32, 17));
         if (power.UsedThisTurn)
             widget.AddChild(Palette.Placed("✔", 26, new Vector2(0, 50), new Vector2(96, 40), Palette.TextDim, Palette.Bold, 2));
+        else if (power.Disabled)
+            widget.AddChild(Palette.Placed("✖", 30, new Vector2(0, 46), new Vector2(96, 44), Palette.Damaged, Palette.Bold, 3));
+        widget.TooltipText = power.Passive ? "Пассивная сила героя" : power.Disabled ? "Силы героев отключены" : "";
 
         var card = power.Card;
         widget.Preview = () => CardFace.Create(card, 1.3f, power.Cost, owner: owner);
@@ -256,6 +270,21 @@ public partial class WeaponWidget : Widget
             weapon.Durability < weapon.Card.Durability ? Palette.Damaged : weapon.Durability > weapon.Card.Durability ? Palette.Buffed : null));
         widget.TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
         widget.Preview = () => CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner);
+        return widget;
+    }
+}
+
+/// <summary>An active Quest: a golden badge with the progress; hover shows the card.</summary>
+public partial class QuestWidget : Widget
+{
+    public static QuestWidget Create(QuestView quest, PlayerView owner)
+    {
+        var widget = new QuestWidget { Size = new Vector2(64, 38) };
+        widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, Palette.Box(new Color("6b4a12"), Palette.Selected, 2, 12)));
+        widget.AddChild(Palette.Placed($"{quest.Progress}/{quest.Goal}", 17, Vector2.Zero, widget.Size, Palette.Selected, Palette.Bold, 3));
+        widget.TooltipText = $"Задание: {quest.Card.Name} ({quest.Progress}/{quest.Goal})";
+        var card = quest.Card;
+        widget.Preview = () => CardFace.Create(card, 1.3f, owner: owner);
         return widget;
     }
 }

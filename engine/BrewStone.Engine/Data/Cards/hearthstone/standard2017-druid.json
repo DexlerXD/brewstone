@@ -1,9 +1,6 @@
 // Druid cards of Standard, December 2017 (plus their options and tokens): behaviour only.
 // Choose One options are listed in the order the card text gives them.
-//
-// Not implemented yet: UNG_116 Jungle Giants (quests), LOOT_051 Lesser Jasper Spellstone (armor-gain
-// counter), LOOT_054 Branching Paths (Choose Twice), OG_044 Fandral Staghelm, LOOT_329 Ixlid,
-// UNG_111 Living Mana, CFM_811 Lunar Visions, ICC_047 Fatespinner, OG_188 / OG_293 (C'Thun).
+
 {
   "set": "",
   "behaviourOnly": true,
@@ -217,6 +214,37 @@
         { "do": "draw", "count": 5 },
         { "do": "gainArmor", "amount": 5 },
         { "do": "summon", "card": "ICC_085t" }
-      ] }
+      ] },
+
+    // ---------- Quest, C'Thun, the rest ----------
+    { "id": "UNG_116", "name": "Jungle Giants", "type": "spell", "quest": { "goal": 5, "reward": "UNG_116t" },
+      "triggers": [ { "on": "minionSummoned", "scope": "friendlyMinion", "where": { "minAttack": 5 }, "effects": [ { "do": "questProgress" } ] } ] },
+    { "id": "UNG_116t", "name": "Barnabus the Stomper", "type": "minion", "battlecry": [ { "do": "script", "name": "barnabus" } ] },
+    { "id": "LOOT_051", "name": "Lesser Jasper Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 2, "to": "target" } ],
+      "handTriggers": [ { "on": "armorGained", "effects": [ { "do": "transformInHand", "card": "LOOT_051t1", "after": 3, "byAmount": true } ] } ] },
+    { "id": "LOOT_051t1", "name": "Jasper Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 4, "to": "target" } ],
+      "handTriggers": [ { "on": "armorGained", "effects": [ { "do": "transformInHand", "card": "LOOT_051t2", "after": 3, "byAmount": true } ] } ] },
+    { "id": "LOOT_051t2", "name": "Greater Jasper Spellstone", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
+    { "id": "LOOT_054", "name": "Branching Paths", "type": "spell", "effects": [ { "do": "script", "name": "branchingPaths" } ] },
+    { "id": "LOOT_054b", "name": "Explore the Darkness", "type": "spell", "effects": [ { "do": "buff", "attack": 1, "to": "friendlyMinions" } ] },
+    { "id": "LOOT_054c", "name": "Loot the Chest", "type": "spell", "effects": [ { "do": "gainArmor", "amount": 6 } ] },
+    { "id": "LOOT_054d", "name": "Eat the Mushroom", "type": "spell", "effects": [ { "do": "draw" } ] },
+    { "id": "OG_044", "name": "Fandral Staghelm", "type": "minion", "playerAuras": ["chooseBoth"] },
+    { "id": "OG_188", "name": "Klaxxi Amber-Weaver", "type": "minion",
+      "battlecry": [ { "do": "buff", "health": 5, "to": "self", "if": { "cthun": { "minAttack": 10 } } } ] },
+    { "id": "OG_293", "name": "Dark Arakkoa", "type": "minion", "battlecry": [ { "do": "buffCthun", "attack": 3, "health": 3 } ] },
+    { "id": "ICC_047", "name": "Fatespinner", "type": "minion", "chooseOne": ["ICC_047b", "ICC_047a"] },
+    { "id": "ICC_047a", "name": "Growth", "type": "spell",
+      "effects": [ { "do": "giveDeathrattle", "to": "self", "effects": [ { "do": "buff", "attack": 2, "health": 2, "to": "allMinions" } ] } ] },
+    { "id": "ICC_047b", "name": "Decay", "type": "spell",
+      "effects": [ { "do": "giveDeathrattle", "to": "self", "effects": [ { "do": "damage", "amount": 3, "to": "allMinions" } ] } ] },
+    { "id": "LOOT_329", "name": "Ixlid, Fungal Lord", "type": "minion",
+      "triggers": [ { "on": "minionPlayed", "scope": "otherFriendlyMinion", "effects": [ { "do": "summonCopy", "to": "eventSubject" } ] } ] },
+    { "id": "UNG_111", "name": "Living Mana", "type": "spell", "effects": [ { "do": "script", "name": "livingMana" } ] },
+    { "id": "UNG_111t1", "name": "Mana Treant", "type": "minion", "deathrattle": [ { "do": "gainManaCrystals", "empty": true } ] },
+    { "id": "CFM_811", "name": "Lunar Visions", "type": "spell", "effects": [ { "do": "script", "name": "lunarVisions" } ] }
   ]
 }

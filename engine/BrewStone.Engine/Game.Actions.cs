@@ -33,20 +33,26 @@ public sealed partial class Game
             return check;
 
         var definition = card.Definition;
-        var optionCheck = ResolveOption(definition, option, out var played);
+        var optionCheck = ResolveOption(definition, ChoosesBoth(player) ? null : option, out var played, player);
         if (!optionCheck.Success)
             return optionCheck;
 
         var targetCheck = ResolveTarget(played, player, targetId, out var target);
         if (!targetCheck.Success)
             return targetCheck;
+        target = RandomizeTarget(played, player, target);
 
         // Everything is valid: commit.
-        player.Mana -= GetCost(card);
+        var cost = GetCost(card);
+        if (TakeHealthCost(card) is { } paysWithHealth)
+            DealDamage(player.Hero, player.Hero, cost);
+        else
+            player.Mana -= cost;
         ConsumeCostEffects(card);
         player.Hand.Remove(card);
         player.Overload += definition.Overload;
         player.OverloadedThisGame += definition.Overload;
+        card.CastOn = target;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
@@ -55,14 +61,24 @@ public sealed partial class Game
             placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
 
         // "Whenever you play a card" resolves before the card's own effects.
+        ReflectPlay(card);
         Fire(TriggerEvent.CardPlayed, card);
         ResolvePending();
+
+        // Murmuring Elemental: the next Battlecry this turn happens twice.
+        var battlecries = 1;
+        if (definition.Type != CardType.Spell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
+        {
+            battlecries = 2;
+            player.DoubleBattlecryTurn = null;
+        }
 
         switch (definition.Type)
         {
             case CardType.Minion:
             {
-                RunEffects(played.OnPlay, new EffectContext(this, player, placed!, target));
+                for (var i = 0; i < battlecries; i++)
+                    RunEffects(played.OnPlay, new EffectContext(this, player, LastSummonedFrom(placed!), target));
                 // A battlecry may have transformed it (Druid of the Claw): the board has the new minion.
                 var summoned = LastSummonedFrom(placed!);
                 Fire(TriggerEvent.MinionSummoned, summoned);
@@ -72,13 +88,15 @@ public sealed partial class Game
             case CardType.Weapon:
             {
                 var weapon = EquipWeapon(card);
-                RunEffects(played.OnPlay, new EffectContext(this, player, weapon, target));
+                for (var i = 0; i < battlecries; i++)
+                    RunEffects(played.OnPlay, new EffectContext(this, player, weapon, target));
                 break;
             }
             case CardType.Hero:
             {
                 ReplaceHero(player, definition, setHealth: false);
-                RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
+                for (var i = 0; i < battlecries; i++)
+                    RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
                 break;
             }
             case CardType.Spell:
@@ -86,16 +104,31 @@ public sealed partial class Game
                 player.SpellsCastThisGame++;
                 player.SpellsCast.Add(definition);
                 // "Whenever you cast a spell" triggers resolve before the spell itself.
+                // Spellbender can change the target meanwhile.
+                CurrentSpellTarget = target;
                 Fire(TriggerEvent.SpellCast, card);
                 ResolvePending();
+                target = CurrentSpellTarget;
+                CurrentSpellTarget = null;
+                card.CastOn = target;
                 if (card.IsCountered)
                     break;
+
+                if (target is Minion ownMinion && ownMinion.Controller == player)
+                {
+                    player.SpellsCastOnOwnMinions.Add(definition);
+                    ownMinion.SpellsCastOnThis.Add(definition);
+                }
 
                 if (definition.HasKeyword(Keyword.Secret))
                 {
                     player.Secrets.Add(card);
                     player.SecretsPlayedThisGame++;
                     Raise(new SecretPlayed(player.Index, card.Id));
+                }
+                else if (definition.Quest is not null)
+                {
+                    StartQuest(player, card);
                 }
                 else
                 {
@@ -182,7 +215,7 @@ public sealed partial class Game
         DealDamage(defender, attacker, damageToAttacker);
 
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
-            LoseDurability(weapon);
+            LoseDurability(weapon, defender);
 
         // "After this attacks a minion" (Knuckles) can still see who was attacked.
         CurrentAttack = (attacker, defender);
@@ -216,23 +249,31 @@ public sealed partial class Game
         var player = CurrentPlayer;
         var heroPower = player.HeroPower;
 
+        if (IsPassive(heroPower))
+            return ActionResult.Fail("This Hero Power is passive.");
+        if (HasFlag(player, PlayerFlag.HeroPowersDisabled))
+            return ActionResult.Fail("Hero Powers are disabled.");
         if (player.HeroPowerUsedThisTurn)
             return ActionResult.Fail("You have already used your Hero Power this turn.");
-        if (heroPower.Cost > player.Mana)
+        var cost = GetHeroPowerCost(player);
+        if (cost > player.Mana)
             return ActionResult.Fail("Not enough mana.");
 
-        var optionCheck = ResolveOption(heroPower, option, out var power);
+        var optionCheck = ResolveOption(heroPower, ChoosesBoth(player) ? null : option, out var power, player);
         if (!optionCheck.Success)
             return optionCheck;
 
         var targetCheck = ResolveTarget(power, player, targetId, out var target);
         if (!targetCheck.Success)
             return targetCheck;
+        target = RandomizeTarget(power, player, target);
 
-        player.Mana -= heroPower.Cost;
+        player.Mana -= cost;
         player.HeroPowerUsedThisTurn = true;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
         RunEffects(power.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true });
+        if (target is not null && HasFlag(player, PlayerFlag.HeroPowerFreezes))
+            Freeze(target);
 
         Settle();
         return ActionResult.Ok();
@@ -259,8 +300,19 @@ public sealed partial class Game
 
         var player = CurrentPlayer;
         FinishTurn(player);
-        if (Phase == GamePhase.Playing)
+        if (Phase != GamePhase.Playing)
+            return ActionResult.Ok();
+
+        // Time Warp, Temporus: the same player goes again.
+        if (player.ExtraTurns > 0)
+        {
+            player.ExtraTurns--;
+            StartTurn(player);
+        }
+        else
+        {
             StartTurn(player.Opponent);
+        }
 
         return ActionResult.Ok();
     }
@@ -285,8 +337,10 @@ public sealed partial class Game
 
         if (definition.Type is CardType.HeroPower)
             return ActionResult.Fail("That card can't be played from hand.");
-        if (GetCost(card) > player.Mana)
+        if (GetCost(card) > player.Mana && FindHealthCost(card) is null)
             return ActionResult.Fail("Not enough mana.");
+        if (definition.Quest is not null && player.Quest is not null)
+            return ActionResult.Fail("You already have a Quest.");
         if (definition.Type == CardType.Minion && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
         if (definition.HasKeyword(Keyword.Secret))
@@ -309,11 +363,26 @@ public sealed partial class Game
     /// <summary>
     /// For Choose One cards: the chosen option's target and effects in place of the card's own.
     /// </summary>
-    private ActionResult ResolveOption(CardDefinition definition, int? option, out CardDefinition played)
+    private ActionResult ResolveOption(CardDefinition definition, int? option, out CardDefinition played, Player? player = null)
     {
         played = definition;
         if (definition.ChooseOne.Count == 0)
             return option is null ? ActionResult.Ok() : ActionResult.Fail("This card has no options to choose from.");
+
+        // Fandral Staghelm: every option at once, with the first option's target that has one.
+        if (option is null && player is not null && ChoosesBoth(player))
+        {
+            var options = GetOptions(definition);
+            var targeted = options.FirstOrDefault(o => o.Target != TargetType.None);
+            played = definition with
+            {
+                Target = targeted?.Target ?? TargetType.None,
+                TargetFilter = targeted?.TargetFilter,
+                TargetIf = targeted?.TargetIf,
+                OnPlay = options.SelectMany(o => o.OnPlay).ToList(),
+            };
+            return ActionResult.Ok();
+        }
 
         if (option is null)
             return ActionResult.Fail($"Choose one of the options (0-{definition.ChooseOne.Count - 1}).");
@@ -328,6 +397,43 @@ public sealed partial class Game
             OnPlay = chosen.OnPlay,
         };
         return ActionResult.Ok();
+    }
+
+    /// <summary>A Hero Power that works by itself and can't be used (Valeera the Hollow's).</summary>
+    public static bool IsPassive(CardDefinition heroPower) =>
+        heroPower.OnPlay.Count == 0 && heroPower.ChooseOne.Count == 0 && heroPower.Target == TargetType.None;
+
+    /// <summary>What the player's Hero Power costs right now (Raza the Chained changes it).</summary>
+    public int GetHeroPowerCost(Player player) => player.HeroPowerCost ?? player.HeroPower.Cost;
+
+    /// <summary>Mayor Noggenfogger: a chosen target is replaced by a random valid one.</summary>
+    private Character? RandomizeTarget(CardDefinition played, Player player, Character? target)
+    {
+        if (target is null || !AllMinions.Any(m => !m.IsSilenced && m.Definition.PlayerAuras.Contains(PlayerFlag.RandomTargets)))
+            return target;
+
+        var targets = GetValidTargets(played, player);
+        return targets.Count > 0 ? Rng.Pick(targets) : target;
+    }
+
+    /// <summary>"Costs Health instead of Mana" that applies to this card, if any (Cho'gall).</summary>
+    private (Cards.Effects.Filter? Where, int Turn)? FindHealthCost(Card card)
+    {
+        foreach (var entry in card.Owner.CostsHealth)
+        {
+            if (entry.Turn == Turn && (entry.Where is null || entry.Where.Matches(card.Definition)))
+                return entry;
+        }
+
+        return null;
+    }
+
+    private (Cards.Effects.Filter? Where, int Turn)? TakeHealthCost(Card card)
+    {
+        var entry = FindHealthCost(card);
+        if (entry is { } found)
+            card.Owner.CostsHealth.Remove(found);
+        return entry;
     }
 
     /// <summary>
@@ -349,9 +455,11 @@ public sealed partial class Game
 
     private Targeting GetTargeting(CardDefinition definition, Player controller, int? option)
     {
-        if (definition.ChooseOne.Count > 0 && option is null)
+        if (ChoosesBoth(controller))
+            option = null;
+        else if (definition.ChooseOne.Count > 0 && option is null)
             return Targeting.None;
-        if (!ResolveOption(definition, option, out var played).Success)
+        if (!ResolveOption(definition, option, out var played, controller).Success)
             return Targeting.None;
 
         var takesTarget = played.Target != TargetType.None
@@ -418,7 +526,7 @@ public sealed partial class Game
         return Phase == GamePhase.Playing;
     }
 
-    private static bool IsInPlay(Character character) => character switch
+    internal static bool IsInPlay(Character character) => character switch
     {
         Hero hero => hero.Controller.Hero == hero,
         Minion minion => minion.Controller.Board.Contains(minion),

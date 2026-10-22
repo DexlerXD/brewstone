@@ -25,11 +25,16 @@ public sealed partial class Game
         Player Controller,
         IReadOnlyList<EffectSpec> Effects,
         Entity? Subject,
-        int? Position);
+        int? Position)
+    {
+        /// <summary>How much damage or healing the event was about.</summary>
+        public int? Amount { get; init; }
+    }
 
     /// <summary>Queues every trigger in play that listens to this event.</summary>
     /// <param name="cause">What caused the event (the damage source), for triggers with "by".</param>
-    internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null)
+    /// <param name="amount">Damage dealt, health restored, armor gained ("deal that much damage").</param>
+    internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null, int? amount = null)
     {
         var subjectOwner = ControllerOf(subject);
         var causeOwner = ControllerOf(cause);
@@ -43,14 +48,37 @@ public sealed partial class Game
                 PlayerSelector.Friendly => causeOwner == ownerPlayer,
                 PlayerSelector.Enemy => causeOwner != ownerPlayer,
                 _ => true,
+            }))
+            && (!trigger.ByThis || IsSameSource(cause, owner))
+            && (trigger.CauseWhere is null || (cause is not null && SubjectMatches(trigger.CauseWhere, cause)))
+            && (trigger.If is null || trigger.If.IsMet(new EffectContext(this, ownerPlayer, owner, Target: null)
+            {
+                EventSubject = subject,
+                EventAmount = amount,
             }));
+
+        void Queue(string kind, Entity source, Player controller, TriggerSpec trigger, int times = 1)
+        {
+            for (var i = 0; i < times; i++)
+                Enqueue(kind, source, controller, trigger.Effects, subject, position: null, amount);
+        }
 
         foreach (var minion in AllMinions.OrderBy(m => m.PlayOrder).ToList())
         {
+            // Drakkari Enchanter: end of turn effects twice.
+            var times = triggerEvent == TriggerEvent.TurnEnd && HasFlag(minion.Controller, PlayerFlag.EndOfTurnTwice) ? 2 : 1;
             foreach (var trigger in minion.Triggers)
             {
                 if (Listens(trigger, minion, minion.Controller))
-                    Enqueue("trigger", minion, minion.Controller, trigger.Effects, subject, position: null);
+                    Queue("trigger", minion, minion.Controller, trigger, times);
+            }
+
+            if (minion.IsSilenced)
+                continue;
+            foreach (var (trigger, owner) in minion.ExtraTriggers)
+            {
+                if (Listens(trigger, minion, owner))
+                    Queue("trigger", minion, owner, trigger);
             }
         }
 
@@ -62,7 +90,7 @@ public sealed partial class Game
             foreach (var trigger in weapon.Definition.Triggers)
             {
                 if (Listens(trigger, weapon, player))
-                    Enqueue("trigger", weapon, player, trigger.Effects, subject, position: null);
+                    Queue("trigger", weapon, player, trigger);
             }
         }
 
@@ -71,7 +99,24 @@ public sealed partial class Game
             foreach (var trigger in player.HeroPower.Triggers)
             {
                 if (Listens(trigger, player.Hero, player))
-                    Enqueue("trigger", player.Hero, player, trigger.Effects, subject, position: null);
+                    Queue("trigger", player.Hero, player, trigger);
+            }
+
+            // "This turn, whenever..." (Stampede).
+            foreach (var trigger in player.TurnTriggers.ToList())
+            {
+                if (Listens(trigger, player.Hero, player))
+                    Queue("trigger", player.Hero, player, trigger);
+            }
+
+            // Quests listen on both players' turns.
+            if (player.Quest is { } quest)
+            {
+                foreach (var trigger in quest.Definition.Triggers)
+                {
+                    if (Listens(trigger, quest, player))
+                        Queue("quest", quest, player, trigger);
+                }
             }
         }
 
@@ -83,7 +128,7 @@ public sealed partial class Game
                 foreach (var trigger in secret.Definition.Triggers)
                 {
                     if (trigger.Event != TriggerEvent.FatalDamage && Listens(trigger, secret, player))
-                        Enqueue("secret", secret, player, trigger.Effects, subject, position: null);
+                        Queue("secret", secret, player, trigger);
                 }
             }
         }
@@ -95,7 +140,7 @@ public sealed partial class Game
                 foreach (var trigger in card.Definition.DeckTriggers)
                 {
                     if (Listens(trigger, card, player))
-                        Enqueue("deckTrigger", card, player, trigger.Effects, subject, position: null);
+                        Queue("deckTrigger", card, player, trigger);
                 }
             }
 
@@ -104,11 +149,15 @@ public sealed partial class Game
                 foreach (var trigger in card.Definition.HandTriggers)
                 {
                     if (Listens(trigger, card, player))
-                        Enqueue("handTrigger", card, player, trigger.Effects, subject, position: null);
+                        Queue("handTrigger", card, player, trigger);
                 }
             }
         }
     }
+
+    /// <summary>"This minion deals damage": the cause is the owner (for a weapon: its hero).</summary>
+    private static bool IsSameSource(Entity? cause, Entity owner) =>
+        cause is not null && (cause == owner || (owner is Weapon weapon && cause == weapon.Owner.Hero));
 
     private static bool SubjectMatches(Filter? filter, Entity subject) => filter is null || subject switch
     {
@@ -137,10 +186,10 @@ public sealed partial class Game
     }
 
     private void Enqueue(string kind, Entity source, Player controller, IReadOnlyList<EffectSpec> effects,
-        Entity? subject, int? position)
+        Entity? subject, int? position, int? amount = null)
     {
         if (effects.Count > 0)
-            _pending.Enqueue(new PendingEffect(kind, source, controller, effects, subject, position));
+            _pending.Enqueue(new PendingEffect(kind, source, controller, effects, subject, position) { Amount = amount });
     }
 
     /// <summary>Runs queued triggers and deathrattles (and whatever they queue) in order.</summary>
@@ -167,6 +216,7 @@ public sealed partial class Game
             {
                 EventSubject = pending.Subject,
                 Position = pending.Position,
+                EventAmount = pending.Amount,
             };
             RunEffects(pending.Effects, context);
         }
@@ -211,6 +261,7 @@ public sealed partial class Game
         // Remove everyone first, so a minion dying at the same time
         // (e.g. Cult Master) doesn't react to the others' deaths.
         var positions = new List<int>(dead.Count);
+        MinionsDiedThisTurn += dead.Count;
         foreach (var minion in dead)
         {
             positions.Add(minion.Controller.Board.IndexOf(minion));
@@ -255,6 +306,7 @@ public sealed partial class Game
     internal void RefreshAuras()
     {
         var bonuses = AllMinions.ToDictionary(m => m, _ => (Attack: 0, Health: 0, Keywords: Keyword.None));
+        var weaponBonus = Players.ToDictionary(p => p, _ => 0);
 
         foreach (var source in AllMinions)
         {
@@ -264,10 +316,17 @@ public sealed partial class Game
                 if (aura.While is { } condition && !condition.IsMet(context))
                     continue;
 
+                var times = Count(aura.Per, aura.PerWhere, source.Controller, source);
+                weaponBonus[source.Controller] += aura.WeaponAttack * times;
+                if (aura.Attack == 0 && aura.Health == 0 && aura.Keywords == Keyword.None)
+                    continue;
+
                 foreach (var target in Selectors.Resolve(aura.To, context).OfType<Minion>())
                 {
+                    if (!bonuses.ContainsKey(target))
+                        continue;
                     var (attack, health, keywords) = bonuses[target];
-                    bonuses[target] = (attack + aura.Attack, health + aura.Health, keywords | aura.Keywords);
+                    bonuses[target] = (attack + aura.Attack * times, health + aura.Health * times, keywords | aura.Keywords);
                 }
             }
         }
@@ -279,6 +338,29 @@ public sealed partial class Game
             if (health < minion.AuraHealth)
                 minion.Damage = Math.Max(0, minion.Damage - (minion.AuraHealth - health));
             minion.AuraHealth = health;
+        }
+
+        // Weapons: their own conditional bonuses (Spirit Claws), attack from armor (Bladed Gauntlet)
+        // and minions' auras for the weapon (Spiteful Smith).
+        foreach (var player in Players)
+        {
+            if (player.Weapon is not { } weapon)
+                continue;
+
+            var bonus = weaponBonus[player];
+            foreach (var aura in weapon.Definition.Auras)
+            {
+                var context = new EffectContext(this, player, weapon, Target: null);
+                if (aura.While is null || aura.While.IsMet(context))
+                    bonus += aura.Attack * Count(aura.Per, aura.PerWhere, player, weapon);
+            }
+
+            if (weapon.Definition.AttackFromArmor)
+                bonus += player.Hero.Armor;
+
+            var baseAttack = weapon.BaseAttack;
+            weapon.AuraAttack = bonus;
+            weapon.BaseAttack = baseAttack;
         }
     }
 }

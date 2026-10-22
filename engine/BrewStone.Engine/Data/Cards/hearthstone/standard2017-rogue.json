@@ -1,9 +1,4 @@
 // Rogue cards of Standard, December 2017 (plus their tokens): behaviour only.
-//
-// Not implemented yet: UNG_067 The Caverns Below (quests), ICC_811 Lilian Voss, ICC_240 Runeforge Haunter,
-// UNG_065 Sherazin, Corpse Flower (dormant), CFM_634 Lotus Assassin, ICC_827 Valeera the Hollow,
-// OG_282 Blade of C'Thun.
-// Simplified: "Stealth until your next turn" (Master of Disguise, Fadeleaf Toxin) is ordinary Stealth.
 {
   "set": "",
   "behaviourOnly": true,
@@ -187,6 +182,26 @@
     { "id": "CFM_342", "name": "Luckydo Buccaneer", "type": "minion",
       "battlecry": [ { "do": "buff", "attack": 4, "health": 4, "to": "self", "if": { "weaponAttack": { "min": 3 } } } ] },
     { "id": "CS2_077", "name": "Sprint", "type": "spell",
-      "effects": [ { "do": "draw", "count": 4 } ] }
+      "effects": [ { "do": "draw", "count": 4 } ] },
+
+    // ---------- Quest, C'Thun and the rest ----------
+    { "id": "UNG_067", "name": "The Caverns Below", "type": "spell", "quest": { "goal": 5, "reward": "UNG_067t1" },
+      "triggers": [ { "on": "minionPlayed", "scope": "friendlyMinion", "effects": [ { "do": "script", "name": "cavernsBelow" } ] } ] },
+    { "id": "UNG_067t1", "name": "Crystal Core", "type": "spell", "effects": [ { "do": "minionsAreFiveFive" } ] },
+    { "id": "ICC_811", "name": "Lilian Voss", "type": "minion", "battlecry": [ { "do": "script", "name": "lilianVoss" } ] },
+    { "id": "ICC_240", "name": "Runeforge Haunter", "type": "minion", "playerAuras": ["weaponKeepsDurability"] },
+    { "id": "UNG_065", "name": "Sherazin, Corpse Flower", "type": "minion", "deathrattle": [ { "do": "summon", "card": "UNG_065t" } ] },
+    { "id": "UNG_065t", "name": "Sherazin, Seed", "type": "minion", "startsDormant": true,
+      "triggers": [ { "on": "cardPlayed", "whileDormant": true, "if": { "playedThisTurn": { "min": 3 } },
+                      "effects": [ { "do": "transform", "card": "UNG_065", "to": "self" } ] } ] },
+    { "id": "CFM_634", "name": "Lotus Assassin", "type": "minion",
+      "triggers": [ { "on": "afterAttack", "scope": "self",
+                      "effects": [ { "do": "giveKeywords", "keywords": ["stealth"], "to": "self", "if": { "all": [ "attackedMinion", "defenderDied", "selfAlive" ] } } ] } ] },
+    { "id": "OG_282", "name": "Blade of C'Thun", "type": "minion", "target": "anyMinion",
+      "battlecry": [ { "do": "script", "name": "bladeOfCthun", "to": "target" } ] },
+    { "id": "ICC_827", "name": "Valeera the Hollow", "type": "hero", "heroPower": "ICC_827p",
+      "battlecry": [ { "do": "heroStealth" } ] },
+    { "id": "ICC_827p", "name": "Death's Shadow", "type": "heroPower",
+      "triggers": [ { "on": "turnStart", "effects": [ { "do": "script", "name": "deathsShadow" } ] } ] }
   ]
 }

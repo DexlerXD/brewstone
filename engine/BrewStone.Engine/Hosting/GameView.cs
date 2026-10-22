@@ -125,6 +125,14 @@ public sealed record PlayerView
     /// <summary>Secrets. Hidden ones only show their class.</summary>
     public required IReadOnlyList<SecretView> Secrets { get; init; }
 
+    /// <summary>The active Quest (visible to both players).</summary>
+    public QuestView? Quest { get; init; }
+
+    /// <summary>What C'Thun has "wherever it is" (null if the player never buffed it).</summary>
+    public int? CthunAttack { get; init; }
+
+    public int? CthunHealth { get; init; }
+
     public required HeroPowerView HeroPower { get; init; }
 
     internal static PlayerView Build(Game game, Player player, bool visible)
@@ -153,6 +161,13 @@ public sealed record PlayerView
                 .Select(s => new SecretView(s.Id, s.Definition.Class, visible ? CardInfo.From(s.Definition) : null))
                 .ToList(),
             HeroPower = HeroPowerView.Build(game, player, isCurrent),
+            Quest = player.Quest is { Definition.Quest: { } spec } quest
+                ? new QuestView(quest.Id, CardInfo.From(quest.Definition), quest.Progress, spec.Goal)
+                : null,
+            CthunAttack = player.CthunAttack != 0 || player.CthunHealth != 0 ? game.CthunAttack(player) : null,
+            CthunHealth = player.CthunAttack != 0 || player.CthunHealth != 0
+                ? (game.Cards.TryGet(Game.CthunId, out var cthun) ? cthun.Health : 6) + player.CthunHealth
+                : null,
         };
     }
 }
@@ -190,6 +205,8 @@ public sealed record HeroView : CharacterView
 {
     public required int Armor { get; init; }
 
+    public bool Stealth { get; init; }
+
     internal static HeroView Build(Game game, Hero hero, bool isCurrent)
     {
         var canAttack = isCurrent && hero.CanAttack;
@@ -206,6 +223,7 @@ public sealed record HeroView : CharacterView
             CanAttack = canAttack,
             AttackTargets = canAttack ? game.GetValidAttackTargets(hero).Select(t => t.Id).ToList() : Array.Empty<int>(),
             Armor = hero.Armor,
+            Stealth = hero.IsStealthed,
         };
     }
 }
@@ -225,6 +243,9 @@ public sealed record MinionView : CharacterView
     public required bool HasTrigger { get; init; }
 
     public required int SpellDamage { get; init; }
+
+    /// <summary>Dormant or permanent: can't attack or be affected (The Darkness, Nether Portal).</summary>
+    public bool Dormant { get; init; }
 
     internal static MinionView Build(Game game, Minion minion, bool isCurrent)
     {
@@ -247,6 +268,7 @@ public sealed record MinionView : CharacterView
             HasDeathrattle = minion.Deathrattle.Count > 0,
             HasTrigger = minion.Triggers.Count > 0 || minion.Auras.Count > 0,
             SpellDamage = minion.SpellDamage,
+            Dormant = minion.IsDormant,
         };
     }
 }
@@ -312,6 +334,9 @@ public sealed record HandCardView
 
 public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durability, Keyword Keywords);
 
+/// <summary>A Quest in play and how far it got.</summary>
+public sealed record QuestView(int Id, CardInfo Card, int Progress, int Goal);
+
 /// <summary>A secret; <see cref="Card"/> is null when hidden.</summary>
 public sealed record SecretView(int Id, CardClass Class, CardInfo? Card);
 
@@ -325,6 +350,12 @@ public sealed record HeroPowerView
 
     public required bool Usable { get; init; }
 
+    /// <summary>A passive Hero Power works by itself and is never used (Death's Shadow).</summary>
+    public bool Passive { get; init; }
+
+    /// <summary>Hero Powers are disabled right now (Mindbreaker).</summary>
+    public bool Disabled { get; init; }
+
     public IReadOnlyList<PlayOption> Options { get; init; } = Array.Empty<PlayOption>();
 
     public Targeting Targeting { get; init; } = Targeting.None;
@@ -332,7 +363,9 @@ public sealed record HeroPowerView
     internal static HeroPowerView Build(Game game, Player player, bool isCurrent)
     {
         var power = player.HeroPower;
-        var canUse = isCurrent && !player.HeroPowerUsedThisTurn && power.Cost <= player.Mana;
+        var cost = game.GetHeroPowerCost(player);
+        var canUse = isCurrent && !player.HeroPowerUsedThisTurn && cost <= player.Mana
+                     && !Game.IsPassive(power) && !game.HasFlag(player, PlayerFlag.HeroPowersDisabled);
         var options = game.GetOptions(power)
             .Select((option, index) =>
             {
@@ -345,11 +378,13 @@ public sealed record HeroPowerView
         return new HeroPowerView
         {
             Card = CardInfo.From(power),
-            Cost = power.Cost,
+            Cost = cost,
             UsedThisTurn = player.HeroPowerUsedThisTurn,
             Usable = canUse && (options.Count > 0 ? options.Any(o => o.Playable) : targeting.IsPossible),
             Options = options,
             Targeting = targeting,
+            Passive = Game.IsPassive(power),
+            Disabled = game.HasFlag(player, PlayerFlag.HeroPowersDisabled),
         };
     }
 }
