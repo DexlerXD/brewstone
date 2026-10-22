@@ -80,6 +80,32 @@ internal sealed class JsonFields
         return number;
     }
 
+    public int? IntOrNull(string name) => Has(name) ? Int(name) : null;
+
+    public IReadOnlyList<T> EnumList<T>(string name) where T : struct, System.Enum
+    {
+        var value = Get(name);
+        if (value is null)
+            return Array.Empty<T>();
+
+        if (value.Value.ValueKind != JsonValueKind.Array)
+        {
+            Error($"'{name}' must be a list");
+            return Array.Empty<T>();
+        }
+
+        var result = new List<T>();
+        foreach (var item in value.Value.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.String && ParseEnum<T>(name, item.GetString()!) is { } parsed)
+                result.Add(parsed);
+            else if (item.ValueKind != JsonValueKind.String)
+                Error($"'{name}' must contain only strings");
+        }
+
+        return result;
+    }
+
     public bool Bool(string name, bool defaultValue = false)
     {
         var value = Get(name);

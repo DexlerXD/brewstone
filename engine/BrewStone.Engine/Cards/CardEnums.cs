@@ -25,6 +25,32 @@ public enum CardClass
     Warrior,
 }
 
+public enum Rarity
+{
+    Free,
+    Common,
+    Rare,
+    Epic,
+    Legendary,
+}
+
+/// <summary>Minion type ("tribe").</summary>
+public enum Race
+{
+    None,
+    Beast,
+    Demon,
+    Dragon,
+    Elemental,
+    Mechanical,
+    Murloc,
+    Pirate,
+    Totem,
+
+    /// <summary>Counts as every type (The Curator's Amalgam).</summary>
+    All,
+}
+
 [Flags]
 public enum Keyword
 {

@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Cards.Loading;
 
 namespace BrewStone.Engine.Cards;
@@ -17,16 +16,40 @@ public sealed class CardDataException : Exception
     }
 }
 
+/// <summary>A value in a data file that differs from what our behaviour file says.</summary>
+public sealed record StatDifference(string CardId, string CardName, string Field, string Ours, string Data)
+{
+    public override string ToString() => $"{CardId} ({CardName}): {Field} {Ours} -> {Data}";
+}
+
+/// <summary>What happened when a data file was applied.</summary>
+public sealed record CardDataReport(
+    IReadOnlyList<CardDefinition> Added,
+    IReadOnlyList<CardDefinition> Updated,
+    IReadOnlyList<StatDifference> Differences);
+
 /// <summary>
-/// An immutable set of card definitions. Built-in sets are embedded in the engine
-/// (<see cref="Default"/>); custom cards are added with <see cref="With"/>
-/// or <see cref="WithDirectory"/>, which return a new database.
+/// An immutable set of card definitions.
+///
+/// Cards have two layers. Behaviour (effects, triggers...) comes from full card
+/// files: the built-in sets (<see cref="Default"/>) and custom cards added with
+/// <see cref="With"/> / <see cref="WithDirectory"/>. Data (name, cost, stats, text)
+/// can additionally come from a data file, e.g. a HearthstoneJSON snapshot of a
+/// specific game build, applied with <see cref="WithCardData"/>: it overrides
+/// what's printed on the cards we know and adds the cards we don't.
 /// </summary>
 public sealed class CardDatabase
 {
     private static readonly Lazy<CardDatabase> BuiltIn = new(LoadBuiltIn);
 
+    /// <summary>Keywords a data file is authoritative for. Freeze is not one of them:
+    /// HearthstoneJSON also tags spells and battlecries that freeze.</summary>
+    private const Keyword DataKeywords =
+        Keyword.Taunt | Keyword.Charge | Keyword.DivineShield | Keyword.Windfury
+        | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal;
+
     private readonly Dictionary<string, CardDefinition> _cards;
+    private readonly Dictionary<int, CardDefinition> _byDbfId;
 
     /// <summary>All built-in cards.</summary>
     public static CardDatabase Default => BuiltIn.Value;
@@ -36,6 +59,12 @@ public sealed class CardDatabase
     private CardDatabase(Dictionary<string, CardDefinition> cards)
     {
         _cards = cards;
+        _byDbfId = new Dictionary<int, CardDefinition>();
+        foreach (var card in cards.Values)
+        {
+            if (card.DbfId is { } dbfId)
+                _byDbfId.TryAdd(dbfId, card);
+        }
     }
 
     public IReadOnlyCollection<CardDefinition> All => _cards.Values;
@@ -49,8 +78,11 @@ public sealed class CardDatabase
 
     public bool TryGet(string id, [NotNullWhen(true)] out CardDefinition? card) => _cards.TryGetValue(id, out card);
 
+    public bool TryGetByDbfId(int dbfId, [NotNullWhen(true)] out CardDefinition? card) =>
+        _byDbfId.TryGetValue(dbfId, out card);
+
     /// <summary>
-    /// Returns a new database with the cards from the given JSON sources added.
+    /// Returns a new database with the full cards from the given JSON sources added.
     /// Cards may reference each other across sources. Throws <see cref="CardDataException"/>
     /// listing every problem if anything is wrong.
     /// </summary>
@@ -75,9 +107,117 @@ public sealed class CardDatabase
             }
         }
 
+        return Build(cards, added, errors);
+    }
+
+    /// <summary>Adds every *.json file in a directory (recursively), in path order.</summary>
+    public CardDatabase WithDirectory(string path) => With(ReadDirectory(path));
+
+    /// <summary>
+    /// Applies data files (cards as printed, no behaviour), e.g. a HearthstoneJSON snapshot.
+    /// For cards we have behaviour for, the data's name, cost, stats, text and keywords win
+    /// (differences are listed in the report). Unknown cards are added; they are only
+    /// implemented if they are vanilla (nothing beyond stats and keywords).
+    /// </summary>
+    public (CardDatabase Database, CardDataReport Report) WithCardData(params (string Name, string Json)[] sources)
+    {
+        var errors = new List<string>();
+        var loader = new CardLoader(errors);
+        var cards = new Dictionary<string, CardDefinition>(_cards);
+        var added = new List<CardDefinition>();
+        var updated = new List<CardDefinition>();
+        var differences = new List<StatDifference>();
+        var seen = new HashSet<string>();
+
+        foreach (var (name, json) in sources)
+        {
+            foreach (var data in loader.ParseFile(json, name, dataOnly: true))
+            {
+                if (!seen.Add(data.Id))
+                {
+                    errors.Add($"{name}: duplicate card id '{data.Id}'");
+                    continue;
+                }
+
+                if (!_cards.TryGetValue(data.Id, out var ours))
+                {
+                    var card = data with
+                    {
+                        IsDataOnly = true,
+                        IsImplemented = IsVanillaPlayable(data),
+                    };
+                    cards[data.Id] = card;
+                    added.Add(card);
+                    continue;
+                }
+
+                if (ours.Type != data.Type)
+                {
+                    errors.Add($"{name}: {data.Id} ({data.Name}) is a {data.Type} in the data, but our behaviour is for a {ours.Type}");
+                    continue;
+                }
+
+                if (!ours.IsDataOnly)
+                    differences.AddRange(Compare(ours, data));
+                var merged = ours with
+                {
+                    DbfId = data.DbfId,
+                    Name = data.Name,
+                    Cost = data.Cost,
+                    Class = data.Class,
+                    Classes = data.Classes,
+                    Set = data.Set,
+                    Rarity = data.Rarity,
+                    Race = data.Race,
+                    Attack = data.Attack,
+                    Health = data.Health,
+                    Durability = data.Durability,
+                    SpellDamage = data.SpellDamage,
+                    Keywords = data.Keywords & DataKeywords | ours.Keywords & ~DataKeywords,
+                    Text = data.Text,
+                    Collectible = data.Collectible,
+                    IsVanilla = data.IsVanilla,
+                    IsImplemented = !ours.IsDataOnly || IsVanillaPlayable(data),
+                };
+                cards[data.Id] = merged;
+                updated.Add(merged);
+            }
+        }
+
+        var database = Build(cards, added.Concat(updated), errors);
+        return (database, new CardDataReport(added, updated, differences));
+    }
+
+    /// <summary>Applies every *.json data file in a directory, see <see cref="WithCardData"/>.</summary>
+    public (CardDatabase Database, CardDataReport Report) WithCardDataDirectory(string path) =>
+        WithCardData(ReadDirectory(path));
+
+    private static bool IsVanillaPlayable(CardDefinition data) =>
+        data.IsVanilla && data.Type is CardType.Minion or CardType.Weapon;
+
+    private static IEnumerable<StatDifference> Compare(CardDefinition ours, CardDefinition data)
+    {
+        StatDifference? Diff<T>(string field, T a, T b) =>
+            EqualityComparer<T>.Default.Equals(a, b) ? null : new StatDifference(ours.Id, data.Name, field, $"{a}", $"{b}");
+
+        var checks = new[]
+        {
+            Diff("cost", ours.Cost, data.Cost),
+            Diff("attack", ours.Attack, data.Attack),
+            Diff("health", ours.Health, data.Health),
+            Diff("durability", ours.Durability, data.Durability),
+            Diff("spellDamage", ours.SpellDamage, data.SpellDamage),
+            Diff("keywords", ours.Keywords & DataKeywords, data.Keywords & DataKeywords),
+        };
+        return checks.OfType<StatDifference>();
+    }
+
+    private static CardDatabase Build(Dictionary<string, CardDefinition> cards, IEnumerable<CardDefinition> toCheck,
+        List<string> errors)
+    {
         var result = new CardDatabase(cards);
-        foreach (var card in added)
-            errors.AddRange(result.Link(card).Select(e => $"{card.Id} ({card.Name}): {e}"));
+        foreach (var card in toCheck)
+            errors.AddRange(result.Check(card).Select(e => $"{card.Id} ({card.Name}): {e}"));
 
         if (errors.Count > 0)
             throw new CardDataException(errors);
@@ -85,19 +225,8 @@ public sealed class CardDatabase
         return result;
     }
 
-    /// <summary>Adds every *.json file in a directory (recursively), in path order.</summary>
-    public CardDatabase WithDirectory(string path)
-    {
-        var sources = Directory
-            .EnumerateFiles(path, "*.json", SearchOption.AllDirectories)
-            .OrderBy(file => file, StringComparer.Ordinal)
-            .Select(file => (Path.GetRelativePath(path, file), File.ReadAllText(file)))
-            .ToArray();
-
-        return With(sources);
-    }
-
-    private IEnumerable<string> Link(CardDefinition card)
+    /// <summary>Checks references to other cards and scripts. Returns error messages.</summary>
+    private IEnumerable<string> Check(CardDefinition card)
     {
         var effects = card.OnPlay
             .Concat(card.Deathrattle)
@@ -112,17 +241,22 @@ public sealed class CardDatabase
                 yield return $"unknown hero power '{heroPowerId}'";
             else if (heroPower.Type != CardType.HeroPower)
                 yield return $"'{heroPowerId}' is not a hero power";
-            else
-                card.HeroPower = heroPower;
         }
     }
+
+    private static (string, string)[] ReadDirectory(string path) =>
+        Directory
+            .EnumerateFiles(path, "*.json", SearchOption.AllDirectories)
+            .OrderBy(file => file, StringComparer.Ordinal)
+            .Select(file => (Path.GetRelativePath(path, file), File.ReadAllText(file)))
+            .ToArray();
 
     private static CardDatabase LoadBuiltIn()
     {
         var assembly = typeof(CardDatabase).Assembly;
         var sources = assembly
             .GetManifestResourceNames()
-            .Where(name => name.EndsWith(".json", StringComparison.Ordinal))
+            .Where(name => name.Contains(".Data.Cards.") && name.EndsWith(".json", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .Select(name => (ShortName(name), ReadResource(assembly, name)))
             .ToArray();
@@ -131,13 +265,13 @@ public sealed class CardDatabase
     }
 
     // "BrewStone.Engine.Data.Cards.basic.json" -> "basic.json"
-    private static string ShortName(string resourceName)
+    internal static string ShortName(string resourceName)
     {
         var withoutExtension = resourceName[..^".json".Length];
         return withoutExtension[(withoutExtension.LastIndexOf('.') + 1)..] + ".json";
     }
 
-    private static string ReadResource(Assembly assembly, string name)
+    internal static string ReadResource(Assembly assembly, string name)
     {
         using var stream = assembly.GetManifestResourceStream(name)!;
         using var reader = new StreamReader(stream);

@@ -1,6 +1,6 @@
 // Basic set. Stats are as of late 2017; verify against HearthstoneJSON when importing.
 {
-  "set": "BASIC",
+  "set": "CORE",
   "cards": [
     // Neutral
     { "id": "CS2_231", "name": "Wisp", "type": "minion", "cost": 0, "attack": 1, "health": 1 },

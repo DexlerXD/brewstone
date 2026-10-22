@@ -1,0 +1,8 @@
+// Wild format of the same build: every set is allowed.
+{
+  "id": "wild-2017-12",
+  "name": "Wild (December 2017)",
+  "build": "22611",
+  "sets": [],
+  "banned": []
+}

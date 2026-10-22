@@ -11,8 +11,8 @@ public class CardDataTests
 
         Assert.True(cards.Count > 70);
         Assert.Equal("Fireball", cards.Get("CS2_029").Name);
-        Assert.Equal("BASIC", cards.Get("CS2_029").Set);
-        Assert.All(cards.All.Where(c => c.Type == CardType.Hero), hero => Assert.NotNull(hero.HeroPower));
+        Assert.Equal("CORE", cards.Get("CS2_029").Set);
+        Assert.All(cards.All.Where(c => c.Type == CardType.Hero), hero => Assert.NotNull(hero.HeroPowerId));
     }
 
     [Fact]

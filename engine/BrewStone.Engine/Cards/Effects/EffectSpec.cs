@@ -39,30 +39,25 @@ public sealed class TargetDiedCondition : Condition
     internal override bool UsesTarget => true;
 }
 
-/// <summary>An effect that refers to another card by id (summon, add to hand, equip).</summary>
+/// <summary>
+/// An effect that refers to another card by id (summon, add to hand, equip).
+/// The id is checked when cards are loaded and looked up in the game's database
+/// when the effect runs, so tokens get the stats of the build being played.
+/// </summary>
 public abstract class CardReferenceEffect : EffectSpec
 {
     public required string CardId { get; init; }
 
-    public CardDefinition Card { get; private set; } = null!;
-
     protected virtual CardType? ExpectedType => null;
+
+    protected CardDefinition Card(EffectContext context) => context.Game.Cards.Get(CardId);
 
     internal override IEnumerable<string> Link(CardDatabase database)
     {
         if (!database.TryGet(CardId, out var card))
-        {
             yield return $"unknown card '{CardId}'";
-            yield break;
-        }
-
-        if (ExpectedType is { } type && card.Type != type)
-        {
+        else if (ExpectedType is { } type && card.Type != type)
             yield return $"card '{CardId}' must be a {type}, but it is a {card.Type}";
-            yield break;
-        }
-
-        Card = card;
     }
 }
 

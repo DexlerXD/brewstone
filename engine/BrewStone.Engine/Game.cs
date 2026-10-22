@@ -76,10 +76,20 @@ public sealed partial class Game
     private Player CreatePlayer(int index, PlayerSetup setup)
     {
         var heroCard = setup.Hero;
-        if (heroCard.Type != CardType.Hero || heroCard.HeroPower is null)
+        if (heroCard.Type != CardType.Hero)
             throw new ArgumentException($"'{heroCard.Id}' is not a hero card.", nameof(setup));
+        if (heroCard.HeroPowerId is null || !Cards.TryGet(heroCard.HeroPowerId, out var heroPower))
+            throw new ArgumentException($"Hero '{heroCard.Name}' has no hero power implemented.", nameof(setup));
 
-        var player = new Player(index, setup.Name, heroCard.HeroPower);
+        var notImplemented = setup.Deck.Where(c => !c.IsImplemented).Select(c => c.Name).Distinct().ToList();
+        if (notImplemented.Count > 0)
+        {
+            throw new ArgumentException(
+                $"{setup.Name}'s deck has cards that aren't implemented yet: {string.Join(", ", notImplemented)}.",
+                nameof(setup));
+        }
+
+        var player = new Player(index, setup.Name, heroPower);
         player.Hero = Register(new Hero(NextId(), player, heroCard));
 
         foreach (var definition in setup.Deck)

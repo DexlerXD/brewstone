@@ -218,12 +218,13 @@ public sealed class SummonEffect : CardReferenceEffect
 
     protected override void Run(EffectContext ctx)
     {
+        var card = Card(ctx);
         foreach (var player in ctx.Players(Player))
         {
             var position = StartPosition(ctx, player);
             for (var i = 0; i < Count; i++)
             {
-                var minion = ctx.Game.Summon(player, Card, position);
+                var minion = ctx.Game.Summon(player, card, position);
                 if (minion is not null && position is not null)
                     position = player.Board.IndexOf(minion) + 1;
             }
@@ -251,10 +252,11 @@ public sealed class AddToHandEffect : CardReferenceEffect
 
     protected override void Run(EffectContext ctx)
     {
+        var card = Card(ctx);
         foreach (var player in ctx.Players(Player))
         {
             for (var i = 0; i < Count; i++)
-                ctx.Game.AddToHand(player, Card);
+                ctx.Game.AddToHand(player, card);
         }
     }
 }
@@ -264,5 +266,5 @@ public sealed class EquipWeaponEffect : CardReferenceEffect
 {
     protected override CardType? ExpectedType => CardType.Weapon;
 
-    protected override void Run(EffectContext ctx) => ctx.Game.EquipWeapon(ctx.Controller, Card);
+    protected override void Run(EffectContext ctx) => ctx.Game.EquipWeapon(ctx.Controller, Card(ctx));
 }

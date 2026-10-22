@@ -1,4 +1,5 @@
 // Heroes, hero powers and tokens: everything that isn't collectible.
+// HearthstoneJSON keeps all of these in the CORE set too.
 {
   "set": "CORE",
   "cards": [

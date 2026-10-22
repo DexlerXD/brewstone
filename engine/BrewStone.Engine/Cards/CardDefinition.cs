@@ -1,16 +1,23 @@
+using System.Runtime.CompilerServices;
 using BrewStone.Engine.Cards.Effects;
 
 namespace BrewStone.Engine.Cards;
 
 /// <summary>
-/// Immutable description of a card: what's printed on it.
+/// Immutable description of a card: what's printed on it and what it does.
 /// Runtime state (damage, position, etc.) lives in entities, not here.
-/// Cards are normally loaded from JSON, see <see cref="CardDatabase"/>.
+///
+/// A card has two layers: data (name, cost, stats, text — can come from a
+/// HearthstoneJSON snapshot of a specific game build) and behaviour (effects,
+/// triggers, auras — written by us). See <see cref="CardDatabase"/>.
 /// </summary>
-public sealed class CardDefinition
+public sealed record CardDefinition
 {
     /// <summary>Card id. We use HearthstoneJSON ids (e.g. CS2_029) where possible.</summary>
     public required string Id { get; init; }
+
+    /// <summary>Hearthstone's numeric id, used by deck codes. Null for custom cards.</summary>
+    public int? DbfId { get; init; }
 
     public required string Name { get; init; }
 
@@ -20,8 +27,15 @@ public sealed class CardDefinition
 
     public CardClass Class { get; init; } = CardClass.Neutral;
 
-    /// <summary>Set the card was loaded from, e.g. "BASIC".</summary>
+    /// <summary>For multi-class cards (Kabal, Goons, Lotus): every class that can use it.</summary>
+    public IReadOnlyList<CardClass> Classes { get; init; } = Array.Empty<CardClass>();
+
+    /// <summary>Card set, using HearthstoneJSON names: CORE (Basic), EXPERT1 (Classic), ICECROWN...</summary>
     public string Set { get; init; } = "";
+
+    public Rarity Rarity { get; init; } = Rarity.Free;
+
+    public Race Race { get; init; } = Race.None;
 
     public int Attack { get; init; }
 
@@ -38,6 +52,22 @@ public sealed class CardDefinition
 
     public bool Collectible { get; init; } = true;
 
+    /// <summary>
+    /// Whether the engine knows everything this card does. Cards imported from
+    /// HearthstoneJSON that have rules text but no behaviour yet are not implemented
+    /// and can't be used in games.
+    /// </summary>
+    public bool IsImplemented { get; init; } = true;
+
+    /// <summary>
+    /// For imported data: the card has no rules beyond its stats and keywords,
+    /// so it works without a behaviour definition.
+    /// </summary>
+    public bool IsVanilla { get; init; }
+
+    /// <summary>The card came only from a data file; we have no behaviour definition for it.</summary>
+    internal bool IsDataOnly { get; init; }
+
     /// <summary>What <see cref="OnPlay"/> targets. None means it has no target.</summary>
     public TargetType Target { get; init; } = TargetType.None;
 
@@ -53,10 +83,22 @@ public sealed class CardDefinition
     /// <summary>For hero cards: id of the hero power.</summary>
     public string? HeroPowerId { get; init; }
 
-    /// <summary>For hero cards: the hero power, resolved when the database is built.</summary>
-    public CardDefinition? HeroPower { get; internal set; }
-
     public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
+
+    /// <summary>Whether a hero of the given class may put this card in a deck.</summary>
+    public bool IsUsableBy(CardClass heroClass) =>
+        Classes.Count > 0 ? Classes.Contains(heroClass) : Class == CardClass.Neutral || Class == heroClass;
+
+    /// <summary>Whether the card has any behaviour beyond stats and keywords.</summary>
+    public bool HasBehaviour =>
+        OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || Auras.Count > 0
+        || HeroPowerId is not null || Target != TargetType.None;
+
+    // Cards are compared by identity, not by value: two different cards
+    // that happen to have the same stats are still different cards.
+    public bool Equals(CardDefinition? other) => ReferenceEquals(this, other);
+
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 
     public override string ToString() => $"{Name} ({Cost})";
 }

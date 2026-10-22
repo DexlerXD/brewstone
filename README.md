@@ -34,7 +34,15 @@ dotnet run --project engine/BrewStone.Cli -- --seed 42   # повторить к
 dotnet run --project engine/BrewStone.Cli -- --p1 warrior --p2 mage --cards my-cards
 ```
 
-Колоды для CLI: `mage`, `warlock`, `warrior`. `--cards` подгружает свои карты из папки.
+Колоды для CLI: `mage`, `warlock`, `warrior` или код колоды Hearthstone.
+`--cards` подгружает свои карты из папки, `--data` — импортированные данные.
+
+Карты Hearthstone нужного билда (например, Кобольды и Катакомбы):
+
+```bash
+dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU
+dotnet run --project engine/BrewStone.Cli -- report --data cards-cache/hsjson-22611-ruRU.json --format standard-2017-12
+```
 
 Godot-проект открывается из папки `client/` (Godot 4.7 .NET, пакет `godot-mono`).
 
@@ -42,7 +50,9 @@ Godot-проект открывается из папки `client/` (Godot 4.7 .
 
 Карты описываются в JSON: встроенные наборы лежат в
 `engine/BrewStone.Engine/Data/Cards/`, свои можно грузить из любой папки.
-Формат описан в [docs/cards.md](docs/cards.md).
+Данные карт настоящего Hearthstone (названия, статы, тексты) импортируются
+из HearthstoneJSON для конкретного билда игры, а поведение берётся из наших файлов.
+Всё описано в [docs/cards.md](docs/cards.md).
 
 ## Что уже есть в движке
 
@@ -54,6 +64,8 @@ Godot-проект открывается из папки `client/` (Godot 4.7 .
 - Очередь триггеров как в Hearthstone и защита от бесконечных цепочек
 - Оружие и атака героем, все 9 базовых сил героя, все 9 героев
 - Карты в JSON с проверкой и понятными ошибками; C#-скрипты для уникальных карт
+- Импорт карт из HearthstoneJSON для любого билда и языка, отчёт о готовности формата
+- Форматы (стандарт и вольный, декабрь 2017), правила колоды, коды колод Hearthstone
 - Детерминированный RNG: одинаковый seed даёт одинаковую партию
 - 73 карты: все герои и силы героя, токены, часть Basic и Classic
 
@@ -62,6 +74,5 @@ Godot-проект открывается из папки `client/` (Godot 4.7 .
 - Муллиган
 - Механики эпохи K&C: секреты, Discover, Choose One, Combo, Overload, Jade Golem,
   Adapt, квесты, Recruit, рыцари смерти, карты-заклинания-камни
-- Импорт статов из HearthstoneJSON с проверкой значений на конец 2017 года
 - Мета-колоды K&C, начиная с куболока
 - Подключение движка к Godot-клиенту и сети

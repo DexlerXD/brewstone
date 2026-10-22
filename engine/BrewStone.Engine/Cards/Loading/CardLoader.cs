@@ -7,7 +7,9 @@ namespace BrewStone.Engine.Cards.Loading;
 /// Turns card JSON into <see cref="CardDefinition"/>s. Collects every error
 /// instead of stopping at the first one, so a broken file reports everything at once.
 ///
-/// File format: { "set": "BASIC", "cards": [ { ...card... }, ... ] }.
+/// File format: { "set": "CORE", "cards": [ { ...card... }, ... ] }.
+/// Data files (e.g. imported from HearthstoneJSON) use the same format but may
+/// only contain what's printed on cards, never behaviour.
 /// See docs/cards.md for the full description.
 /// </summary>
 internal sealed class CardLoader
@@ -25,7 +27,8 @@ internal sealed class CardLoader
         _errors = errors;
     }
 
-    public List<CardDefinition> ParseFile(string json, string sourceName)
+    /// <param name="dataOnly">Load a data file: behaviour fields are not allowed, 'vanilla' is.</param>
+    public List<CardDefinition> ParseFile(string json, string sourceName, bool dataOnly = false)
     {
         var cards = new List<CardDefinition>();
 
@@ -47,6 +50,7 @@ internal sealed class CardLoader
                 return cards;
 
             var set = file.String("set") ?? "";
+            file.String("source"); // free-form description, e.g. "HearthstoneJSON 22611 ruRU"
             var cardsElement = file.Raw("cards");
 
             if (cardsElement is not { ValueKind: JsonValueKind.Array } list)
@@ -59,7 +63,7 @@ internal sealed class CardLoader
                 foreach (var element in list.EnumerateArray())
                 {
                     var fields = new JsonFields(element, $"{sourceName}: {Label(element, index++)}", _errors);
-                    if (ParseCard(fields, set) is { } card)
+                    if (ParseCard(fields, set, dataOnly) is { } card)
                         cards.Add(card);
                 }
             }
@@ -79,7 +83,10 @@ internal sealed class CardLoader
         return card.TryGetProperty("name", out var name) ? $"{id} ({name})" : id.ToString();
     }
 
-    private CardDefinition? ParseCard(JsonFields f, string set)
+    private static readonly string[] BehaviourFields =
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower" };
+
+    private CardDefinition? ParseCard(JsonFields f, string set, bool dataOnly)
     {
         var errorsBefore = _errors.Count;
 
@@ -102,9 +109,13 @@ internal sealed class CardLoader
             Id = id ?? "",
             Name = name ?? "",
             Type = type ?? CardType.Spell,
-            Set = set,
+            DbfId = f.IntOrNull("dbfId"),
+            Set = f.String("set") ?? set,
             Cost = f.Int("cost"),
             Class = f.Enum("class", CardClass.Neutral),
+            Classes = f.EnumList<CardClass>("classes"),
+            Rarity = f.Enum("rarity", Rarity.Free),
+            Race = f.Enum("race", Race.None),
             Attack = f.Int("attack"),
             Health = f.Int("health"),
             Durability = f.Int("durability"),
@@ -118,7 +129,18 @@ internal sealed class CardLoader
             Triggers = triggers,
             Auras = auras,
             HeroPowerId = f.String("heroPower"),
+            IsVanilla = f.Bool("vanilla") && dataOnly,
         };
+
+        if (dataOnly)
+        {
+            foreach (var field in BehaviourFields.Where(f.Has))
+                f.Error($"'{field}' is behaviour; data files may only contain what's printed on the card");
+        }
+        else if (f.Has("vanilla"))
+        {
+            f.Error("'vanilla' is only used in data files");
+        }
 
         // Fields that only make sense for some card types.
         if (!isSpellLike && f.Has("effects"))
@@ -140,7 +162,7 @@ internal sealed class CardLoader
         {
             if (card.Health <= 0)
                 f.Error("a hero needs 'health' above 0");
-            if (card.HeroPowerId is null)
+            if (card.HeroPowerId is null && !dataOnly)
                 f.Error("a hero needs a 'heroPower'");
         }
         else if (card.HeroPowerId is not null)
