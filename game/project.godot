@@ -28,6 +28,7 @@ window/size/viewport_height=1080
 [dotnet]
 
 project/assembly_name="BrewStone"
+project/solution_directory="../"
 
 [global_group]
 

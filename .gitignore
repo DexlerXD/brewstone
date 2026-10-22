@@ -7,4 +7,9 @@
 
 # Visual Studio ignores
 .vs/
+
+# .NET build output
+bin/
+obj/
+TestResults/
 .env
