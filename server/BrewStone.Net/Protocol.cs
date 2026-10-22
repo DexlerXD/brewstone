@@ -1,0 +1,75 @@
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
+using BrewStone.Engine.Hosting;
+
+namespace BrewStone.Net;
+
+/// <summary>
+/// Everything that goes over the wire. A connection is a TCP stream of messages, each one
+/// JSON (see <see cref="NetJson"/>) prefixed with its length.
+///
+/// A match: the client sends <see cref="Hello"/>, gets <see cref="Welcome"/> and a seat,
+/// picks a deck (<see cref="ChooseDeck"/>) and says it's ready (<see cref="SetReady"/>).
+/// When both seats are ready the server starts the game (<see cref="MatchStarted"/>) and from
+/// then on relays commands one way (<see cref="SendCommand"/>) and updates the other
+/// (<see cref="MatchUpdate"/>), each update cut down to what that player may see.
+/// </summary>
+public abstract record NetMessage
+{
+    /// <summary>Bumped whenever messages change in a way older builds can't read.</summary>
+    public const int ProtocolVersion = 1;
+}
+
+// Client → server
+
+/// <param name="Token">The token from an earlier <see cref="Welcome"/>, to get the same seat back after a disconnect.</param>
+public sealed record Hello(string Name, int Protocol, string? Token = null) : NetMessage;
+
+public sealed record ChooseDeck(DeckSource Deck) : NetMessage;
+
+public sealed record SetReady(bool Ready) : NetMessage;
+
+/// <summary>A game command. The server fills in <see cref="Command.Player"/> itself.</summary>
+public sealed record SendCommand(Command Command) : NetMessage;
+
+/// <summary>Start a new game with the same decks once both players asked.</summary>
+public sealed record AskRematch : NetMessage;
+
+// Server → client
+
+/// <param name="Seat">0 or 1: the seat in the lobby (not the turn order, which is decided per game).</param>
+/// <param name="Name">The name the player got (made unique if needed).</param>
+/// <param name="Token">Secret for reconnecting to the same seat.</param>
+public sealed record Welcome(int Seat, string Name, string Token, string ServerName) : NetMessage;
+
+/// <summary>Who is in the lobby and how the match is set up.</summary>
+public sealed record LobbyState(IReadOnlyList<SeatInfo> Seats, string FormatName, bool Cheats, bool InMatch) : NetMessage;
+
+/// <param name="Name">Null for an empty seat.</param>
+/// <param name="Deck">The chosen deck, if any.</param>
+/// <param name="HeroClass">The deck's class once it's built.</param>
+/// <param name="DeckProblems">Why the deck can't be used (empty when it's fine).</param>
+public sealed record SeatInfo(
+    string? Name,
+    bool Connected,
+    bool Ready,
+    DeckSource? Deck,
+    CardClass? HeroClass,
+    IReadOnlyList<string> DeckProblems);
+
+/// <param name="Match">Counts games on this server; a new number means a new game (rematch).</param>
+/// <param name="You">Your player index in this game (0 goes first).</param>
+/// <param name="Names">Player names by player index.</param>
+public sealed record MatchStarted(int Match, int You, IReadOnlyList<string> Names, bool Cheats) : NetMessage;
+
+/// <summary>
+/// A session update for this player only. <see cref="CardNames"/> names the cards the events
+/// mention by id, so a client without its own card data can still write a readable log.
+/// </summary>
+public sealed record MatchUpdate(SessionUpdate Update, IReadOnlyDictionary<string, string> CardNames) : NetMessage;
+
+/// <summary>Something to tell the player ("the opponent disconnected").</summary>
+public sealed record Notice(string Text) : NetMessage;
+
+/// <summary>The server won't take this connection; it closes right after.</summary>
+public sealed record Refused(string Reason) : NetMessage;

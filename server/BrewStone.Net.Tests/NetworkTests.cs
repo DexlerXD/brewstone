@@ -1,0 +1,282 @@
+using BrewStone.Engine;
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
+using BrewStone.Engine.Events;
+using BrewStone.Engine.Hosting;
+using BrewStone.Engine.Tests;
+
+namespace BrewStone.Net.Tests;
+
+/// <summary>A real server and two clients talking over loopback TCP.</summary>
+public sealed class NetworkTests : IDisposable
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private readonly MatchServer _server;
+    private readonly List<MatchClient> _clients = new();
+    private readonly List<string> _log = new();
+
+    public NetworkTests()
+    {
+        _server = new MatchServer(new MatchServerOptions
+        {
+            Cards = TestCards.Database.With(("coin.json", """{ "set": "TEST", "cards": [ { "id": "GAME_005", "name": "Coin", "type": "spell", "cost": 0, "collectible": false, "effects": [ { "do": "gainMana", "amount": 1 } ] } ] }""")),
+            Port = 0,
+            AllowCheats = true,
+            Log = line => { lock (_log) _log.Add(line); },
+        });
+        _server.Start();
+    }
+
+    public void Dispose()
+    {
+        foreach (var client in _clients)
+            client.Dispose();
+        _server.Dispose();
+    }
+
+    /// <summary>Connects and waits for the welcome, so seats go in connection order.</summary>
+    private MatchClient Connect(string name)
+    {
+        var client = MatchClient.ConnectAsync("127.0.0.1", _server.Port, name).GetAwaiter().GetResult();
+        _clients.Add(client);
+        WaitUntil(() => client.Seat is not null || client.DisconnectReason is not null, $"{name} welcomed");
+        return client;
+    }
+
+    /// <summary>Polls the clients until the condition holds.</summary>
+    private void WaitUntil(Func<bool> condition, string what)
+    {
+        var deadline = DateTime.UtcNow + Timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            foreach (var client in _clients)
+                client.Poll();
+            if (condition())
+                return;
+            Thread.Sleep(5);
+        }
+
+        throw new TimeoutException($"Timed out waiting for: {what}. Server log:\n{string.Join("\n", _log)}");
+    }
+
+    /// <summary>Reads updates from a client until one matches.</summary>
+    private T NextUpdate<T>(MatchClient client, Func<T, bool>? match = null) where T : SessionUpdate
+    {
+        T? found = null;
+        WaitUntil(() =>
+        {
+            while (found is null && client.TryGetUpdate(out var update))
+            {
+                if (update is SessionCrashed crash)
+                    throw new InvalidOperationException(crash.Error);
+                if (update is T wanted && (match is null || match(wanted)))
+                    found = wanted;
+            }
+
+            return found is not null;
+        }, typeof(T).Name);
+        return found!;
+    }
+
+    private (MatchClient Alice, MatchClient Bob) StartMatch()
+    {
+        var alice = Connect("Alice");
+        var bob = Connect("Bob");
+        WaitUntil(() => alice.Seat is not null && bob.Seat is not null, "welcome");
+
+        alice.ChooseDeck(new DeckSource("random-Mage"));
+        bob.ChooseDeck(new DeckSource("random-Warlock"));
+        WaitUntil(() => alice.Lobby?.Seats.All(s => s.HeroClass is not null) == true, "decks");
+        alice.SetReady(true);
+        bob.SetReady(true);
+        WaitUntil(() => alice.Match is not null && bob.Match is not null, "match start");
+        return (alice, bob);
+    }
+
+    private void FinishMulligans(MatchClient alice, MatchClient bob)
+    {
+        foreach (var _ in new[] { 0, 1 })
+        {
+            foreach (var client in new[] { alice, bob })
+            {
+                var prompt = NextUpdate<PromptUpdate>(client);
+                if (prompt.Prompt.Player == client.Match!.You)
+                    client.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 99 });
+            }
+        }
+    }
+
+    [Fact]
+    public void Two_players_get_seats_and_see_each_other_in_the_lobby()
+    {
+        var alice = Connect("Alice");
+        var bob = Connect("Alice");
+        WaitUntil(() => bob.Lobby?.Seats.All(s => s.Connected) == true, "both seated");
+
+        Assert.Equal(0, alice.Seat);
+        Assert.Equal(1, bob.Seat);
+        Assert.Equal("Alice (2)", bob.Name);
+        Assert.Equal(new[] { "Alice", "Alice (2)" }, bob.Lobby!.Seats.Select(s => s.Name));
+        Assert.False(bob.Lobby.InMatch);
+    }
+
+    [Fact]
+    public void A_third_player_is_refused()
+    {
+        Connect("Alice");
+        Connect("Bob");
+        var carol = Connect("Carol");
+        WaitUntil(() => carol.DisconnectReason is not null, "refusal");
+
+        Assert.Contains("два игрока", carol.DisconnectReason);
+    }
+
+    [Fact]
+    public void A_bad_deck_is_reported_and_blocks_ready()
+    {
+        var alice = Connect("Alice");
+        WaitUntil(() => alice.Seat is not null, "welcome");
+
+        alice.ChooseDeck(new DeckSource(DeckSource.CodeKey, "not a deck code"));
+        WaitUntil(() => alice.Lobby?.Seats[0].DeckProblems.Count > 0, "deck problems");
+        alice.SetReady(true);
+        WaitUntil(() => alice.TryGetNotice(out _), "notice");
+
+        Assert.False(alice.Lobby!.Seats[0].Ready);
+    }
+
+    [Fact]
+    public void Each_player_sees_only_their_own_hand_and_mulligan()
+    {
+        var (alice, bob) = StartMatch();
+        Assert.NotEqual(alice.Match!.You, bob.Match!.You);
+        Assert.Equal(alice.Match.Names, bob.Match.Names);
+
+        var first = alice.Match.You == 0 ? alice : bob;
+        var second = first == alice ? bob : alice;
+
+        // The first player's mulligan: they see their cards, the other only that they're choosing.
+        var own = Assert.IsType<MulliganPrompt>(NextUpdate<PromptUpdate>(first).Prompt);
+        var theirsUpdate = NextUpdate<PromptUpdate>(second);
+        var theirs = Assert.IsType<MulliganPrompt>(theirsUpdate.Prompt);
+        Assert.Equal(3, own.CardIds.Count);
+        Assert.Empty(theirs.CardIds);
+
+        var view = theirsUpdate.Views.Single();
+        Assert.Equal(second.Match!.You, view.Viewer);
+        Assert.All(view.Opponent.Hand, card => Assert.Null(card.Card));
+        Assert.All(view.Me.Hand, card => Assert.NotNull(card.Card));
+    }
+
+    [Fact]
+    public void The_opponents_draws_are_hidden_in_events()
+    {
+        var (alice, bob) = StartMatch();
+        FinishMulligans(alice, bob);
+
+        var update = NextUpdate<EventsUpdate>(alice, u => u.Events.OfType<TurnStarted>().Any());
+        var draws = update.Events.OfType<CardDrawn>().ToList();
+        Assert.NotEmpty(draws);
+        Assert.All(draws.Where(d => d.PlayerIndex != alice.Match!.You), d => Assert.Equal("", d.CardDefinitionId));
+        Assert.All(draws.Where(d => d.PlayerIndex == alice.Match!.You), d => Assert.NotEqual("", d.CardDefinitionId));
+        Assert.All(draws.Where(d => d.PlayerIndex != alice.Match!.You), d => Assert.False(update.Names.ContainsKey(d.CardId)));
+    }
+
+    [Fact]
+    public void Commands_count_as_the_sender_and_refusals_go_only_to_them()
+    {
+        var (alice, bob) = StartMatch();
+        FinishMulligans(alice, bob);
+        var first = alice.Match!.You == 0 ? alice : bob;
+        var second = first == alice ? bob : alice;
+        NextUpdate<EventsUpdate>(first, u => u.Events.OfType<TurnStarted>().Any());
+
+        // Claiming to be the other player doesn't help: the server knows who sent it.
+        second.Send(new EndTurnCommand { Player = 0 });
+        Assert.Contains("not your turn", NextUpdate<CommandFailed>(second).Error);
+
+        first.Send(new EndTurnCommand { Player = 1 });
+        var turn = NextUpdate<EventsUpdate>(second, u => u.Events.OfType<TurnStarted>().Any());
+        Assert.True(turn.Views.Single().IsMyTurn);
+
+        // The first player never heard about the second player's failed command.
+        while (first.TryGetUpdate(out var update))
+            Assert.IsNotType<CommandFailed>(update);
+    }
+
+    [Fact]
+    public void A_player_who_drops_out_gets_their_seat_and_game_back()
+    {
+        var (alice, bob) = StartMatch();
+        var match = bob.Match!.Match;
+        bob.Dispose();
+
+        string? notice = null;
+        WaitUntil(() => alice.TryGetNotice(out notice), "disconnect notice");
+        Assert.Contains("отключился", notice);
+
+        bob.ReconnectAsync().GetAwaiter().GetResult();
+        WaitUntil(() => bob.IsConnected && bob.Lobby?.Seats.All(s => s.Connected) == true, "reconnect");
+        Assert.Equal(match, bob.Match!.Match);
+        var update = NextUpdate<SessionUpdate>(bob);
+        Assert.Equal(bob.Match.You, update.Views.Single().Viewer);
+    }
+
+    [Fact]
+    public void After_restarting_the_game_a_player_gets_back_in_by_name()
+    {
+        var (_, bob) = StartMatch();
+        var you = bob.Match!.You;
+        bob.Dispose();
+        WaitUntil(() => _clients[0].Lobby?.Seats.Any(s => !s.Connected) == true, "bob gone");
+
+        var newBob = Connect("Bob");
+        Assert.Equal(1, newBob.Seat);
+        WaitUntil(() => newBob.Match is not null, "back in the game");
+        Assert.Equal(you, newBob.Match!.You);
+    }
+
+    [Fact]
+    public void A_rematch_starts_when_both_ask()
+    {
+        var (alice, bob) = StartMatch();
+
+        alice.AskRematch();
+        WaitUntil(() => bob.TryGetNotice(out _), "rematch offer");
+        Assert.Equal(1, bob.Match!.Match);
+
+        bob.AskRematch();
+        WaitUntil(() => alice.Match!.Match == 2 && bob.Match!.Match == 2, "second game");
+    }
+
+    [Fact]
+    public void Messages_survive_the_trip_through_json()
+    {
+        var session = new GameSession(new GameSetup
+        {
+            First = TestDecks.Mage(),
+            Second = TestDecks.Warlock(),
+            Cards = TestCards.Database,
+            CoinId = TestCards.CoinId,
+        }, new SessionOptions { Bots = new Dictionary<int, IBot> { [0] = new SimpleBot(), [1] = new SimpleBot(1) }, BotDelay = TimeSpan.Zero });
+        session.Start();
+
+        var checkedUpdates = 0;
+        var deadline = DateTime.UtcNow + Timeout;
+        while (checkedUpdates < 40 && DateTime.UtcNow < deadline)
+        {
+            if (session.WaitForUpdate(TimeSpan.FromSeconds(1)) is not { } update)
+                continue;
+
+            var message = new MatchUpdate(Visibility.ForPlayer(update, 0)!, new Dictionary<string, string> { ["T_MOTE"] = "Mote" });
+            var json = NetJson.Serialize(message);
+            var back = Assert.IsType<MatchUpdate>(NetJson.Deserialize(json));
+            Assert.Equal(System.Text.Encoding.UTF8.GetString(json), System.Text.Encoding.UTF8.GetString(NetJson.Serialize(back)));
+            checkedUpdates++;
+        }
+
+        session.Dispose();
+        Assert.True(checkedUpdates >= 40);
+    }
+}

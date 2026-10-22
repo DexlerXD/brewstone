@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Entities;
 
@@ -26,11 +27,14 @@ public sealed record GameView
 
     public required IReadOnlyList<PlayerView> Players { get; init; }
 
+    [JsonIgnore]
     public PlayerView Me => Players[Viewer];
 
+    [JsonIgnore]
     public PlayerView Opponent => Players[1 - Viewer];
 
     /// <summary>It's the viewer's turn and the game is on.</summary>
+    [JsonIgnore]
     public bool IsMyTurn => Phase == GamePhase.Playing && CurrentPlayer == Viewer;
 
     /// <summary>Finds a hero or minion on either side.</summary>
@@ -168,6 +172,7 @@ public abstract record CharacterView
 
     public required int MaxHealth { get; init; }
 
+    [JsonIgnore]
     public bool IsDamaged => Health < MaxHealth;
 
     public required bool Frozen { get; init; }
@@ -273,6 +278,7 @@ public sealed record HandCardView
     /// <summary>Target choice for a card without options.</summary>
     public Targeting Targeting { get; init; } = Targeting.None;
 
+    [JsonIgnore]
     public bool IsHidden => Card is null;
 
     internal static HandCardView Build(Game game, Card card, bool visible, bool isCurrent)

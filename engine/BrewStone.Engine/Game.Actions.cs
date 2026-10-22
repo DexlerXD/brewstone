@@ -441,6 +441,7 @@ public sealed record Targeting(bool TakesTarget, bool Required, IReadOnlyList<in
     public static readonly Targeting None = new(false, false, Array.Empty<int>());
 
     /// <summary>Can be played with these targets: either a target exists or none is needed.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool IsPossible => !TakesTarget || !Required || Targets.Count > 0;
 }
 

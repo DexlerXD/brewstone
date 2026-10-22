@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using BrewStone.Engine.Events;
 
 namespace BrewStone.Engine.Hosting;
@@ -66,7 +67,16 @@ public abstract record SessionUpdate
 /// Things happened. <see cref="Names"/> has the name of every entity the events mention,
 /// taken when they happened (a minion that died is gone from the views).
 /// </summary>
-public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDictionary<int, string> Names) : SessionUpdate;
+public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDictionary<int, string> Names) : SessionUpdate
+{
+    /// <summary>
+    /// For each player, the ids of cards they mustn't learn about: cards in the other
+    /// player's hand, deck and secrets when the update was made. Used by
+    /// <see cref="Visibility.ForPlayer"/>; never sent anywhere.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<IReadOnlySet<int>> HiddenFrom { get; init; } = Array.Empty<IReadOnlySet<int>>();
+}
 
 /// <summary>The game waits for a player's decision.</summary>
 public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate;

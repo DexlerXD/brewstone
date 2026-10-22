@@ -118,7 +118,7 @@ public partial class MatchScreen
         }
 
         var desired = ViewerFor(_views[0]);
-        if (!_config.HasBot && _config.HandoffScreen && _views[0].Phase == GamePhase.Playing && _handoffShownFor != desired)
+        if (!_config.FixedViewer && _config.HandoffScreen && _views[0].Phase == GamePhase.Playing && _handoffShownFor != desired)
         {
             _handoffShownFor = desired;
             _handoffPending = true;
@@ -314,7 +314,7 @@ public partial class MatchScreen
         _endTurn.Disabled = !CanAct;
         _endTurn.Text = view.Phase == GamePhase.Over ? "Конец игры"
             : view.IsMyTurn ? "Конец хода"
-            : _config.HasBot ? "Ходит бот" : "Ход противника";
+            : _config.HasBot ? "Ходит бот" : "Ход соперника";
 
         var nothingLeft = CanAct
                           && view.Me.Hand.All(c => !c.Playable)
@@ -388,7 +388,7 @@ public partial class MatchScreen
                     ShowBanner($"{CardName(s.CardDefinitionId)} отменено!");
                     break;
                 case TurnStarted t when _views is not null && _config.IsHuman(t.PlayerIndex):
-                    ShowBanner(_config.HasBot ? "Ваш ход" : $"Ход: {_views[0].Players[t.PlayerIndex].Name}");
+                    ShowBanner(_config.FixedViewer ? "Ваш ход" : $"Ход: {_views[0].Players[t.PlayerIndex].Name}");
                     break;
             }
         }
@@ -417,7 +417,8 @@ public partial class MatchScreen
 
     private static string Signed(int value) => value >= 0 ? $"+{value}" : value.ToString();
 
-    private string CardName(string id) => _config.Cards.TryGet(id, out var card) ? card.Name : id;
+    private string CardName(string id) =>
+        _config.Cards?.TryGet(id, out var card) == true ? card!.Name : _connection.CardName(id) ?? id;
 
     private void ShowToast(string text)
     {
@@ -429,9 +430,10 @@ public partial class MatchScreen
         _toastTween.TweenProperty(_toast, "modulate:a", 0.0, 0.6);
     }
 
-    private void ShowBanner(string text)
+    private void ShowBanner(string text, bool small = false)
     {
         _banner.Text = text;
+        _banner.AddThemeFontSizeOverride("font_size", small ? 26 : 40);
         _banner.Modulate = Colors.White;
         _bannerTween?.Kill();
         _bannerTween = _banner.CreateTween();

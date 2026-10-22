@@ -19,6 +19,12 @@ public partial class MatchScreen
             return;
         }
 
+        if (_connectionLost is not null)
+        {
+            RenderConnectionLost();
+            return;
+        }
+
         if (_handoffPending)
         {
             RenderHandoff(view);
@@ -114,7 +120,7 @@ public partial class MatchScreen
         confirm.Size = new Vector2(200, 60);
         confirm.Pressed += () =>
         {
-            _session.Send(new MulliganAnswer(_mulliganMarked.ToList()) { Player = mulligan.Player });
+            _connection.Send(new MulliganAnswer(_mulliganMarked.ToList()) { Player = mulligan.Player });
             _mulliganMarked.Clear();
         };
         backdrop.AddChild(confirm);
@@ -149,7 +155,7 @@ public partial class MatchScreen
             widgets[i].Clicked += button =>
             {
                 if (button == MouseButton.Left)
-                    _session.Send(new ChoiceAnswer(index) { Player = choice.Player });
+                    _connection.Send(new ChoiceAnswer(index) { Player = choice.Player });
             };
         }
 
@@ -229,7 +235,7 @@ public partial class MatchScreen
         var again = Palette.MakeButton("Ещё раз", 24);
         again.Position = new Vector2(740, 320);
         again.Size = new Vector2(200, 60);
-        again.Pressed += () => StartSession(_config.Rematch());
+        again.Pressed += Rematch;
         backdrop.AddChild(again);
 
         var menu = Palette.MakeButton("В меню", 24);
@@ -266,9 +272,52 @@ public partial class MatchScreen
         backdrop.AddChild(menu);
     }
 
+    private void RenderConnectionLost()
+    {
+        var backdrop = Backdrop("Связь с сервером потеряна", 0.8f);
+        backdrop.AddChild(Palette.Placed(_reconnecting ? "Подключаюсь…" : _connectionLost ?? "", 22, new Vector2(0, 240),
+            new Vector2(1920, 40), Palette.TextDim, Palette.Condensed, 3));
+
+        var retry = Palette.MakeButton("Переподключиться", 24);
+        retry.Position = new Vector2(700, 320);
+        retry.Size = new Vector2(260, 60);
+        retry.Disabled = _reconnecting || _config.Network?.HostedServer is not null;
+        retry.Pressed += Reconnect;
+        backdrop.AddChild(retry);
+
+        var menu = Palette.MakeButton("В меню", 24);
+        menu.Position = new Vector2(990, 320);
+        menu.Size = new Vector2(220, 60);
+        menu.Pressed += GoToMenu;
+        backdrop.AddChild(menu);
+    }
+
+    private async void Reconnect()
+    {
+        if (_config.Network is not { } network)
+            return;
+
+        _reconnecting = true;
+        Render();
+        try
+        {
+            await network.Client.ReconnectAsync();
+            _connectionLost = null;
+        }
+        catch (Exception e)
+        {
+            _connectionLost = $"Не удалось подключиться: {e.Message}";
+        }
+        finally
+        {
+            _reconnecting = false;
+            Render();
+        }
+    }
+
     private void GoToMenu()
     {
-        _session.Dispose();
+        _connection.Dispose();
         GetTree().ChangeSceneToFile("res://scenes/menu.tscn");
     }
 }

@@ -4,7 +4,6 @@ using BrewStone.Client.Ui;
 using BrewStone.Engine;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Cards.Import;
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Decks;
 using Godot;
 
@@ -13,13 +12,6 @@ namespace BrewStone.Client.Menu;
 /// <summary>Start screen: card data, decks, game mode and debug options. Settings are remembered.</summary>
 public partial class MainMenu : Control
 {
-    private const string SettingsPath = "user://settings.cfg";
-
-    /// <summary>A deck source in the deck picker.</summary>
-    private sealed record DeckChoice(string Label, string Key);
-
-    private static readonly DeckChoice[] DeckChoices = BuildDeckChoices();
-
     private LineEdit _dataPath = null!;
     private Label _dataStatus = null!;
     private Button _download = null!;
@@ -38,37 +30,9 @@ public partial class MainMenu : Control
     {
         public required LineEdit Name { get; init; }
 
-        public required OptionButton Deck { get; init; }
-
-        public required TextEdit Code { get; init; }
+        public required DeckPicker Deck { get; init; }
 
         public required Label Title { get; init; }
-
-        public required Label About { get; init; }
-    }
-
-    private static void UpdateDeckControls(PlayerPanel panel)
-    {
-        var key = DeckChoices[panel.Deck.Selected].Key;
-        panel.Code.Visible = key == "code";
-        panel.About.Text = key switch
-        {
-            "code" => "",
-            _ when key.StartsWith("random-", StringComparison.Ordinal) =>
-                "30 случайных карт класса из уже реализованных (с учётом формата). Каждая новая партия — новая колода, «Заново» оставляет ту же.",
-            _ => "Простая колода из базовых карт.",
-        };
-    }
-
-    private static DeckChoice[] BuildDeckChoices()
-    {
-        var choices = new List<DeckChoice> { new("Код колоды", "code") };
-        foreach (var heroClass in Enum.GetValues<CardClass>().Where(c => c != CardClass.Neutral))
-            choices.Add(new DeckChoice($"Случайная: {Texts.ClassName(heroClass)}", $"random-{heroClass}"));
-        choices.Add(new DeckChoice("Стартовая: Маг", "mage"));
-        choices.Add(new DeckChoice("Стартовая: Чернокнижник", "warlock"));
-        choices.Add(new DeckChoice("Стартовая: Воин", "warrior"));
-        return choices.ToArray();
     }
 
     public override void _Ready()
@@ -92,6 +56,15 @@ public partial class MainMenu : Control
         column.AddChild(Palette.MakeLabel("BrewStone", 48, Palette.Selected, Palette.Bold, HorizontalAlignment.Center, outline: 6));
         column.AddChild(Palette.MakeLabel("Локальная партия: вдвоём за одним компьютером или против бота", 18, Palette.TextDim,
             Palette.Condensed, HorizontalAlignment.Center));
+        var network = Palette.MakeButton("Сетевая игра →", 20);
+        network.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        network.CustomMinimumSize = new Vector2(260, 44);
+        network.Pressed += () =>
+        {
+            SaveSettings();
+            GetTree().ChangeSceneToFile("res://scenes/lobby.tscn");
+        };
+        column.AddChild(network);
 
         // Card data.
         column.AddChild(Section("Данные карт"));
@@ -174,7 +147,9 @@ public partial class MainMenu : Control
         UpdateDataStatus();
 
         DevDriver.Install(this);
-        if (DevDriver.Has("quickstart"))
+        if (DevDriver.Has("net"))
+            Callable.From(() => GetTree().ChangeSceneToFile("res://scenes/lobby.tscn")).CallDeferred();
+        else if (DevDriver.Has("quickstart"))
             Callable.From(OnStart).CallDeferred();
     }
 
@@ -193,20 +168,8 @@ public partial class MainMenu : Control
 
         for (var i = 0; i < 2; i++)
         {
-            if (DevDriver.Get($"p{i + 1}") is not { } deck)
-                continue;
-            var index = Array.FindIndex(DeckChoices, c => c.Key.Equals(deck, StringComparison.OrdinalIgnoreCase));
-            if (index >= 0)
-            {
-                _players[i].Deck.Select(index);
-                UpdateDeckControls(_players[i]);
-            }
-            else
-            {
-                _players[i].Deck.Select(0);
-                _players[i].Code.Text = deck;
-                UpdateDeckControls(_players[i]);
-            }
+            if (DevDriver.Get($"p{i + 1}") is { } deck)
+                _players[i].Deck.SetFromText(deck);
         }
     }
 
@@ -233,26 +196,10 @@ public partial class MainMenu : Control
         var name = new LineEdit { Text = defaultName, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         nameRow.AddChild(name);
 
-        var deck = new OptionButton();
-        foreach (var choice in DeckChoices)
-            deck.AddItem(choice.Label);
+        var deck = new DeckPicker();
         box.AddChild(deck);
 
-        var code = new TextEdit
-        {
-            PlaceholderText = "Вставьте код колоды (можно весь список из игры с ### и #)",
-            WrapMode = TextEdit.LineWrappingMode.Boundary,
-            CustomMinimumSize = new Vector2(0, 150),
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-        };
-        box.AddChild(code);
-
-        var about = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
-        about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        box.AddChild(about);
-
-        var panel = new PlayerPanel { Name = name, Deck = deck, Code = code, Title = titleLabel, About = about };
-        deck.ItemSelected += _ => UpdateDeckControls(panel);
+        var panel = new PlayerPanel { Name = name, Deck = deck, Title = titleLabel };
         return panel;
     }
 
@@ -331,19 +278,11 @@ public partial class MainMenu : Control
         {
             var panel = _players[i];
             var name = panel.Name.Text.Trim().Length > 0 ? panel.Name.Text.Trim() : $"Игрок {i + 1}";
-            try
-            {
-                var setup = BuildDeck(DeckChoices[panel.Deck.Selected].Key, panel.Code.Text, name, cards, format, seed + (ulong)i);
-                var deckProblems = DeckRules.Validate(setup.Hero, setup.Deck, format);
-                if (deckProblems.Count > 0)
-                    problems.Add($"{name}: колода не подходит:\n  " + string.Join("\n  ", deckProblems.Take(8).Select(Texts.Error)));
-                else
-                    setups[i] = setup;
-            }
-            catch (Exception e) when (e is ArgumentException or FormatException or KeyNotFoundException)
-            {
-                problems.Add($"{name}: {e.Message}");
-            }
+            var (setup, deckProblems) = panel.Deck.Value.TryBuild(cards, name, format, (int)((seed + (ulong)i) % int.MaxValue));
+            if (setup is null)
+                problems.Add($"{name}: колода не подходит:\n  " + string.Join("\n  ", deckProblems.Take(8).Select(Texts.Error)));
+            else
+                setups[i] = setup;
         }
 
         if (problems.Count > 0)
@@ -368,39 +307,17 @@ public partial class MainMenu : Control
         GetTree().ChangeSceneToFile("res://scenes/match.tscn");
     }
 
-    private static PlayerSetup BuildDeck(string key, string code, string name, CardDatabase cards, GameFormat? format, ulong seed)
-    {
-        if (key.StartsWith("random-", StringComparison.Ordinal))
-            return RandomDeck.Build(cards, Enum.Parse<CardClass>(key[7..]), name, format, (int)(seed % int.MaxValue));
-
-        return key switch
-        {
-            "mage" => StarterDecks.Mage(name, cards),
-            "warlock" => StarterDecks.Warlock(name, cards),
-            "warrior" => StarterDecks.Warrior(name, cards),
-            _ when code.Trim().Length == 0 => throw new ArgumentException("вставьте код колоды или выберите другую колоду."),
-            _ => DeckCode.ToPlayerSetup(code, cards, name),
-        };
-    }
-
     private void ShowErrors(string text) => _errors.Text = Texts.Escape(text);
 
     private void LoadSettings()
     {
-        var config = new ConfigFile();
-        var loaded = config.Load(SettingsPath) == Error.Ok;
+        var config = Settings.Load();
+        _dataPath.Text = Settings.DataPath ?? "";
 
-        var path = loaded ? config.GetValue("data", "path", "").AsString() : "";
-        if (string.IsNullOrEmpty(path) || !File.Exists(path))
-            path = CardDataStore.FindDefault() ?? path;
-        _dataPath.Text = path;
-
-        if (!loaded)
+        if (!Settings.Exists)
         {
-            _players[0].Deck.Select(DeckIndex("random-Mage"));
-            _players[1].Deck.Select(DeckIndex("random-Warlock"));
-            UpdateDeckControls(_players[0]);
-            UpdateDeckControls(_players[1]);
+            _players[0].Deck.Value = new DeckSource("random-Mage");
+            _players[1].Deck.Value = new DeckSource("random-Warlock");
             return;
         }
 
@@ -416,15 +333,14 @@ public partial class MainMenu : Control
             var section = $"player{i + 1}";
             var panel = _players[i];
             panel.Name.Text = config.GetValue(section, "name", panel.Name.Text).AsString();
-            panel.Deck.Select(DeckIndex(config.GetValue(section, "deck", "code").AsString()));
-            panel.Code.Text = config.GetValue(section, "code", "").AsString();
-            UpdateDeckControls(panel);
+            panel.Deck.Value = new DeckSource(
+                config.GetValue(section, "deck", DeckSource.CodeKey).AsString(),
+                config.GetValue(section, "code", "").AsString());
         }
     }
 
-    private void SaveSettings()
+    private void SaveSettings() => Settings.Update(config =>
     {
-        var config = new ConfigFile();
         config.SetValue("data", "path", _dataPath.Text.Trim());
         config.SetValue("game", "format", _format.Selected);
         config.SetValue("game", "mode", _mode.Selected);
@@ -436,12 +352,8 @@ public partial class MainMenu : Control
         {
             var section = $"player{i + 1}";
             config.SetValue(section, "name", _players[i].Name.Text.Trim());
-            config.SetValue(section, "deck", DeckChoices[_players[i].Deck.Selected].Key);
-            config.SetValue(section, "code", _players[i].Code.Text);
+            config.SetValue(section, "deck", _players[i].Deck.Value.Key);
+            config.SetValue(section, "code", _players[i].Deck.Value.Code);
         }
-
-        config.Save(SettingsPath);
-    }
-
-    private static int DeckIndex(string key) => Math.Max(0, Array.FindIndex(DeckChoices, c => c.Key == key));
+    });
 }

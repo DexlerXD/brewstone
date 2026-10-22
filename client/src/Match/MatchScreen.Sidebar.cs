@@ -31,11 +31,11 @@ public partial class MatchScreen
         buttons.AddThemeConstantOverride("separation", 8);
         column.AddChild(buttons);
         buttons.AddChild(SidebarButton("Меню", GoToMenu));
-        buttons.AddChild(SidebarButton("Заново", () => StartSession(_config.Rematch())));
+        buttons.AddChild(SidebarButton(_config.Network is null ? "Заново" : "Ещё партию", Rematch));
         buttons.AddChild(SidebarButton("Сдаться", () =>
         {
             if (_views is not null && _config.IsHuman(_viewer))
-                _session.Send(new ConcedeCommand { Player = _viewer });
+                _connection.Send(new ConcedeCommand { Player = _viewer });
         }));
 
         column.AddChild(Palette.MakeLabel("Журнал", 18, Palette.TextDim, Palette.Bold));
@@ -54,8 +54,8 @@ public partial class MatchScreen
         _log.AddThemeColorOverride("default_color", Palette.Text);
         column.AddChild(_log);
 
-        if (_config.AllowCheats)
-            BuildDebugPanel(column);
+        if (_config.AllowCheats && _config.Cards is not null)
+            BuildDebugPanel(column, _config.Cards);
     }
 
     private static Button SidebarButton(string text, Action action)
@@ -67,12 +67,12 @@ public partial class MatchScreen
         return button;
     }
 
-    private void BuildDebugPanel(VBoxContainer column)
+    private void BuildDebugPanel(VBoxContainer column, CardDatabase cards)
     {
         column.AddChild(new HSeparator());
         column.AddChild(Palette.MakeLabel("Отладка (читы)", 18, new Color("c58cff"), Palette.Bold));
 
-        _debugCards = _config.Cards.All
+        _debugCards = cards.All
             .Where(c => c.IsImplemented && !c.IsAwaitingData && c.Type != CardType.HeroPower
                         && !(c.Type == CardType.Hero && c.Cost == 0))
             .OrderByDescending(c => c.Collectible)
@@ -107,9 +107,12 @@ public partial class MatchScreen
         row2.AddChild(SidebarButton("Мана 10", () => Debug(DebugAction.FillMana)));
         row2.AddChild(SidebarButton("Взять карту", () => Debug(DebugAction.Draw)));
 
-        var reveal = new CheckBox { Text = "Показывать обе руки", ButtonPressed = _config.RevealAll, FocusMode = FocusModeEnum.None };
-        reveal.Toggled += on => _session.RevealAll = on;
-        column.AddChild(reveal);
+        if (_config.Network is null)
+        {
+            var reveal = new CheckBox { Text = "Показывать обе руки", ButtonPressed = _config.RevealAll, FocusMode = FocusModeEnum.None };
+            reveal.Toggled += on => _connection.RevealAll = on;
+            column.AddChild(reveal);
+        }
     }
 
     private void RefreshSearch()
@@ -152,7 +155,7 @@ public partial class MatchScreen
         }
 
         var target = _debugTarget?.Selected == 1 ? 1 - _viewer : _viewer;
-        _session.Send(new DebugCommand(action, cardId, target) { Player = _viewer });
+        _connection.Send(new DebugCommand(action, cardId, target) { Player = _viewer });
     }
 
     private void ClearLog() => _log?.Clear();
