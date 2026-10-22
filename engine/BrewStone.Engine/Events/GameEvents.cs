@@ -135,5 +135,8 @@ public sealed record MinionControlChanged(int MinionId, int NewPlayerIndex) : Ga
 
 public sealed record ManaCrystalsDestroyed(int PlayerIndex, int Amount) : GameEvent;
 
+/// <summary>A debug action was used (see Game.Debug*).</summary>
+public sealed record CheatUsed(int PlayerIndex, string What) : GameEvent;
+
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;
