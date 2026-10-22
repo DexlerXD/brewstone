@@ -160,3 +160,93 @@ public sealed class NoDuplicatesCondition : Condition
         return deck.Select(c => c.Definition.Id).Distinct().Count() == deck.Count;
     }
 }
+
+/// <summary>"combo": you played another card earlier this turn.</summary>
+public sealed class ComboCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.CardsPlayedThisTurn.Count > 0;
+}
+
+/// <summary>"hasSecret" / {"secrets": { "min": 1 }}: you have an active Secret.</summary>
+public sealed class HasSecretCondition : Condition
+{
+    public int Min { get; init; } = 1;
+
+    public override bool IsMet(EffectContext context) => context.Controller.Secrets.Count >= Min;
+}
+
+/// <summary>"overloaded": you have locked or pending Overload.</summary>
+public sealed class OverloadedCondition : Condition
+{
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.Overload > 0 || context.Controller.LockedMana > 0;
+}
+
+/// <summary>{"armor": { "min": 3 }}: your hero's armor is in range (Ironwood Golem).</summary>
+public sealed class ArmorCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var armor = context.Controller.Hero.Armor;
+        return (Min is null || armor >= Min) && (Max is null || armor <= Max);
+    }
+}
+
+/// <summary>{"manaCrystals": { "min": 10 }}: how many mana crystals you have (Wild Growth at 10).</summary>
+public sealed class ManaCrystalsCondition : Condition
+{
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var crystals = context.Controller.MaxMana;
+        return (Min is null || crystals >= Min) && (Max is null || crystals <= Max);
+    }
+}
+
+/// <summary>{"self": { filter }}: the source minion matches (Meanstreet Marshal: "if this has 2 or more Attack").</summary>
+public sealed class SelfMatchesCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Source is Character self && Filter.Matches(self);
+}
+
+/// <summary>{"deckHasNo": { "cost": 2 }}: no card in your deck matches (Prince Keleseth).</summary>
+public sealed class DeckHasNoCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        !context.Controller.Deck.Any(c => Filter.Matches(c.Definition));
+}
+
+/// <summary>{"playedThisTurn": { "type": "spell", "minCost": 5 }}: you played a matching card this turn (Arcane Tyrant).</summary>
+public sealed class PlayedThisTurnCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public int Min { get; init; } = 1;
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var count = context.Controller.CardsPlayedThisTurn.Count(Filter.Matches);
+        return count >= Min && (Max is null || count <= Max);
+    }
+}
+
+/// <summary>{"chance": 50}: true that percent of the time (Nat Pagle).</summary>
+public sealed class ChanceCondition : Condition
+{
+    public required int Percent { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Game.Rng.Next(100) < Percent;
+}

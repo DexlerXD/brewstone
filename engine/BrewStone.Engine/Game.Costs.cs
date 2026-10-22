@@ -29,7 +29,7 @@ public sealed partial class Game
                 if (modifier.SetTo is { } value)
                     setTo = value;
                 else
-                    cost += modifier.Amount * Count(modifier.Per, card);
+                    cost += modifier.Amount * Count(modifier.Per, modifier.Where, owner, card);
             }
         }
 
@@ -47,24 +47,27 @@ public sealed partial class Game
             }
         }
 
-        return Math.Max(0, setTo ?? cost);
+        return Math.Max(0, setTo ?? cost + card.CostChange);
     }
 
-    private int Count(CostCounter counter, Card card)
+    /// <summary>
+    /// Counts things for "per" (cost modifiers, buffs, heals) from the owner's point of view.
+    /// <paramref name="self"/> is the card or minion asking, which "other" counters leave out.
+    /// </summary>
+    internal int Count(CostCounter counter, Filter? where, Player owner, Entity? self) => counter switch
     {
-        var owner = card.Owner;
-        return counter switch
-        {
-            CostCounter.None => 1,
-            CostCounter.OtherCardsInHand => owner.Hand.Count(c => c != card),
-            CostCounter.Minions => AllMinions.Count(),
-            CostCounter.HeroDamage => owner.Hero.Damage,
-            CostCounter.SpellsCastThisGame => owner.SpellsCastThisGame,
-            CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,
-            CostCounter.EnemyMinions => owner.Opponent.Board.Count,
-            _ => 0,
-        };
-    }
+        CostCounter.None => 1,
+        CostCounter.OtherCardsInHand => owner.Hand.Count(c => c != self),
+        CostCounter.Minions => AllMinions.Count(m => m != self),
+        CostCounter.HeroDamage => owner.Hero.Damage,
+        CostCounter.SpellsCastThisGame => owner.SpellsCastThisGame,
+        CostCounter.WeaponAttack => owner.Weapon?.Attack ?? 0,
+        CostCounter.WeaponDurability => owner.Weapon?.Durability ?? 0,
+        CostCounter.EnemyMinions => owner.Opponent.Board.Count(m => where is null || where.Matches(m)),
+        CostCounter.FriendlyMinions => owner.Board.Count(m => where is null || where.Matches(m)),
+        CostCounter.OtherFriendlyMinions => owner.Board.Count(m => m != self && (where is null || where.Matches(m))),
+        _ => 0,
+    };
 
     private static bool AffectsPlayer(PlayerSelector selector, Player auraOwner, Player cardOwner) => selector switch
     {

@@ -44,6 +44,9 @@ public sealed record CardDefinition
 
     public int Durability { get; init; }
 
+    /// <summary>Overload: this many of your mana crystals are locked next turn.</summary>
+    public int Overload { get; init; }
+
     /// <summary>Armor a hero card gives when played (Death Knights).</summary>
     public int Armor { get; init; }
 
@@ -92,6 +95,9 @@ public sealed record CardDefinition
     /// <summary>Extra restriction on the target ("a Murloc", "a minion with 7 or more Attack").</summary>
     public Filter? TargetFilter { get; init; }
 
+    /// <summary>The card only takes a target while this holds (SI:7 Agent: "if": "combo").</summary>
+    public Effects.Condition? TargetIf { get; init; }
+
     /// <summary>Spell effects, minion/weapon battlecry or hero power effect.</summary>
     public IReadOnlyList<EffectSpec> OnPlay { get; init; } = Array.Empty<EffectSpec>();
 
@@ -99,8 +105,17 @@ public sealed record CardDefinition
 
     public IReadOnlyList<TriggerSpec> Triggers { get; init; } = Array.Empty<TriggerSpec>();
 
+    /// <summary>
+    /// Choose One: ids of the option cards. The player picks one when playing the card, and
+    /// that option's target and effects are used instead of the card's own.
+    /// </summary>
+    public IReadOnlyList<string> ChooseOne { get; init; } = Array.Empty<string>();
+
     /// <summary>Triggers that work while the card is in its owner's hand (Spellstones).</summary>
     public IReadOnlyList<TriggerSpec> HandTriggers { get; init; } = Array.Empty<TriggerSpec>();
+
+    /// <summary>Triggers that work while the card is in its owner's deck (Patches the Pirate).</summary>
+    public IReadOnlyList<TriggerSpec> DeckTriggers { get; init; } = Array.Empty<TriggerSpec>();
 
     public IReadOnlyList<AuraSpec> Auras { get; init; } = Array.Empty<AuraSpec>();
 
@@ -124,7 +139,8 @@ public sealed record CardDefinition
 
     /// <summary>Whether the card has any behaviour beyond stats and keywords.</summary>
     public bool HasBehaviour =>
-        OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || HandTriggers.Count > 0 || Auras.Count > 0
+        OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || HandTriggers.Count > 0 || DeckTriggers.Count > 0 || Auras.Count > 0
+        || ChooseOne.Count > 0
         || OnDiscard.Count > 0 || CostModifiers.Count > 0 || CostAuras.Count > 0
         || HeroPowerId is not null || Target != TargetType.None;
 
@@ -197,6 +213,15 @@ public enum CostCounter
 
     /// <summary>Minions your opponent has in play.</summary>
     EnemyMinions,
+
+    /// <summary>Your minions in play (that match "where"; Crystal Lion: your Silver Hand Recruits).</summary>
+    FriendlyMinions,
+
+    /// <summary>Your other minions in play (Frostwolf Warlord).</summary>
+    OtherFriendlyMinions,
+
+    /// <summary>Your weapon's durability.</summary>
+    WeaponDurability,
 }
 
 /// <summary>
@@ -208,6 +233,9 @@ public sealed class CostModifierSpec
     public int Amount { get; init; }
 
     public CostCounter Per { get; init; } = CostCounter.None;
+
+    /// <summary>For "per": "friendlyMinions": only count these.</summary>
+    public Filter? Where { get; init; }
 
     /// <summary>The card costs exactly this much (when the condition holds).</summary>
     public int? SetTo { get; init; }

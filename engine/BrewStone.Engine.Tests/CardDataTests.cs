@@ -12,8 +12,7 @@ public class CardDataTests
         Assert.True(cards.Count > 200);
         Assert.All(cards.All, card => Assert.True(card.IsAwaitingData));
         Assert.Single(cards.Get("CS2_029").OnPlay);
-        // 9 class heroes, Lord Jaraxxus and Bloodreaver Gul'dan.
-        Assert.Equal(11, cards.All.Count(c => c.Type == CardType.Hero && c.HeroPowerId is not null));
+        Assert.Equal(9, cards.All.Count(c => c.Type == CardType.Hero && c.Id.StartsWith("HERO_") && c.HeroPowerId is not null));
     }
 
     [Fact]

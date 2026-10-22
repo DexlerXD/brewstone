@@ -68,6 +68,37 @@ public sealed partial class Game
 
         foreach (var player in Players)
         {
+            foreach (var trigger in player.HeroPower.Triggers)
+            {
+                if (Listens(trigger, player.Hero, player))
+                    Enqueue("trigger", player.Hero, player, trigger.Effects, subject, position: null);
+            }
+        }
+
+        // Secrets only work during the opponent's turn. FatalDamage is handled by DealDamage.
+        foreach (var player in Players.Where(p => p != CurrentPlayer))
+        {
+            foreach (var secret in player.Secrets.ToList())
+            {
+                foreach (var trigger in secret.Definition.Triggers)
+                {
+                    if (trigger.Event != TriggerEvent.FatalDamage && Listens(trigger, secret, player))
+                        Enqueue("secret", secret, player, trigger.Effects, subject, position: null);
+                }
+            }
+        }
+
+        foreach (var player in Players)
+        {
+            foreach (var card in player.Deck.Where(c => c.Definition.DeckTriggers.Count > 0).ToList())
+            {
+                foreach (var trigger in card.Definition.DeckTriggers)
+                {
+                    if (Listens(trigger, card, player))
+                        Enqueue("deckTrigger", card, player, trigger.Effects, subject, position: null);
+                }
+            }
+
             foreach (var card in player.Hand.Where(c => c.Definition.HandTriggers.Count > 0).ToList())
             {
                 foreach (var trigger in card.Definition.HandTriggers)
@@ -122,6 +153,14 @@ public sealed partial class Game
                 throw new InvalidOperationException("Too many chained effects; is there an infinite loop?");
 
             var pending = _pending.Dequeue();
+            if (pending.Kind == "secret")
+            {
+                // A Secret triggers only once, even if two events queued it.
+                if (pending.Source is not Card secret || !pending.Controller.Secrets.Contains(secret))
+                    continue;
+                RevealSecret(secret);
+            }
+
             Raise(new EffectTriggered(pending.Source.Id, pending.Kind));
 
             var context = new EffectContext(this, pending.Controller, pending.Source, Target: null)

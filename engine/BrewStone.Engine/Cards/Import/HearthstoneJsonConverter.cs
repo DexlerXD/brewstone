@@ -50,6 +50,7 @@ public static class HearthstoneJsonConverter
         ["CANT_ATTACK"] = "cantAttack",
         ["CANT_BE_TARGETED_BY_SPELLS"] = "elusive",
         ["CANT_BE_TARGETED_BY_HERO_POWERS"] = "elusive",
+        ["SECRET"] = "secret",
     };
 
     /// <summary>Mechanics that don't need any behaviour from us.</summary>
@@ -205,6 +206,8 @@ public static class HearthstoneJsonConverter
             card["durability"] = durability;
         if (type == "hero" && Int(e, "armor") is var armor and > 0)
             card["armor"] = armor;
+        if (Int(e, "overload") is var overload and > 0)
+            card["overload"] = overload;
 
         var mechanics = Mechanics(e);
         var keywords = mechanics

@@ -59,6 +59,11 @@ public sealed class ScriptEffect : EffectSpec
 {
     public required string Name { get; init; }
 
+    /// <summary>"to": "target" — the script uses the chosen target.</summary>
+    public bool UsesTarget { get; init; }
+
+    internal override IEnumerable<Selector> UsedSelectors => UsesTarget ? new[] { Selector.Target } : Array.Empty<Selector>();
+
     private Action<EffectContext>? _script;
 
     protected override void Run(EffectContext context) =>
@@ -85,6 +90,30 @@ public static class CardScripts
             ["forbiddenRitual"] = BuiltInScripts.ForbiddenRitual,
             ["voidTerror"] = BuiltInScripts.VoidTerror,
             ["doom"] = BuiltInScripts.Doom,
+            ["forbiddenAncient"] = BuiltInScripts.ForbiddenAncient,
+            ["pilferedPower"] = BuiltInScripts.PilferedPower,
+            ["spreadingPlague"] = BuiltInScripts.SpreadingPlague,
+            ["divineFavor"] = BuiltInScripts.DivineFavor,
+            ["holyWrath"] = BuiltInScripts.HolyWrath,
+            ["forbiddenHealing"] = BuiltInScripts.ForbiddenHealing,
+            ["fourHorsemen"] = BuiltInScripts.FourHorsemen,
+            ["copyStats"] = BuiltInScripts.CopyStats,
+            ["phantomFreebooter"] = BuiltInScripts.PhantomFreebooter,
+            ["harrisonJones"] = BuiltInScripts.HarrisonJones,
+            ["barnes"] = BuiltInScripts.Barnes,
+            ["hemet"] = BuiltInScripts.Hemet,
+            ["skulkingGeist"] = BuiltInScripts.SkulkingGeist,
+            ["spitefulSummoner"] = BuiltInScripts.SpitefulSummoner,
+            ["wrathion"] = BuiltInScripts.Wrathion,
+            ["bloodKnight"] = BuiltInScripts.BloodKnight,
+            ["alexstrasza"] = BuiltInScripts.Alexstrasza,
+            ["corpsetaker"] = BuiltInScripts.Corpsetaker,
+            ["innerFire"] = BuiltInScripts.InnerFire,
+            ["shadowform"] = BuiltInScripts.Shadowform,
+            ["heraldVolazj"] = BuiltInScripts.HeraldVolazj,
+            ["psychicScream"] = BuiltInScripts.PsychicScream,
+            ["benedictus"] = BuiltInScripts.Benedictus,
+            ["forbiddenShaping"] = BuiltInScripts.ForbiddenShaping,
         };
 
     public static void Register(string name, Action<EffectContext> script) => Scripts[name] = script;
@@ -153,6 +182,231 @@ internal static class BuiltInScripts
             ctx.Game.Destroy(minion);
         for (var i = 0; i < count; i++)
             ctx.Game.DrawCard(ctx.Controller);
+    }
+
+    /// <summary>Forbidden Ancient: spend all your mana, gain +1/+1 for each.</summary>
+    public static void ForbiddenAncient(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        if (ctx.Source is Minion self && mana > 0)
+            ctx.Game.Buff(self, mana, mana);
+    }
+
+    /// <summary>Pilfered Power: an empty mana crystal for each friendly minion.</summary>
+    public static void PilferedPower(EffectContext ctx) =>
+        ctx.Game.GainManaCrystals(ctx.Controller, ctx.Controller.Board.Count, empty: true);
+
+    /// <summary>Spreading Plague: summon a 1/5 Taunt Scarab; repeat while the opponent has more minions.</summary>
+    public static void SpreadingPlague(EffectContext ctx)
+    {
+        var scarab = ctx.Game.Cards.Get("ICC_832t4");
+        var me = ctx.Controller;
+        do
+        {
+            if (ctx.Game.Summon(me, scarab) is null)
+                return;
+        } while (me.Opponent.Board.Count > me.Board.Count);
+    }
+
+    /// <summary>Divine Favor: draw until you have as many cards as your opponent.</summary>
+    public static void DivineFavor(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        while (me.Hand.Count < me.Opponent.Hand.Count && me.Deck.Count > 0 && !me.IsHandFull)
+            ctx.Game.DrawCard(me);
+    }
+
+    /// <summary>Holy Wrath: draw a card and deal damage equal to its cost.</summary>
+    public static void HolyWrath(EffectContext ctx)
+    {
+        var drawn = ctx.Game.DrawCard(ctx.Controller);
+        if (drawn is not null && ctx.Target is { } target)
+            ctx.Game.DealDamage(ctx.Source, target, drawn.Cost);
+    }
+
+    /// <summary>Forbidden Healing: spend all your mana, restore twice that much health.</summary>
+    public static void ForbiddenHealing(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        if (ctx.Target is { } target && mana > 0)
+            ctx.Game.Heal(ctx.Source, target, mana * 2);
+    }
+
+    private static readonly string[] Horsemen = { "ICC_829t2", "ICC_829t3", "ICC_829t4", "ICC_829t5" };
+
+    /// <summary>The Four Horsemen: summon a Horseman you don't have; with all four, destroy the enemy hero.</summary>
+    public static void FourHorsemen(EffectContext ctx)
+    {
+        var me = ctx.Controller;
+        var missing = Horsemen.Where(id => me.Board.All(m => m.Definition.Id != id)).ToList();
+        if (missing.Count > 0)
+            ctx.Game.Summon(me, ctx.Game.Cards.Get(ctx.Game.Rng.Pick(missing)));
+
+        if (Horsemen.All(id => me.Board.Any(m => m.Definition.Id == id)))
+            ctx.Game.Destroy(me.Opponent.Hero);
+    }
+
+    /// <summary>Faceless Shambler: copy the chosen friendly minion's Attack and Health.</summary>
+    public static void CopyStats(EffectContext ctx)
+    {
+        if (ctx.Source is Minion self && ctx.Target is { } target)
+            ctx.Game.SetStats(self, target.Attack, target.Health);
+    }
+
+    /// <summary>Phantom Freebooter: gain stats equal to your weapon's.</summary>
+    public static void PhantomFreebooter(EffectContext ctx)
+    {
+        if (ctx.Source is Minion self && ctx.Controller.Weapon is { } weapon)
+            ctx.Game.Buff(self, weapon.Attack, weapon.Durability);
+    }
+
+    /// <summary>Harrison Jones: destroy the enemy weapon, draw cards equal to its durability.</summary>
+    public static void HarrisonJones(EffectContext ctx)
+    {
+        if (ctx.Controller.Opponent.Weapon is not { } weapon)
+            return;
+
+        var durability = weapon.Durability;
+        ctx.Game.DestroyWeapon(ctx.Controller.Opponent);
+        for (var i = 0; i < durability; i++)
+            ctx.Game.DrawCard(ctx.Controller);
+    }
+
+    /// <summary>Barnes: summon a 1/1 copy of a random minion in your deck.</summary>
+    public static void Barnes(EffectContext ctx)
+    {
+        var minions = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (minions.Count == 0)
+            return;
+
+        var position = ctx.Source is Minion self ? ctx.Controller.Board.IndexOf(self) + 1 : (int?)null;
+        if (ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition, position) is { } copy)
+            ctx.Game.SetStats(copy, 1, 1);
+    }
+
+    /// <summary>Hemet, Jungle Hunter: destroy all cards in your deck that cost (3) or less.</summary>
+    public static void Hemet(EffectContext ctx) =>
+        ctx.Controller.Deck.RemoveAll(c => c.Definition.Cost <= 3);
+
+    /// <summary>Skulking Geist: destroy all 1-cost spells in both hands and decks.</summary>
+    public static void SkulkingGeist(EffectContext ctx)
+    {
+        foreach (var player in ctx.Game.Players)
+        {
+            player.Hand.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
+            player.Deck.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
+        }
+    }
+
+    /// <summary>Spiteful Summoner: reveal a spell from your deck, summon a random minion with the same cost.</summary>
+    public static void SpitefulSummoner(EffectContext ctx)
+    {
+        var spells = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Spell).ToList();
+        if (spells.Count == 0)
+            return;
+
+        var cost = ctx.Game.Rng.Pick(spells).Definition.Cost;
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    /// <summary>Wrathion: draw cards until you draw one that isn't a Dragon.</summary>
+    public static void Wrathion(EffectContext ctx)
+    {
+        for (var i = 0; i < Player.MaxHandSize + 30; i++)
+        {
+            var card = ctx.Game.DrawCard(ctx.Controller);
+            if (card is null || card.Definition.Race != Race.Dragon)
+                return;
+        }
+    }
+
+    /// <summary>Blood Knight: all minions lose Divine Shield; +3/+3 for each.</summary>
+    public static void BloodKnight(EffectContext ctx)
+    {
+        var shielded = ctx.Game.AllMinions.Where(m => m != ctx.Source && m.HasKeyword(Keyword.DivineShield)).ToList();
+        foreach (var minion in shielded)
+            ctx.Game.RemoveKeywords(minion, Keyword.DivineShield);
+        if (ctx.Source is Minion self && shielded.Count > 0)
+            ctx.Game.Buff(self, 3 * shielded.Count, 3 * shielded.Count);
+    }
+
+    /// <summary>Alexstrasza: set a hero's remaining health to 15.</summary>
+    public static void Alexstrasza(EffectContext ctx)
+    {
+        if (ctx.Target is Hero hero)
+            hero.Damage = Math.Max(0, hero.MaxHealth - 15);
+    }
+
+    /// <summary>Corpsetaker: gain Taunt, Divine Shield, Lifesteal, Windfury if your deck has a minion with it.</summary>
+    public static void Corpsetaker(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion self)
+            return;
+
+        foreach (var keyword in new[] { Keyword.Taunt, Keyword.DivineShield, Keyword.Lifesteal, Keyword.Windfury })
+        {
+            if (ctx.Controller.Deck.Any(c => c.Definition.Type == CardType.Minion && c.Definition.HasKeyword(keyword)))
+                ctx.Game.GiveKeywords(self, keyword);
+        }
+    }
+
+    /// <summary>Inner Fire: a minion's Attack becomes equal to its Health.</summary>
+    public static void InnerFire(EffectContext ctx)
+    {
+        if (ctx.Target is { } target)
+            ctx.Game.SetStats(target, target.Health, null);
+    }
+
+    /// <summary>Shadowform: your hero power becomes Mind Spike, or Mind Shatter if it already is.</summary>
+    public static void Shadowform(EffectContext ctx)
+    {
+        var current = ctx.Controller.HeroPower.Id;
+        if (current == "EX1_625t2")
+            return;
+        var next = current == "EX1_625t" ? "EX1_625t2" : "EX1_625t";
+        ctx.Game.ReplaceHeroPower(ctx.Controller, ctx.Game.Cards.Get(next));
+    }
+
+    /// <summary>Herald Volazj: summon a 1/1 copy of each of your other minions.</summary>
+    public static void HeraldVolazj(EffectContext ctx)
+    {
+        foreach (var minion in ctx.Controller.Board.Where(m => m != ctx.Source).ToList())
+        {
+            if (ctx.Game.Summon(ctx.Controller, minion.Definition) is { } copy)
+                ctx.Game.SetStats(copy, 1, 1);
+        }
+    }
+
+    /// <summary>Psychic Scream: shuffle all minions into your opponent's deck.</summary>
+    public static void PsychicScream(EffectContext ctx)
+    {
+        var opponent = ctx.Controller.Opponent;
+        foreach (var minion in ctx.Game.AllMinions.ToList())
+        {
+            ctx.Game.RemoveFromBoard(minion);
+            ctx.Game.ShuffleIntoDeck(opponent, minion.Definition);
+        }
+    }
+
+    /// <summary>Archbishop Benedictus: shuffle a copy of your opponent's deck into yours.</summary>
+    public static void Benedictus(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Opponent.Deck.ToList())
+            ctx.Game.ShuffleIntoDeck(ctx.Controller, card.Definition);
+    }
+
+    /// <summary>Forbidden Shaping: spend all your mana, summon a random minion that costs that much.</summary>
+    public static void ForbiddenShaping(EffectContext ctx)
+    {
+        var mana = ctx.Controller.Mana;
+        ctx.Controller.Mana = 0;
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = mana });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
     }
 
     /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>

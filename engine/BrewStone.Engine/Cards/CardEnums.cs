@@ -70,6 +70,9 @@ public enum Keyword
 
     /// <summary>Can't be targeted by spells or Hero Powers (Faerie Dragon).</summary>
     Elusive = 1 << 9,
+
+    /// <summary>The spell is a Secret: playing it puts it into the secret zone instead of resolving.</summary>
+    Secret = 1 << 10,
 }
 
 /// <summary>
@@ -123,6 +126,18 @@ public enum Selector
     RandomEnemyCharacter,
     RandomFriendlyMinion,
     RandomOtherFriendlyMinion,
+
+    /// <summary>During an attack: the attacking character.</summary>
+    Attacker,
+
+    /// <summary>During an attack: the character being attacked.</summary>
+    Defender,
+
+    /// <summary>Enemy characters except the chosen target (Swipe).</summary>
+    OtherEnemyCharacters,
+
+    /// <summary>The minion summoned most recently (Noble Sacrifice's defender).</summary>
+    LastSummoned,
 }
 
 /// <summary>Which player an effect like "draw a card" applies to.</summary>
@@ -165,6 +180,24 @@ public enum TriggerEvent
 
     /// <summary>A card was discarded from hand (subject: the card).</summary>
     Discarded,
+
+    /// <summary>After a minion is played from hand and its battlecry resolved (subject: the minion). Repentance.</summary>
+    MinionPlayed,
+
+    /// <summary>A card was drawn (subject: the card).</summary>
+    CardDrawn,
+
+    /// <summary>A minion lost Divine Shield (subject: the minion).</summary>
+    DivineShieldLost,
+
+    /// <summary>A character is about to be attacked (subject: the defender).</summary>
+    Attacked,
+
+    /// <summary>
+    /// Your hero is about to take fatal damage (Ice Block). Only Secrets can listen to it,
+    /// and it resolves immediately, before the damage.
+    /// </summary>
+    FatalDamage,
 }
 
 /// <summary>

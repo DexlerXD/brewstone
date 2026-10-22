@@ -159,6 +159,24 @@ public class ConverterTests
     }
 
     [Fact]
+    public void BuiltInBehaviour_WithATokenMissingFromTheData_OnlyDisablesThatCard()
+    {
+        // EX1_556's deathrattle summons skele21, which this data doesn't have.
+        var (cards, report) = CardDatabase.Default.WithCardData(("tokens.json", """
+            { "cards": [
+              { "id": "EX1_556", "name": "Golem", "type": "minion", "cost": 3, "attack": 2, "health": 3 },
+              { "id": "CS2_029", "name": "Sample", "type": "spell", "cost": 4 }
+            ] }
+            """));
+
+        var broken = Assert.Single(report.Broken);
+        Assert.Equal("EX1_556", broken.Card.Id);
+        Assert.Contains("skele21", broken.Error);
+        Assert.False(cards.Get("EX1_556").IsImplemented);
+        Assert.True(cards.Get("CS2_029").IsImplemented);
+    }
+
+    [Fact]
     public void DataFiles_CantContainBehaviour()
     {
         var error = Assert.Throws<CardDataException>(() => CardDatabase.Default.WithCardData(("bad.json", """

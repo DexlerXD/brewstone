@@ -24,10 +24,16 @@ public sealed partial class Game
         if (amount <= 0)
             return 0;
 
+        if (target is Hero endangered && !endangered.IsImmune && amount >= endangered.Health + endangered.Armor)
+            RunFatalDamageSecrets(endangered);
+        if (target.IsImmune)
+            return 0;
+
         if (target is Minion minion && minion.HasKeyword(Keyword.DivineShield))
         {
             minion.Keywords &= ~Keyword.DivineShield;
             Raise(new DivineShieldLost(minion.Id));
+            Fire(TriggerEvent.DivineShieldLost, minion);
             return 0;
         }
 
@@ -106,6 +112,65 @@ public sealed partial class Game
         Raise(new CharacterBuffed(target.Id, attack, health, thisTurn));
     }
 
+    /// <summary>Sets attack and/or health to a value, removing earlier buffs (Humility, Equality, Sunkeeper Tarim).</summary>
+    public void SetStats(Character target, int? attack, int? health)
+    {
+        if (attack is { } newAttack)
+        {
+            target.BaseAttack = newAttack;
+            target.BuffAttack = 0;
+            target.TemporaryAttack = 0;
+        }
+
+        if (health is { } newHealth)
+        {
+            target.BaseMaxHealth = newHealth;
+            target.BuffHealth = 0;
+            target.Damage = 0;
+        }
+
+        Raise(new StatsSet(target.Id, attack, health));
+        RefreshAuras();
+    }
+
+    /// <summary>Changes the cost of one card (Corridor Creeper getting cheaper in hand).</summary>
+    public void ChangeCost(Card card, int amount)
+    {
+        card.CostChange += amount;
+        Raise(new CardCostChanged(card.Owner.Index, card.Id, amount));
+    }
+
+    /// <summary>Summons a minion straight from the deck (Patches the Pirate, Y'Shaarj).</summary>
+    public Minion? SummonFromDeck(Card card)
+    {
+        var player = card.Owner;
+        if (player.IsBoardFull || !player.Deck.Remove(card))
+            return null;
+        return SummonFromCard(card, player.Board.Count);
+    }
+
+    public void RemoveKeywords(Minion minion, Keyword keywords)
+    {
+        minion.Keywords &= ~keywords;
+        Raise(new KeywordsLost(minion.Id, keywords.ToString()));
+        RefreshAuras();
+    }
+
+    /// <summary>Buffs a card in hand; a minion summoned from it keeps the bonus.</summary>
+    public void BuffInHand(Card card, int attack, int health)
+    {
+        card.BuffAttack += attack;
+        card.BuffHealth += health;
+        Raise(new CardBuffedInHand(card.Owner.Index, card.Id, attack, health));
+    }
+
+    public void ReplaceHeroPower(Player player, CardDefinition heroPower)
+    {
+        player.HeroPower = heroPower;
+        player.HeroPowerUsedThisTurn = false;
+        Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
+    }
+
     public void GiveKeywords(Minion minion, Keyword keywords)
     {
         minion.Keywords |= keywords;
@@ -135,6 +200,7 @@ public sealed partial class Game
         minion.Keywords = Keyword.None;
         minion.IsFrozen = false;
         minion.DestroyAtTurnStartOf = null;
+        minion.ExtraDeathrattles.Clear();
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
 
@@ -176,6 +242,8 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        if (Phase == GamePhase.Playing && Turn > 0)
+            Fire(TriggerEvent.CardDrawn, card);
         return card;
     }
 
@@ -233,16 +301,23 @@ public sealed partial class Game
         return SummonFromCard(card, boardPosition);
     }
 
-    private Minion SummonFromCard(Card card, int position)
+    /// <param name="fireSummoned">
+    /// False when a minion is played from hand: "after you summon" triggers fire only after its battlecry.
+    /// </param>
+    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true)
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
         var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
+        minion.BuffAttack = card.BuffAttack;
+        minion.BuffHealth = card.BuffHealth;
         player.Board.Insert(position, minion);
+        LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 
         RefreshAuras();
-        Fire(TriggerEvent.MinionSummoned, minion);
+        if (fireSummoned)
+            Fire(TriggerEvent.MinionSummoned, minion);
         return minion;
     }
 
@@ -258,6 +333,7 @@ public sealed partial class Game
         replacement.IsSummoningSick = minion.IsSummoningSick;
 
         player.Board[position] = replacement;
+        _transformedInto[minion] = replacement;
         Raise(new MinionTransformed(player.Index, minion.Id, replacement.Id, into.Id));
         RefreshAuras();
         return replacement;
@@ -285,6 +361,95 @@ public sealed partial class Game
         var index = minion.Controller.Board.IndexOf(minion);
         Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
             position: index >= 0 ? index + 1 : null);
+    }
+
+    /// <summary>The minion that took this one's place if it was transformed, or the minion itself.</summary>
+    private Minion LastSummonedFrom(Minion minion) =>
+        _transformedInto.TryGetValue(minion, out var replacement) ? LastSummonedFrom(replacement) : minion;
+
+    private readonly Dictionary<Minion, Minion> _transformedInto = new();
+
+    /// <summary>The minion summoned most recently, for the "lastSummoned" selector.</summary>
+    internal Minion? LastSummoned { get; private set; }
+
+    /// <summary>
+    /// Summons the player's next Jade Golem: 1/1, then 2/2, and so on up to 30/30.
+    /// Uses the Jade Golem token of that size (CFM_712_t01..t30) when it's loaded.
+    /// </summary>
+    public Minion? SummonJadeGolem(Player player, int? position = null)
+    {
+        player.JadeGolems = Math.Min(player.JadeGolems + 1, 30);
+        var size = player.JadeGolems;
+        if (Cards.TryGet($"CFM_712_t{size:00}", out var golem))
+            return Summon(player, golem, position);
+        if (!Cards.TryGet(JadeGolemTokenId, out var smallest))
+            return null;
+
+        var minion = Summon(player, smallest, position);
+        if (minion is not null)
+        {
+            minion.BaseAttack = size;
+            minion.BaseMaxHealth = size;
+        }
+
+        return minion;
+    }
+
+    /// <summary>The 1/1 Jade Golem; bigger ones are made from it if their own token isn't loaded.</summary>
+    public const string JadeGolemTokenId = "CFM_712_t01";
+
+    /// <summary>Puts a spell into the counter state (Counterspell).</summary>
+    public void Counter(Card spell)
+    {
+        if (spell.IsCountered)
+            return;
+
+        spell.IsCountered = true;
+        Raise(new SpellCountered(spell.Owner.Index, spell.Id, spell.Definition.Id));
+    }
+
+    public void GiveImmune(Character character) => character.IsImmune = true;
+
+    public void UnlockOverload(Player player)
+    {
+        player.Mana += player.LockedMana;
+        player.LockedMana = 0;
+        player.Overload = 0;
+    }
+
+    /// <summary>Draws a specific card from the deck (Discover from your deck).</summary>
+    public void DrawSpecific(Player player, Card card)
+    {
+        if (!player.Deck.Remove(card))
+            return;
+        player.Deck.Insert(0, card);
+        DrawCard(player);
+    }
+
+    /// <summary>Ice Block: secrets listening to "fatalDamage" resolve right away, before the damage.</summary>
+    private void RunFatalDamageSecrets(Hero hero)
+    {
+        var owner = hero.Controller;
+        if (CurrentPlayer == owner)
+            return;
+
+        foreach (var secret in owner.Secrets.ToList())
+        {
+            var trigger = secret.Definition.Triggers.FirstOrDefault(t => t.Event == TriggerEvent.FatalDamage);
+            if (trigger is null || !owner.Secrets.Contains(secret))
+                continue;
+
+            RevealSecret(secret);
+            RunEffects(trigger.Effects, new EffectContext(this, owner, secret, Target: null) { EventSubject = hero });
+            if (hero.IsImmune)
+                return;
+        }
+    }
+
+    internal void RevealSecret(Card secret)
+    {
+        secret.Owner.Secrets.Remove(secret);
+        Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id));
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
@@ -445,33 +610,49 @@ public sealed partial class Game
     /// Summons minions that died or were discarded this game. With <paramref name="random"/>
     /// that many are picked at random; without it, all of them in order (Bloodreaver Gul'dan).
     /// </summary>
-    public void Resurrect(Player player, IEnumerable<CardDefinition> pool, Filter? filter, int? random)
+    /// <param name="distinct">Never the same card twice (Diamond Spellstone: "different minions").</param>
+    public List<Minion> Resurrect(Player player, IEnumerable<CardDefinition> pool, Filter? filter, int? random,
+        bool distinct = false)
     {
         var candidates = pool
             .Where(c => c.Type == CardType.Minion && (filter is null || filter.Matches(c)))
             .ToList();
+        var summoned = new List<Minion>();
 
         if (random is { } count)
         {
             for (var i = 0; i < count && candidates.Count > 0 && !player.IsBoardFull; i++)
-                Summon(player, Rng.Pick(candidates));
-            return;
+            {
+                var pick = Rng.Pick(candidates);
+                if (distinct)
+                    candidates.RemoveAll(c => c == pick);
+                if (Summon(player, pick) is { } minion)
+                    summoned.Add(minion);
+            }
+
+            return summoned;
         }
 
-        foreach (var card in candidates)
+        foreach (var card in distinct ? candidates.Distinct().ToList() : candidates)
         {
             if (player.IsBoardFull)
                 break;
-            Summon(player, card);
+            if (Summon(player, card) is { } minion)
+                summoned.Add(minion);
         }
+
+        return summoned;
     }
 
     #endregion
 
     #region Control and mana
 
-    /// <summary>Moves a minion to the other side (Mind Control). Destroyed if that board is full.</summary>
-    public void ChangeControl(Minion minion, Player newController)
+    /// <summary>
+    /// Moves a minion to the other side (Mind Control). Destroyed if that board is full.
+    /// With <paramref name="untilEndOfTurn"/> it can attack right away and goes back at the end of the turn (Shadow Madness).
+    /// </summary>
+    public void ChangeControl(Minion minion, Player newController, bool untilEndOfTurn = false)
     {
         var oldController = minion.Controller;
         if (oldController == newController || !oldController.Board.Contains(minion))
@@ -486,8 +667,9 @@ public sealed partial class Game
         oldController.Board.Remove(minion);
         minion.Controller = newController;
         newController.Board.Add(minion);
-        minion.IsSummoningSick = true;
+        minion.IsSummoningSick = !untilEndOfTurn;
         minion.AttacksThisTurn = 0;
+        minion.ReturnAtTurnEndTo = untilEndOfTurn ? oldController : null;
         Raise(new MinionControlChanged(minion.Id, newController.Index));
         RefreshAuras();
     }

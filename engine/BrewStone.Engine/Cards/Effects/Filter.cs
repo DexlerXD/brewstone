@@ -35,6 +35,11 @@ public sealed class Filter
 
     public int? MinHealth { get; init; }
 
+    public int? MaxHealth { get; init; }
+
+    /// <summary>Exactly this card ("your Silver Hand Recruits").</summary>
+    public string? Id { get; init; }
+
     /// <summary>Must have all of these keywords.</summary>
     public Keyword Keywords { get; init; }
 
@@ -54,6 +59,8 @@ public sealed class Filter
                && InRange(definition?.Cost ?? 0, Cost, MinCost, MaxCost)
                && InRange(character.Attack, Attack, MinAttack, MaxAttack)
                && (MinHealth is null || character.Health >= MinHealth)
+               && (MaxHealth is null || character.Health <= MaxHealth)
+               && (Id is null || definition?.Id == Id)
                && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
                && (Damaged is null || character.IsDamaged == Damaged)
                && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle);
@@ -68,6 +75,8 @@ public sealed class Filter
                && InRange(card.Cost, Cost, MinCost, MaxCost)
                && InRange(card.Attack, Attack, MinAttack, MaxAttack)
                && (MinHealth is null || card.Health >= MinHealth)
+               && (MaxHealth is null || card.Health <= MaxHealth)
+               && (Id is null || card.Id == Id)
                && (Keywords == Keyword.None || card.HasKeyword(Keywords))
                && (Damaged is null || Damaged == false)
                && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle);

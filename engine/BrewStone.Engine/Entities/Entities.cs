@@ -30,6 +30,20 @@ public sealed class Card : Entity
     /// <summary>Printed cost. The current cost (with modifiers) is <see cref="Game.GetCost"/>.</summary>
     public int Cost => Definition.Cost;
 
+    /// <summary>Progress towards an upgrade in hand (Diamond Spellstone: spells cast).</summary>
+    public int Progress { get; internal set; }
+
+    /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
+    public int CostChange { get; internal set; }
+
+    /// <summary>Stat bonuses the card got in hand (Grimestreet Outfitter); the minion keeps them.</summary>
+    public int BuffAttack { get; internal set; }
+
+    public int BuffHealth { get; internal set; }
+
+    /// <summary>Set by Counterspell: the spell is cast but does nothing.</summary>
+    public bool IsCountered { get; internal set; }
+
     internal Card(int id, CardDefinition definition, Player owner) : base(id)
     {
         Definition = definition;
@@ -46,6 +60,9 @@ public sealed class Card : Entity
 public abstract class Character : Entity
 {
     public Player Controller { get; internal set; }
+
+    /// <summary>Immune until the end of the turn: takes no damage (Ice Block).</summary>
+    public bool IsImmune { get; internal set; }
 
     public int BaseAttack { get; internal set; }
 
@@ -154,6 +171,9 @@ public sealed class Minion : Character
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
 
+    /// <summary>Shadow Madness: the minion goes back to this player at the end of the turn.</summary>
+    public Player? ReturnAtTurnEndTo { get; internal set; }
+
     /// <summary>Corruption: the minion is destroyed at the start of this player's turn.</summary>
     public Player? DestroyAtTurnStartOf { get; internal set; }
 
@@ -187,8 +207,14 @@ public sealed class Minion : Character
     public IReadOnlyList<AuraSpec> Auras =>
         IsSilenced ? Array.Empty<AuraSpec>() : Definition.Auras;
 
+    /// <summary>Deathrattles given by other effects (Living Spores, Ancestral Spirit). Silence removes them.</summary>
+    public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
+
     public IReadOnlyList<Cards.Effects.EffectSpec> Deathrattle =>
-        IsSilenced ? Array.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle;
+        ExtraDeathrattles.Count == 0
+            ? IsSilenced ? Array.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle
+            : (IsSilenced ? Enumerable.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle)
+                .Concat(ExtraDeathrattles.SelectMany(d => d)).ToList();
 
     internal Minion(int id, Player controller, CardDefinition definition, int playOrder)
         : base(id, controller)
