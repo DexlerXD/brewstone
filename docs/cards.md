@@ -7,8 +7,9 @@
   Можно взять из наших же файлов или импортировать из HearthstoneJSON для
   конкретного билда игры (см. «Импорт из HearthstoneJSON» ниже).
 
-Карты описываются в JSON. Встроенные наборы лежат в
-`engine/BrewStone.Engine/Data/Cards/` и вшиваются в движок. Свои карты можно
+Карты описываются в JSON. Встроенное поведение карт Hearthstone лежит в
+`engine/BrewStone.Engine/Data/Cards/hearthstone/` и вшивается в движок; данных
+(названий, статов, текстов) в репозитории нет — они приходят из импорта. Свои карты можно
 положить в любую папку и загрузить:
 
 ```csharp
@@ -35,6 +36,37 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 из другого файла). Id должны быть уникальными; для настоящих карт Hearthstone
 используем id из HearthstoneJSON (`CS2_029`).
 
+### Файлы только с поведением
+
+Для карт настоящего Hearthstone статы и тексты берутся из импорта, поэтому
+их поведение пишется без статов, с `"behaviourOnly": true` на уровне файла:
+
+```json
+{
+  "behaviourOnly": true,
+  "cards": [
+    { "id": "EX1_029", "name": "Leper Gnome", "type": "minion",
+      "deathrattle": [ { "do": "damage", "amount": 2, "to": "enemyHero" } ] }
+  ]
+}
+```
+
+`name` здесь только для читаемости. Поля данных (`cost`, `attack`, `health`, `text`...)
+запрещены. Пока данные не подключены, такие карты ждут их и в игре недоступны.
+Если в данных карты нет (опечатка в id или карта из другого билда), отчёт `report`
+об этом скажет.
+
+`"ignoreDataKeywords": true` — не брать ключевые слова из данных. Нужно для карт
+с условными ключевыми словами: у Southsea Deckhand Рывок есть только при оружии.
+
+Поведение карт Hearthstone лежит в `engine/BrewStone.Engine/Data/Cards/hearthstone/`:
+`heroes.json` (герои, силы героя, Монетка), `basic.json`, `classic.json`,
+`standard2017-neutral.json`. Карты без собственного поведения («ванильные»: только статы
+и ключевые слова) туда не записываются — они работают прямо из импорта.
+
+Тесты движка не зависят от импорта: у них свой набор придуманных карт
+(`engine/BrewStone.Engine.Tests/TestCards.cs`).
+
 ## Поля карты
 
 | Поле | Для каких карт | Описание |
@@ -50,11 +82,11 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `attack`, `health` | существа | |
 | `health` | герои | здоровье героя |
 | `attack`, `durability` | оружие | |
-| `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze` |
+| `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze`, `cantAttack`, `elusive` (нельзя выбрать целью заклинаний и сил героя) |
 | `spellDamage` | существа | +N к урону заклинаний |
 | `text` | все | текст для показа игроку, на правила не влияет |
 | `collectible` | все | `false` для токенов, сил героя, героев |
-| `target` | заклинания, силы героя, боевые кличи | кого выбирает игрок: `anyCharacter`, `anyMinion`, `enemyCharacter`, `enemyMinion`, `friendlyCharacter`, `friendlyMinion` |
+| `target` | заклинания, силы героя, боевые кличи | кого выбирает игрок: `anyCharacter`, `anyMinion`, `enemyCharacter`, `enemyMinion`, `friendlyCharacter`, `friendlyMinion`. С фильтром: `{ "type": "anyMinion", "where": { "race": "murloc" } }` |
 | `effects` | заклинания, силы героя | список действий |
 | `battlecry` | существа, оружие | список действий при розыгрыше из руки |
 | `deathrattle` | существа, оружие | список действий при смерти |
@@ -80,14 +112,30 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `giveKeywords` | `keywords`, `to` | `{ "do": "giveKeywords", "keywords": ["taunt"], "to": "target" }` |
 | `freeze` | `to` | |
 | `silence` | `to` | |
-| `draw` | `count`, `player` | |
+| `draw` | `count`, `player`, `where` | с `where` — случайная подходящая карта из колоды («возьмите мурлока») |
 | `discard` | `count`, `player` | случайные карты |
 | `gainMana` | `amount`, `player` | мана только на этот ход |
+| `gainManaCrystals` | `amount`, `empty`, `player` | кристаллы маны; `empty: true` — пустые (Wild Growth) |
 | `gainArmor` | `amount`, `player` | |
 | `summon` | `card`, `count`, `player` | клич ставит справа от существа, предсмертный хрип — на его место |
+| `summonRandom` | `where`, `count`, `player` | случайное коллекционное существо по фильтру |
+| `summonCopy` | `to`, `count` | точная копия (статы, баффы, урон) рядом с оригиналом |
+| `recruit` | `where`, `count` | вербовка: случайное подходящее существо из колоды на стол |
 | `addToHand` | `card`, `count`, `player` | |
+| `addRandomToHand` | `where`, `count`, `player` | случайная коллекционная карта по фильтру |
+| `copyToHand` | `to`, `player` | копия карты существа в руку |
+| `shuffleIntoDeck` | `card`, `count`, `player` | без `card` — сама карта-источник |
+| `transform` | `card`, `to` | превращение (Polymorph, Hex) |
+| `returnToHand` | `to` | вернуть существо в руку владельца |
+| `destroy` | `to`, `remember` | с `remember: true` существо запоминает, кого уничтожило |
+| `summonRemembered` | `count` | призвать запомненных (Carnivorous Cube) |
 | `equipWeapon` | `card` | |
+| `destroyWeapon` | `player` | по умолчанию оружие противника |
+| `buffWeapon` | `attack`, `durability`, `player` | прочность может уменьшаться (Bloodsail Corsair) |
 | `script` | `name` | код на C# для уникальных карт, см. `CardScripts` |
+
+Случайные карты (`summonRandom`, `addRandomToHand`) берутся из коллекционных
+реализованных карт игры, а если задан формат партии — только из него.
 
 Урон от заклинаний (`damage`, `splitDamage` у карт типа `spell`) автоматически
 усиливается Spell Damage.
@@ -95,14 +143,44 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 **`to` / `among`** — на кого действует:
 `target` (выбранная цель, по умолчанию), `self` (само существо или герой
 заклинателя), `eventSubject` (в триггере — тот, с кем случилось событие),
-`friendlyHero`, `enemyHero`, `allCharacters`, `allMinions`, `allOtherMinions`,
+`friendlyHero`, `enemyHero`, `bothHeroes`, `allCharacters`, `allOtherCharacters`,
+`allMinions`, `allOtherMinions`,
 `enemyCharacters`, `enemyMinions`, `friendlyCharacters`, `friendlyMinions`,
 `otherFriendlyMinions`, `adjacent`, `randomEnemyMinion`, `randomEnemyCharacter`,
 `randomFriendlyMinion`, `randomOtherFriendlyMinion`.
 
 **`player`** — `friendly` (по умолчанию), `enemy`, `both`.
 
-**`if`** — пока есть одно условие: `targetDied` (Mortal Coil).
+Вместо строки можно указать объект с фильтром и случайным выбором:
+
+```json
+"to": { "from": "enemyMinions", "where": { "maxAttack": 2 }, "random": 1 }
+```
+
+### Фильтры (`where`)
+
+Фильтр работает и для существ на столе, и для карт (в руке, колоде, случайном
+пуле). Все указанные поля должны совпасть:
+`race`, `notRace`, `type`, `class`, `rarity`, `cost`, `minCost`, `maxCost`,
+`attack`, `minAttack`, `maxAttack`, `minHealth`, `keywords` (все из списка),
+`damaged`, `hasDeathrattle`.
+
+### Условия (`if`)
+
+Строкой: `targetDied`, `hasWeapon`, `enemyHasWeapon`, `isMyTurn`, `isEnemyTurn`,
+`damaged` (источник повреждён — для Исступления).
+
+Объектом с одним ключом:
+
+| Условие | Смысл |
+|---|---|
+| `{ "holding": { "race": "dragon" } }` | в руке есть подходящая карта |
+| `{ "control": { "min": 2, "other": true } }` | под вашим контролем не меньше N подходящих существ (`other` — не считая себя); остальные поля — фильтр |
+| `{ "enemyControls": { "keywords": ["taunt"] } }` | то же у противника |
+| `{ "playedLastTurn": { "race": "elemental" } }` | на прошлом ходу вы разыграли подходящую карту |
+| `{ "handSize": { "max": 0 } }`, `{ "enemyHandSize": { "min": 6 } }` | размер руки |
+| `{ "target": { "race": "beast" } }` | выбранная цель подходит («если это зверь...») |
+| `{ "not": ... }` | отрицание любого условия |
 
 ## Триггеры
 
@@ -114,7 +192,11 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 
 `on`: `turnStart`, `turnEnd`, `minionSummoned`, `minionDied`,
 `spellCast` (до розыгрыша заклинания, как Mana Wyrm), `afterSpellCast`,
-`damageTaken`.
+`cardPlayed` (любая карта из руки, до её эффекта), `damageTaken`, `healed`,
+`attack` (до боя), `afterAttack`.
+
+`where` — фильтр того, с кем случилось событие: Murloc Tidecaller слушает
+`"on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" }`.
 
 `scope` — чьи события слушать (по умолчанию `friendly`): `self`, `friendly`,
 `otherFriendly`, `enemy`, `any`, `otherAny`, а также варианты только для
@@ -129,6 +211,11 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 ```json
 "auras": [ { "attack": 1, "health": 0, "to": "otherFriendlyMinions" } ]
 ```
+
+Аура может давать ключевые слова (`"keywords": ["charge"]`), действовать только на
+подходящих (`"to": { "from": "otherFriendlyMinions", "where": { "race": "murloc" } }`)
+и только пока выполнено условие (`"while"`). Исступление:
+`{ "attack": 3, "to": "self", "while": "damaged" }`.
 
 Аура действует, пока существо на столе и не под немотой. Случайные селекторы
 и `target` в аурах нельзя. Когда аура со здоровьем пропадает, текущее здоровье

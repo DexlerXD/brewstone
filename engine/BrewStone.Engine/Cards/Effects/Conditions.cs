@@ -1,0 +1,120 @@
+using BrewStone.Engine.Entities;
+
+namespace BrewStone.Engine.Cards.Effects;
+
+/// <summary>
+/// A yes/no question about the game state, used by "if" on effects and "while" on auras.
+/// JSON forms are listed in CardLoader.ParseCondition and docs/cards.md.
+/// </summary>
+public abstract class Condition
+{
+    public abstract bool IsMet(EffectContext context);
+
+    internal virtual bool UsesTarget => false;
+}
+
+/// <summary>"targetDied": the chosen target is dead (Mortal Coil).</summary>
+public sealed class TargetDiedCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Target is { IsMortallyWounded: true };
+
+    internal override bool UsesTarget => true;
+}
+
+/// <summary>{"target": { filter }}: the chosen target matches ("if it's a Beast, draw a card").</summary>
+public sealed class TargetMatchesCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Target is { } target && Filter.Matches(target);
+
+    internal override bool UsesTarget => true;
+}
+
+/// <summary>"hasWeapon" / "enemyHasWeapon".</summary>
+public sealed class HasWeaponCondition : Condition
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    public override bool IsMet(EffectContext context) => context.Players(Player).Any(p => p.Weapon is not null);
+}
+
+/// <summary>"isEnemyTurn" / "isMyTurn".</summary>
+public sealed class TurnCondition : Condition
+{
+    public bool EnemyTurn { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        (context.Game.CurrentPlayer != context.Controller) == EnemyTurn;
+}
+
+/// <summary>"damaged": the source minion is damaged (Enrage).</summary>
+public sealed class SelfDamagedCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Source is Character { IsDamaged: true };
+}
+
+/// <summary>{"holding": { filter }}: a card in your hand matches ("if you're holding a Dragon").</summary>
+public sealed class HoldingCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.Hand.Any(card => card != context.Source && Filter.Matches(card.Definition));
+}
+
+/// <summary>
+/// {"control": { filter, "min": 2, "other": true }} — you control at least N minions that match;
+/// {"enemyControls": { ..., "min": 4 }} — the same for the opponent.
+/// </summary>
+public sealed class ControlCondition : Condition
+{
+    public Filter? Filter { get; init; }
+
+    public int Min { get; init; } = 1;
+
+    /// <summary>Don't count the source minion itself.</summary>
+    public bool Other { get; init; }
+
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    public override bool IsMet(EffectContext context)
+    {
+        var count = context.Players(Player)
+            .SelectMany(p => p.Board)
+            .Count(m => (!Other || m != context.Source) && (Filter is null || Filter.Matches(m)));
+        return count >= Min;
+    }
+}
+
+/// <summary>{"playedLastTurn": { filter }}: you played a matching card on your previous turn (Elementals).</summary>
+public sealed class PlayedLastTurnCondition : Condition
+{
+    public required Filter Filter { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Controller.CardsPlayedLastTurn.Any(Filter.Matches);
+}
+
+/// <summary>{"handSize": { "player": "enemy", "min": 6 }} or with "max".</summary>
+public sealed class HandSizeCondition : Condition
+{
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    public int? Min { get; init; }
+
+    public int? Max { get; init; }
+
+    public override bool IsMet(EffectContext context) =>
+        context.Players(Player).All(p => (Min is null || p.Hand.Count >= Min) && (Max is null || p.Hand.Count <= Max));
+}
+
+/// <summary>{"not": condition}</summary>
+public sealed class NotCondition : Condition
+{
+    public required Condition Inner { get; init; }
+
+    public override bool IsMet(EffectContext context) => !Inner.IsMet(context);
+
+    internal override bool UsesTarget => Inner.UsesTarget;
+}

@@ -45,6 +45,7 @@ public static class DeckRules
     /// </summary>
     public static bool IsDeckable(CardDefinition card) =>
         card.Collectible
+        && !card.IsAwaitingData
         && card.Type is not CardType.HeroPower
         && !(card.Type == CardType.Hero && card.Cost == 0);
 }

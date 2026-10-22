@@ -14,7 +14,7 @@ public sealed record PlayerSetup
 
 public sealed record GameSetup
 {
-    public const string CoinId = "GAME_005";
+    public const string DefaultCoinId = "GAME_005";
 
     /// <summary>This player goes first.</summary>
     public required PlayerSetup First { get; init; }
@@ -31,6 +31,12 @@ public sealed record GameSetup
 
     /// <summary>Cards available to effects (tokens, The Coin, totems...).</summary>
     public CardDatabase Cards { get; init; } = CardDatabase.Default;
+
+    /// <summary>Card the second player gets at the start (The Coin).</summary>
+    public string CoinId { get; init; } = DefaultCoinId;
+
+    /// <summary>If set, random cards ("add a random Dragon to your hand") only come from this format.</summary>
+    public Decks.GameFormat? Format { get; init; }
 }
 
 /// <summary>Result of a player action. Failed actions never change game state.</summary>

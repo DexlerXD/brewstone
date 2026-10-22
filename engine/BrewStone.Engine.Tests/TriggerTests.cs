@@ -8,10 +8,10 @@ public class TriggerTests
     public void Deathrattle_Draws()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P2(), TestCards.LootHoarder);
+        game.PutOnBoard(game.P2(), TestCards.Scavenger);
         var hand = game.P2().Hand.Count;
 
-        game.Play(TestCards.ArcaneExplosion).AssertOk();
+        game.Play(TestCards.Shockwave).AssertOk();
 
         Assert.Equal(hand + 1, game.P2().Hand.Count);
         Assert.Contains(game.Log, e => e is EffectTriggered { Kind: "deathrattle" });
@@ -21,11 +21,11 @@ public class TriggerTests
     public void SilencedDeathrattle_DoesNothing()
     {
         var game = TestGame.Start();
-        var hoarder = game.PutOnBoard(game.P2(), TestCards.LootHoarder);
+        var hoarder = game.PutOnBoard(game.P2(), TestCards.Scavenger);
         game.Silence(hoarder);
         var hand = game.P2().Hand.Count;
 
-        game.Play(TestCards.ArcaneExplosion).AssertOk();
+        game.Play(TestCards.Shockwave).AssertOk();
 
         Assert.Equal(hand, game.P2().Hand.Count);
     }
@@ -34,16 +34,16 @@ public class TriggerTests
     public void DeathrattleSummon_TakesTheDeadMinionsPlace()
     {
         var game = TestGame.Start();
-        var left = game.PutOnBoard(game.P2(), TestCards.Wisp);
-        var golem = game.PutOnBoard(game.P2(), TestCards.HarvestGolem);
-        var right = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var left = game.PutOnBoard(game.P2(), TestCards.Mote);
+        var golem = game.PutOnBoard(game.P2(), TestCards.ScrapGolem);
+        var right = game.PutOnBoard(game.P2(), TestCards.Mote);
 
-        game.Play(TestCards.Assassinate, golem).AssertOk();
+        game.Play(TestCards.Slay, golem).AssertOk();
 
         var board = game.P2().Board;
         Assert.Equal(3, board.Count);
         Assert.Same(left, board[0]);
-        Assert.Equal(TestCards.DamagedGolem, board[1].Definition);
+        Assert.Equal(TestCards.BrokenGolem, board[1].Definition);
         Assert.Same(right, board[2]);
     }
 
@@ -52,10 +52,10 @@ public class TriggerTests
     {
         var game = TestGame.Start();
 
-        game.Play(TestCards.KnifeJuggler).AssertOk();
+        game.Play(TestCards.Juggler).AssertOk();
         Assert.Equal(30, game.P2().Hero.Health); // not for itself
 
-        game.Play(TestCards.Wisp).AssertOk();
+        game.Play(TestCards.Mote).AssertOk();
         Assert.Equal(29, game.P2().Hero.Health);
     }
 
@@ -63,11 +63,11 @@ public class TriggerTests
     public void KnifeJuggler_ResolvesAfterTheBattlecry()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.KnifeJuggler);
-        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        game.PutOnBoard(game.P1(), TestCards.Juggler);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Mote);
 
         // The archer's battlecry kills the Wisp first, so the knife can only hit the hero.
-        game.Play(TestCards.ElvenArcher, wisp).AssertOk();
+        game.Play(TestCards.Archer, wisp).AssertOk();
 
         Assert.Empty(game.P2().Board);
         Assert.Equal(29, game.P2().Hero.Health);
@@ -79,13 +79,13 @@ public class TriggerTests
         // Harvest Golem dies -> its deathrattle summons a Damaged Golem -> Knife Juggler throws a knife.
         var game = TestGame.Start();
         // Golem first, otherwise the Juggler would already throw a knife when the Golem is summoned.
-        var golem = game.PutOnBoard(game.P1(), TestCards.HarvestGolem);
-        game.PutOnBoard(game.P1(), TestCards.KnifeJuggler);
+        var golem = game.PutOnBoard(game.P1(), TestCards.ScrapGolem);
+        game.PutOnBoard(game.P1(), TestCards.Juggler);
 
-        game.Play(TestCards.Assassinate, golem).AssertFails(); // can't Assassinate your own minion
-        game.Play(TestCards.Fireball, golem).AssertOk();
+        game.Play(TestCards.Slay, golem).AssertFails(); // can't Assassinate your own minion
+        game.Play(TestCards.Blaze, golem).AssertOk();
 
-        Assert.Equal(TestCards.DamagedGolem, game.P1().Board[0].Definition); // takes the Golem's place
+        Assert.Equal(TestCards.BrokenGolem, game.P1().Board[0].Definition); // takes the Golem's place
         Assert.Equal(29, game.P2().Hero.Health);
     }
 
@@ -93,10 +93,10 @@ public class TriggerTests
     public void ManaWyrm_GrowsWhenYouCastASpell()
     {
         var game = TestGame.Start();
-        var wyrm = game.PutOnBoard(game.P1(), TestCards.ManaWyrm);
+        var wyrm = game.PutOnBoard(game.P1(), TestCards.SpellEater);
 
-        game.Play(TestCards.ArcaneIntellect).AssertOk();
-        game.Play(TestCards.TheCoin).AssertOk();
+        game.Play(TestCards.Insight).AssertOk();
+        game.Play(TestCards.Coin).AssertOk();
 
         Assert.Equal(3, wyrm.Attack);
     }
@@ -105,9 +105,9 @@ public class TriggerTests
     public void ManaWyrm_IgnoresEnemySpells()
     {
         var game = TestGame.Start();
-        var wyrm = game.PutOnBoard(game.P2(), TestCards.ManaWyrm);
+        var wyrm = game.PutOnBoard(game.P2(), TestCards.SpellEater);
 
-        game.Play(TestCards.ArcaneIntellect).AssertOk();
+        game.Play(TestCards.Insight).AssertOk();
 
         Assert.Equal(1, wyrm.Attack);
     }
@@ -116,10 +116,10 @@ public class TriggerTests
     public void AcolyteOfPain_DrawsEvenWhenKilled()
     {
         var game = TestGame.Start();
-        var acolyte = game.PutOnBoard(game.P1(), TestCards.AcolyteOfPain);
+        var acolyte = game.PutOnBoard(game.P1(), TestCards.Sufferer);
         var hand = game.P1().Hand.Count;
 
-        game.Play(TestCards.Fireball, acolyte).AssertOk();
+        game.Play(TestCards.Blaze, acolyte).AssertOk();
 
         Assert.Empty(game.P1().Board);
         Assert.Equal(hand + 1, game.P1().Hand.Count);
@@ -129,11 +129,11 @@ public class TriggerTests
     public void Armorsmith_GainsArmorForEachDamagedFriendlyMinion()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.Armorsmith);
-        game.PutOnBoard(game.P1(), TestCards.Wisp);
-        game.PutOnBoard(game.P1(), TestCards.Wisp);
+        game.PutOnBoard(game.P1(), TestCards.Smith);
+        game.PutOnBoard(game.P1(), TestCards.Mote);
+        game.PutOnBoard(game.P1(), TestCards.Mote);
 
-        game.Play(TestCards.Hellfire).AssertOk();
+        game.Play(TestCards.Inferno).AssertOk();
 
         // Armorsmith and two Wisps took damage; the hero's own damage doesn't count.
         Assert.Equal(3, game.P1().Hero.Armor);
@@ -144,11 +144,11 @@ public class TriggerTests
     public void CultMaster_DrawsWhenAnotherFriendlyMinionDies()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P2(), TestCards.CultMaster);
-        game.PutOnBoard(game.P2(), TestCards.Wisp);
+        game.PutOnBoard(game.P2(), TestCards.Mourner);
+        game.PutOnBoard(game.P2(), TestCards.Mote);
         var hand = game.P2().Hand.Count;
 
-        game.Play(TestCards.ArcaneExplosion).AssertOk();
+        game.Play(TestCards.Shockwave).AssertOk();
 
         Assert.Equal(hand + 1, game.P2().Hand.Count);
     }
@@ -157,11 +157,11 @@ public class TriggerTests
     public void CultMaster_DoesNotDrawWhenDyingAtTheSameTime()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P2(), TestCards.CultMaster);
-        game.PutOnBoard(game.P2(), TestCards.Wisp);
+        game.PutOnBoard(game.P2(), TestCards.Mourner);
+        game.PutOnBoard(game.P2(), TestCards.Mote);
         var hand = game.P2().Hand.Count;
 
-        game.Play(TestCards.Hellfire).AssertOk();
+        game.Play(TestCards.Inferno).AssertOk();
 
         Assert.Empty(game.P2().Board);
         Assert.Equal(hand, game.P2().Hand.Count);
@@ -171,8 +171,8 @@ public class TriggerTests
     public void HealingTotem_HealsAtEndOfTurn()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.HealingTotem);
-        var yeti = game.PutOnBoard(game.P1(), TestCards.ChillwindYeti);
+        game.PutOnBoard(game.P1(), TestCards.MendingTotem);
+        var yeti = game.PutOnBoard(game.P1(), TestCards.Brute);
         game.DealDamage(null, yeti, 3);
 
         game.EndTurn();
@@ -189,19 +189,19 @@ public class TriggerTests
     public void RaidLeader_BuffsOtherFriendlyMinionsWhileAlive()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
-        var leader = game.PutOnBoard(game.P1(), TestCards.RaidLeader);
-        var enemy = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Mote);
+        var leader = game.PutOnBoard(game.P1(), TestCards.Captain);
+        var enemy = game.PutOnBoard(game.P2(), TestCards.Mote);
 
         Assert.Equal(2, wisp.Attack);
         Assert.Equal(2, leader.Attack);
         Assert.Equal(1, enemy.Attack);
 
         // A minion summoned later gets the bonus too.
-        game.Play(TestCards.MurlocRaider).AssertOk();
+        game.Play(TestCards.Footman).AssertOk();
         Assert.Equal(3, game.P1().Board[^1].Attack);
 
-        game.Play(TestCards.Fireball, leader).AssertOk();
+        game.Play(TestCards.Blaze, leader).AssertOk();
         Assert.Equal(1, wisp.Attack);
     }
 
@@ -209,11 +209,11 @@ public class TriggerTests
     public void DireWolfAlpha_BuffsOnlyAdjacentMinions()
     {
         var game = TestGame.Start();
-        var a = game.PutOnBoard(game.P1(), TestCards.Wisp);
-        game.PutOnBoard(game.P1(), TestCards.DireWolfAlpha);
-        var b = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var a = game.PutOnBoard(game.P1(), TestCards.Mote);
+        game.PutOnBoard(game.P1(), TestCards.PackLeader);
+        var b = game.PutOnBoard(game.P1(), TestCards.Mote);
 
-        game.Play(TestCards.Wisp, position: 0).AssertOk();
+        game.Play(TestCards.Mote, position: 0).AssertOk();
         var c = game.P1().Board[0];
 
         Assert.Equal(1, c.Attack);
@@ -230,14 +230,14 @@ public class TriggerTests
             """);
         var game = TestGame.Start(cards: cards);
         var banner = game.PutOnBoard(game.P1(), cards.Get("T_BANNER"));
-        var damaged = game.PutOnBoard(game.P1(), TestCards.Wisp);
-        var healthy = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var damaged = game.PutOnBoard(game.P1(), TestCards.Mote);
+        var healthy = game.PutOnBoard(game.P1(), TestCards.Mote);
         game.DealDamage(null, damaged, 2);
 
         Assert.Equal(1, damaged.Health);
         Assert.Equal(3, healthy.Health);
 
-        game.Play(TestCards.Fireball, banner).AssertOk();
+        game.Play(TestCards.Blaze, banner).AssertOk();
 
         Assert.Equal(1, damaged.Health);
         Assert.Equal(1, healthy.Health);
@@ -248,9 +248,9 @@ public class TriggerTests
     public void SpellDamage_BoostsSpells()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.KoboldGeomancer);
+        game.PutOnBoard(game.P1(), TestCards.Apprentice);
 
-        game.Play(TestCards.Fireball, game.P2().Hero).AssertOk();
+        game.Play(TestCards.Blaze, game.P2().Hero).AssertOk();
 
         Assert.Equal(23, game.P2().Hero.Health);
     }
@@ -259,9 +259,9 @@ public class TriggerTests
     public void SpellDamage_AddsArcaneMissiles()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.KoboldGeomancer);
+        game.PutOnBoard(game.P1(), TestCards.Apprentice);
 
-        game.Play(TestCards.ArcaneMissiles).AssertOk();
+        game.Play(TestCards.Missiles).AssertOk();
 
         Assert.Equal(26, game.P2().Hero.Health);
     }
@@ -270,11 +270,11 @@ public class TriggerTests
     public void SpellDamage_DoesNotBoostHeroPowersOrMinions()
     {
         var game = TestGame.Start();
-        game.PutOnBoard(game.P1(), TestCards.KoboldGeomancer);
+        game.PutOnBoard(game.P1(), TestCards.Apprentice);
         game.P1().SetMana(3);
 
         game.UseHeroPower(game.P2().Hero.Id).AssertOk();
-        game.Play(TestCards.ElvenArcher, game.P2().Hero).AssertOk();
+        game.Play(TestCards.Archer, game.P2().Hero).AssertOk();
 
         Assert.Equal(28, game.P2().Hero.Health);
     }
@@ -283,10 +283,10 @@ public class TriggerTests
     public void SpellDamage_IsRemovedBySilence()
     {
         var game = TestGame.Start();
-        var geomancer = game.PutOnBoard(game.P1(), TestCards.KoboldGeomancer);
+        var geomancer = game.PutOnBoard(game.P1(), TestCards.Apprentice);
         game.Silence(geomancer);
 
-        game.Play(TestCards.Fireball, game.P2().Hero).AssertOk();
+        game.Play(TestCards.Blaze, game.P2().Hero).AssertOk();
 
         Assert.Equal(24, game.P2().Hero.Health);
     }
@@ -304,6 +304,6 @@ public class TriggerTests
         var game = TestGame.Start(cards: cards);
         game.PutOnBoard(game.P2(), cards.Get("T_LOOP"));
 
-        Assert.Throws<InvalidOperationException>(() => game.Play(TestCards.ArcaneExplosion));
+        Assert.Throws<InvalidOperationException>(() => game.Play(TestCards.Shockwave));
     }
 }

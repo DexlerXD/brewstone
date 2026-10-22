@@ -65,6 +65,11 @@ public enum Keyword
 
     /// <summary>Freezes any character damaged by this.</summary>
     Freeze = 1 << 7,
+
+    CantAttack = 1 << 8,
+
+    /// <summary>Can't be targeted by spells or Hero Powers (Faerie Dragon).</summary>
+    Elusive = 1 << 9,
 }
 
 /// <summary>
@@ -98,7 +103,11 @@ public enum Selector
 
     FriendlyHero,
     EnemyHero,
+    BothHeroes,
     AllCharacters,
+
+    /// <summary>Every character except the source (Baron Geddon, Mad Bomber).</summary>
+    AllOtherCharacters,
     AllMinions,
     AllOtherMinions,
     EnemyCharacters,
@@ -141,6 +150,18 @@ public enum TriggerEvent
     AfterSpellCast,
 
     DamageTaken,
+
+    /// <summary>A character is about to attack (subject: the attacker).</summary>
+    Attack,
+
+    /// <summary>After combat damage (subject: the attacker).</summary>
+    AfterAttack,
+
+    /// <summary>A character was healed.</summary>
+    Healed,
+
+    /// <summary>A card was played from hand, before it resolves (subject: the card).</summary>
+    CardPlayed,
 }
 
 /// <summary>

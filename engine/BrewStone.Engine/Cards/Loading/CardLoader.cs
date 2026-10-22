@@ -3,13 +3,24 @@ using BrewStone.Engine.Cards.Effects;
 
 namespace BrewStone.Engine.Cards.Loading;
 
+/// <summary>Which kind of card file is being loaded.</summary>
+internal enum CardFileKind
+{
+    /// <summary>Complete cards: what's printed and what they do.</summary>
+    Full,
+
+    /// <summary>Only what cards do; stats and text come from data files ("behaviourOnly": true).</summary>
+    BehaviourOnly,
+
+    /// <summary>Only what's printed (imported from HearthstoneJSON).</summary>
+    Data,
+}
+
 /// <summary>
 /// Turns card JSON into <see cref="CardDefinition"/>s. Collects every error
 /// instead of stopping at the first one, so a broken file reports everything at once.
 ///
 /// File format: { "set": "CORE", "cards": [ { ...card... }, ... ] }.
-/// Data files (e.g. imported from HearthstoneJSON) use the same format but may
-/// only contain what's printed on cards, never behaviour.
 /// See docs/cards.md for the full description.
 /// </summary>
 internal sealed class CardLoader
@@ -19,6 +30,24 @@ internal sealed class CardLoader
         AllowTrailingCommas = true,
         CommentHandling = JsonCommentHandling.Skip,
     };
+
+    private static readonly string[] BehaviourFields =
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower" };
+
+    private static readonly string[] DataFields =
+        { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes" };
+
+    public static readonly string[] KnownActions =
+    {
+        "damage", "splitDamage", "heal", "destroy", "buff", "giveKeywords", "freeze", "silence",
+        "draw", "discard", "gainMana", "gainArmor", "gainManaCrystals", "summon", "summonRandom", "summonCopy",
+        "summonRemembered", "recruit", "addToHand", "addRandomToHand", "copyToHand", "shuffleIntoDeck",
+        "transform", "returnToHand",
+        "equipWeapon", "destroyWeapon", "buffWeapon", "script",
+    };
+
+    private static readonly string[] SimpleConditions =
+        { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged" };
 
     private readonly List<string> _errors;
 
@@ -51,6 +80,11 @@ internal sealed class CardLoader
 
             var set = file.String("set") ?? "";
             file.String("source"); // free-form description, e.g. "HearthstoneJSON 22611 ruRU"
+            var behaviourOnly = file.Bool("behaviourOnly");
+            if (behaviourOnly && dataOnly)
+                file.Error("a data file can't be 'behaviourOnly'");
+
+            var kind = dataOnly ? CardFileKind.Data : behaviourOnly ? CardFileKind.BehaviourOnly : CardFileKind.Full;
             var cardsElement = file.Raw("cards");
 
             if (cardsElement is not { ValueKind: JsonValueKind.Array } list)
@@ -63,7 +97,7 @@ internal sealed class CardLoader
                 foreach (var element in list.EnumerateArray())
                 {
                     var fields = new JsonFields(element, $"{sourceName}: {Label(element, index++)}", _errors);
-                    if (ParseCard(fields, set, dataOnly) is { } card)
+                    if (ParseCard(fields, set, kind) is { } card)
                         cards.Add(card);
                 }
             }
@@ -83,31 +117,47 @@ internal sealed class CardLoader
         return card.TryGetProperty("name", out var name) ? $"{id} ({name})" : id.ToString();
     }
 
-    private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower" };
+    #region Cards
 
-    private CardDefinition? ParseCard(JsonFields f, string set, bool dataOnly)
+    private CardDefinition? ParseCard(JsonFields f, string set, CardFileKind kind)
     {
         var errorsBefore = _errors.Count;
+        var behaviourOnly = kind == CardFileKind.BehaviourOnly;
 
         var id = f.String("id", required: true);
-        var name = f.String("name", required: true);
+        var name = f.String("name", required: !behaviourOnly);
         var type = f.EnumOrNull<CardType>("type", required: true);
 
         var isMinion = type == CardType.Minion;
         var isWeapon = type == CardType.Weapon;
         var isSpellLike = type is CardType.Spell or CardType.HeroPower;
 
-        var target = f.Enum("target", TargetType.None);
+        var (target, targetFilter) = ParseTarget(f);
         var onPlay = isSpellLike ? Effects(f, "effects") : Effects(f, "battlecry");
         var deathrattle = Effects(f, "deathrattle");
         var triggers = f.Objects("triggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
         var auras = f.Objects("auras").Select(ParseAura).OfType<AuraSpec>().ToList();
 
+        if (kind == CardFileKind.Data)
+        {
+            foreach (var field in BehaviourFields.Where(f.Has))
+                f.Error($"'{field}' is behaviour; data files may only contain what's printed on the card");
+        }
+        else if (f.Has("vanilla"))
+        {
+            f.Error("'vanilla' is only used in data files");
+        }
+
+        if (behaviourOnly)
+        {
+            foreach (var field in DataFields.Where(f.Has))
+                f.Error($"'{field}' comes from imported card data; behaviour files only describe what the card does");
+        }
+
         var card = new CardDefinition
         {
             Id = id ?? "",
-            Name = name ?? "",
+            Name = name ?? id ?? "",
             Type = type ?? CardType.Spell,
             DbfId = f.IntOrNull("dbfId"),
             Set = f.String("set") ?? set,
@@ -124,23 +174,17 @@ internal sealed class CardLoader
             Text = f.String("text") ?? "",
             Collectible = f.Bool("collectible", true),
             Target = target,
+            TargetFilter = targetFilter,
             OnPlay = onPlay,
             Deathrattle = deathrattle,
             Triggers = triggers,
             Auras = auras,
             HeroPowerId = f.String("heroPower"),
-            IsVanilla = f.Bool("vanilla") && dataOnly,
+            IsVanilla = f.Bool("vanilla") && kind == CardFileKind.Data,
+            IsBehaviourOnly = behaviourOnly,
+            IgnoreDataKeywords = f.Bool("ignoreDataKeywords"),
+            IsImplemented = !behaviourOnly,
         };
-
-        if (dataOnly)
-        {
-            foreach (var field in BehaviourFields.Where(f.Has))
-                f.Error($"'{field}' is behaviour; data files may only contain what's printed on the card");
-        }
-        else if (f.Has("vanilla"))
-        {
-            f.Error("'vanilla' is only used in data files");
-        }
 
         // Fields that only make sense for some card types.
         if (!isSpellLike && f.Has("effects"))
@@ -154,26 +198,38 @@ internal sealed class CardLoader
         if (!isMinion && !isWeapon && f.Has("triggers"))
             f.Error("only minions and weapons can have 'triggers'");
 
-        if (type == CardType.Minion && card.Health <= 0)
-            f.Error("a minion needs 'health' above 0");
-        if (type == CardType.Weapon && card.Durability <= 0)
-            f.Error("a weapon needs 'durability' above 0");
-        if (type == CardType.Hero)
+        if (!behaviourOnly)
         {
-            if (card.Health <= 0)
+            if (type == CardType.Minion && card.Health <= 0)
+                f.Error("a minion needs 'health' above 0");
+            if (type == CardType.Weapon && card.Durability <= 0)
+                f.Error("a weapon needs 'durability' above 0");
+            if (type == CardType.Hero && card.Health <= 0)
                 f.Error("a hero needs 'health' above 0");
-            if (card.HeroPowerId is null && !dataOnly)
-                f.Error("a hero needs a 'heroPower'");
         }
-        else if (card.HeroPowerId is not null)
-        {
+
+        if (type == CardType.Hero && card.HeroPowerId is null && kind == CardFileKind.Full)
+            f.Error("a hero needs a 'heroPower'");
+        if (type != CardType.Hero && card.HeroPowerId is not null)
             f.Error("only heroes have a 'heroPower'");
-        }
 
         ValidateTargets(f, card);
         f.CheckUnknownFields();
 
         return _errors.Count == errorsBefore ? card : null;
+    }
+
+    /// <summary>"target": "anyMinion" or "target": { "type": "anyMinion", "where": { "race": "murloc" } }</summary>
+    private (TargetType Type, Filter? Filter) ParseTarget(JsonFields f)
+    {
+        if (f.KindOf("target") != JsonValueKind.Object)
+            return (f.Enum("target", TargetType.None), null);
+
+        var target = f.Child("target");
+        var type = target.EnumOrNull<TargetType>("type", required: true) ?? TargetType.None;
+        var filter = target.Has("where") ? ParseFilter(target.Child("where")) : null;
+        target.CheckUnknownFields();
+        return (type, filter);
     }
 
     private void ValidateTargets(JsonFields f, CardDefinition card)
@@ -189,7 +245,9 @@ internal sealed class CardLoader
             .Concat(card.Triggers.SelectMany(t => t.Effects));
         if (noChosenTarget.Any(UsesTarget))
             f.Error("deathrattles and triggers have no chosen target; use a selector like 'randomEnemyMinion' instead of 'target'");
-        if (card.Auras.Any(a => a.To is Selector.Target or Selector.EventSubject || a.To.ToString().StartsWith("Random")))
+        if (card.Auras.Any(a => a.To.From is Selector.Target or Selector.EventSubject
+                                || a.To.Random is not null
+                                || a.To.From.ToString().StartsWith("Random")))
             f.Error("auras can't use 'target', 'eventSubject' or random selectors");
 
         var outsideTriggers = card.OnPlay.Concat(card.Deathrattle);
@@ -200,14 +258,16 @@ internal sealed class CardLoader
     private static bool UsesTarget(EffectSpec effect) =>
         effect.UsedSelectors.Contains(Selector.Target) || effect.If?.UsesTarget == true;
 
-    private IReadOnlyList<EffectSpec> Effects(JsonFields f, string name) =>
-        f.Objects(name).Select(ParseEffect).OfType<EffectSpec>().ToList();
+    #endregion
+
+    #region Triggers and auras
 
     private TriggerSpec? ParseTrigger(JsonFields f)
     {
         var errorsBefore = _errors.Count;
         var on = f.EnumOrNull<TriggerEvent>("on", required: true);
         var scope = f.Enum("scope", TriggerScope.Friendly);
+        var where = f.Has("where") ? ParseFilter(f.Child("where")) : null;
         var effects = Effects(f, "effects");
         if (effects.Count == 0 && !f.Has("effects"))
             f.Error("missing required field 'effects'");
@@ -215,22 +275,39 @@ internal sealed class CardLoader
 
         return on is null || _errors.Count != errorsBefore
             ? null
-            : new TriggerSpec { Event = on.Value, Scope = scope, Effects = effects };
+            : new TriggerSpec { Event = on.Value, Scope = scope, Where = where, Effects = effects };
     }
 
     private AuraSpec? ParseAura(JsonFields f)
     {
-        var to = f.EnumOrNull<Selector>("to", required: true);
-        var aura = new AuraSpec { Attack = f.Int("attack"), Health = f.Int("health"), To = to ?? Selector.Self };
+        var errorsBefore = _errors.Count;
+        if (!f.Has("to"))
+            f.Error("missing required field 'to'");
+
+        var aura = new AuraSpec
+        {
+            Attack = f.Int("attack"),
+            Health = f.Int("health"),
+            Keywords = f.Keywords("keywords"),
+            To = ParseSelector(f, "to", Selector.Self),
+            While = f.Has("while") ? ParseConditionValue(f, "while") : null,
+        };
         f.CheckUnknownFields();
-        return to is null ? null : aura;
+        return _errors.Count == errorsBefore ? aura : null;
     }
+
+    #endregion
+
+    #region Effects
+
+    private IReadOnlyList<EffectSpec> Effects(JsonFields f, string name) =>
+        f.Objects(name).Select(ParseEffect).OfType<EffectSpec>().ToList();
 
     private EffectSpec? ParseEffect(JsonFields f)
     {
         var errorsBefore = _errors.Count;
         var action = f.String("do", required: true);
-        var condition = ParseCondition(f);
+        var condition = f.Has("if") ? ParseConditionValue(f, "if") : null;
 
         EffectSpec? effect = action switch
         {
@@ -239,11 +316,13 @@ internal sealed class CardLoader
             "splitDamage" => new SplitDamageEffect
             {
                 Amount = f.Int("amount", required: true),
-                Among = f.Enum("among", Selector.EnemyCharacters),
+                Among = ParseSelector(f, "among", Selector.EnemyCharacters),
                 If = condition,
             },
             "heal" => new HealEffect { Amount = f.Int("amount", required: true), To = To(f), If = condition },
-            "destroy" => new DestroyEffect { To = To(f), If = condition },
+            "destroy" => new DestroyEffect { To = To(f), Remember = f.Bool("remember"), If = condition },
+            "summonRemembered" => new SummonRememberedEffect { Count = f.Int("count", 1), If = condition },
+            "recruit" => new RecruitEffect { Where = Where(f), Count = f.Int("count", 1), If = condition },
             "buff" => new BuffEffect
             {
                 Attack = f.Int("attack"),
@@ -255,10 +334,23 @@ internal sealed class CardLoader
             "giveKeywords" => new GiveKeywordsEffect { Keywords = f.Keywords("keywords"), To = To(f), If = condition },
             "freeze" => new FreezeEffect { To = To(f), If = condition },
             "silence" => new SilenceEffect { To = To(f), If = condition },
-            "draw" => new DrawEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
+            "draw" => new DrawEffect
+            {
+                Count = f.Int("count", 1),
+                Player = PlayerOf(f),
+                Where = Where(f),
+                If = condition,
+            },
             "discard" => new DiscardEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "gainMana" => new GainManaEffect { Amount = f.Int("amount", required: true), Player = PlayerOf(f), If = condition },
             "gainArmor" => new GainArmorEffect { Amount = f.Int("amount", required: true), Player = PlayerOf(f), If = condition },
+            "gainManaCrystals" => new GainManaCrystalsEffect
+            {
+                Amount = f.Int("amount", 1),
+                Empty = f.Bool("empty"),
+                Player = PlayerOf(f),
+                If = condition,
+            },
             "summon" => new SummonEffect
             {
                 CardId = f.String("card", required: true) ?? "",
@@ -266,6 +358,14 @@ internal sealed class CardLoader
                 Player = PlayerOf(f),
                 If = condition,
             },
+            "summonRandom" => new SummonRandomEffect
+            {
+                Where = Where(f),
+                Count = f.Int("count", 1),
+                Player = PlayerOf(f),
+                If = condition,
+            },
+            "summonCopy" => new SummonCopyEffect { To = ParseSelector(f, "to", Selector.Self), Count = f.Int("count", 1), If = condition },
             "addToHand" => new AddToHandEffect
             {
                 CardId = f.String("card", required: true) ?? "",
@@ -273,7 +373,32 @@ internal sealed class CardLoader
                 Player = PlayerOf(f),
                 If = condition,
             },
+            "addRandomToHand" => new AddRandomToHandEffect
+            {
+                Where = Where(f),
+                Count = f.Int("count", 1),
+                Player = PlayerOf(f),
+                If = condition,
+            },
+            "copyToHand" => new CopyToHandEffect { To = To(f), Player = PlayerOf(f), If = condition },
+            "shuffleIntoDeck" => new ShuffleIntoDeckEffect
+            {
+                CardId = f.String("card"),
+                Count = f.Int("count", 1),
+                Player = PlayerOf(f),
+                If = condition,
+            },
+            "transform" => new TransformEffect { CardId = f.String("card", required: true) ?? "", To = To(f), If = condition },
+            "returnToHand" => new ReturnToHandEffect { To = To(f), If = condition },
             "equipWeapon" => new EquipWeaponEffect { CardId = f.String("card", required: true) ?? "", If = condition },
+            "destroyWeapon" => new DestroyWeaponEffect { Player = f.Enum("player", PlayerSelector.Enemy), If = condition },
+            "buffWeapon" => new BuffWeaponEffect
+            {
+                Attack = f.Int("attack"),
+                Durability = f.Int("durability"),
+                Player = PlayerOf(f),
+                If = condition,
+            },
             "script" => new ScriptEffect { Name = f.String("name", required: true) ?? "", If = condition },
             _ => UnknownAction(f, action),
         };
@@ -290,30 +415,135 @@ internal sealed class CardLoader
         return null;
     }
 
-    public static readonly string[] KnownActions =
-    {
-        "damage", "splitDamage", "heal", "destroy", "buff", "giveKeywords", "freeze", "silence",
-        "draw", "discard", "gainMana", "gainArmor", "summon", "addToHand", "equipWeapon", "script",
-    };
+    private SelectorSpec To(JsonFields f) => ParseSelector(f, "to", Selector.Target);
 
-    private static Selector To(JsonFields f) => f.Enum("to", Selector.Target);
+    private Filter? Where(JsonFields f) => f.Has("where") ? ParseFilter(f.Child("where")) : null;
 
     private static PlayerSelector PlayerOf(JsonFields f) => f.Enum("player", PlayerSelector.Friendly);
 
-    private static Condition? ParseCondition(JsonFields f)
+    /// <summary>"enemyMinions" or { "from": "enemyMinions", "where": { ... }, "random": 1 }</summary>
+    private SelectorSpec ParseSelector(JsonFields f, string name, Selector defaultSelector)
     {
-        var name = f.String("if");
-        return name switch
+        if (f.KindOf(name) != JsonValueKind.Object)
+            return f.Enum(name, defaultSelector);
+
+        var spec = f.Child(name);
+        var from = spec.EnumOrNull<Selector>("from", required: true) ?? defaultSelector;
+        var where = spec.Has("where") ? ParseFilter(spec.Child("where")) : null;
+        int? random = spec.Has("random") ? spec.Int("random") : null;
+        spec.CheckUnknownFields();
+        return new SelectorSpec { From = from, Where = where, Random = random };
+    }
+
+    #endregion
+
+    #region Filters and conditions
+
+    private static Filter ParseFilter(JsonFields f)
+    {
+        var filter = ReadFilter(f);
+        f.CheckUnknownFields();
+        return filter;
+    }
+
+    /// <summary>Reads filter fields without checking for unknown ones (conditions add their own fields).</summary>
+    private static Filter ReadFilter(JsonFields f)
+    {
+        int? Optional(string name) => f.Has(name) ? f.Int(name) : null;
+
+        return new Filter
         {
-            null => null,
-            "targetDied" => new TargetDiedCondition(),
-            _ => ReportUnknownCondition(f, name),
+            Race = f.EnumOrNull<Race>("race"),
+            NotRace = f.EnumOrNull<Race>("notRace"),
+            Type = f.EnumOrNull<CardType>("type"),
+            Class = f.EnumOrNull<CardClass>("class"),
+            Rarity = f.EnumOrNull<Rarity>("rarity"),
+            Cost = Optional("cost"),
+            MinCost = Optional("minCost"),
+            MaxCost = Optional("maxCost"),
+            Attack = Optional("attack"),
+            MinAttack = Optional("minAttack"),
+            MaxAttack = Optional("maxAttack"),
+            MinHealth = Optional("minHealth"),
+            Keywords = f.Keywords("keywords"),
+            Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
+            HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
         };
     }
 
-    private static Condition? ReportUnknownCondition(JsonFields f, string name)
+    /// <summary>
+    /// A condition: a name ("targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn",
+    /// "isMyTurn", "damaged") or an object with one key: holding, control, enemyControls,
+    /// playedLastTurn, handSize, enemyHandSize, target, not.
+    /// </summary>
+    private Condition? ParseConditionValue(JsonFields parent, string name)
     {
-        f.Error($"unknown condition '{name}'. Known conditions: targetDied");
+        if (parent.KindOf(name) == JsonValueKind.String)
+        {
+            var text = parent.String(name)!;
+            return text switch
+            {
+                "targetDied" => new TargetDiedCondition(),
+                "hasWeapon" => new HasWeaponCondition(),
+                "enemyHasWeapon" => new HasWeaponCondition { Player = PlayerSelector.Enemy },
+                "isEnemyTurn" => new TurnCondition { EnemyTurn = true },
+                "isMyTurn" => new TurnCondition { EnemyTurn = false },
+                "damaged" => new SelfDamagedCondition(),
+                _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
+                                            + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, target, not"),
+            };
+        }
+
+        var f = parent.Child(name);
+        var keys = f.FieldNames.ToList();
+        if (keys.Count != 1)
+            return ConditionError(f, "a condition object needs exactly one key, e.g. { \"holding\": { \"race\": \"dragon\" } }");
+
+        var key = keys[0];
+        Condition? condition = key switch
+        {
+            "holding" => new HoldingCondition { Filter = ParseFilter(f.Child(key)) },
+            "playedLastTurn" => new PlayedLastTurnCondition { Filter = ParseFilter(f.Child(key)) },
+            "target" => new TargetMatchesCondition { Filter = ParseFilter(f.Child(key)) },
+            "control" or "enemyControls" => ParseControl(f.Child(key), key == "enemyControls"),
+            "handSize" or "enemyHandSize" => ParseHandSize(f.Child(key), key == "enemyHandSize"),
+            "not" => ParseConditionValue(f, key) is { } inner ? new NotCondition { Inner = inner } : null,
+            _ => ConditionError(f, $"unknown condition '{key}'"),
+        };
+
+        if (condition is not null)
+            f.CheckUnknownFields();
+        return condition;
+    }
+
+    private static Condition ParseControl(JsonFields f, bool enemy)
+    {
+        var min = f.Int("min", 1);
+        var other = f.Bool("other");
+        var filter = ReadFilter(f);
+        f.CheckUnknownFields();
+        return new ControlCondition
+        {
+            Filter = filter,
+            Min = min,
+            Other = other,
+            Player = enemy ? PlayerSelector.Enemy : PlayerSelector.Friendly,
+        };
+    }
+
+    private static Condition ParseHandSize(JsonFields f, bool enemy)
+    {
+        int? min = f.Has("min") ? f.Int("min") : null;
+        int? max = f.Has("max") ? f.Int("max") : null;
+        f.CheckUnknownFields();
+        return new HandSizeCondition { Min = min, Max = max, Player = enemy ? PlayerSelector.Enemy : PlayerSelector.Friendly };
+    }
+
+    private static Condition? ConditionError(JsonFields f, string message)
+    {
+        f.Error(message);
         return null;
     }
+
+    #endregion
 }

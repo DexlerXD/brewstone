@@ -4,6 +4,31 @@ namespace BrewStone.Engine.Cards.Effects;
 
 internal static class Selectors
 {
+    /// <summary>Resolves a selector with its optional filter and random pick.</summary>
+    public static IReadOnlyList<Character> Resolve(SelectorSpec spec, EffectContext ctx)
+    {
+        IEnumerable<Character> result = Resolve(spec.From, ctx);
+
+        if (spec.Where is { } filter)
+            result = result.Where(filter.Matches);
+
+        if (spec.Random is { } count)
+        {
+            var alive = result.Where(c => !c.IsMortallyWounded).ToList();
+            var picked = new List<Character>(count);
+            for (var i = 0; i < count && alive.Count > 0; i++)
+            {
+                var choice = ctx.Game.Rng.Pick(alive);
+                alive.Remove(choice);
+                picked.Add(choice);
+            }
+
+            return picked;
+        }
+
+        return result as IReadOnlyList<Character> ?? result.ToList();
+    }
+
     /// <summary>
     /// Characters a selector points to right now. Area effects include characters
     /// that are already mortally wounded (like in Hearthstone), random picks don't.
@@ -24,7 +49,9 @@ internal static class Selectors
                 : Array.Empty<Character>(),
             Selector.FriendlyHero => new Character[] { me.Hero },
             Selector.EnemyHero => new Character[] { enemy.Hero },
+            Selector.BothHeroes => new Character[] { me.Hero, enemy.Hero },
             Selector.AllCharacters => game.AllCharacters.ToList(),
+            Selector.AllOtherCharacters => game.AllCharacters.Where(c => c != (self ?? me.Hero)).ToList(),
             Selector.AllMinions => game.AllMinions.ToList<Character>(),
             Selector.AllOtherMinions => game.AllMinions.Where(m => m != self).ToList<Character>(),
             Selector.EnemyCharacters => enemy.Characters.ToList(),

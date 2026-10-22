@@ -1,0 +1,24 @@
+// Basic set (CORE): behaviour only. Vanilla cards need no entry, they work from the data alone.
+{
+  "behaviourOnly": true,
+  "cards": [
+    {"id": "CS2_189", "name": "Elven Archer", "type": "minion", "target": "anyCharacter", "battlecry": [{"do": "damage", "amount": 1, "to": "target"}]},
+    {"id": "EX1_011", "name": "Voodoo Doctor", "type": "minion", "target": "anyCharacter", "battlecry": [{"do": "heal", "amount": 2, "to": "target"}]},
+    {"id": "CS2_122", "name": "Raid Leader", "type": "minion", "auras": [{"attack": 1, "to": "otherFriendlyMinions"}]},
+    {"id": "EX1_019", "name": "Shattered Sun Cleric", "type": "minion", "target": "friendlyMinion", "battlecry": [{"do": "buff", "attack": 1, "health": 1, "to": "target"}]},
+    {"id": "EX1_277", "name": "Arcane Missiles", "type": "spell", "effects": [{"do": "splitDamage", "amount": 3, "among": "enemyCharacters"}]},
+    {"id": "CS2_025", "name": "Arcane Explosion", "type": "spell", "effects": [{"do": "damage", "amount": 1, "to": "enemyMinions"}]},
+    {"id": "CS2_024", "name": "Frostbolt", "type": "spell", "target": "anyCharacter", "effects": [{"do": "damage", "amount": 3, "to": "target"}, {"do": "freeze", "to": "target"}]},
+    {"id": "CS2_023", "name": "Arcane Intellect", "type": "spell", "effects": [{"do": "draw", "count": 2}]},
+    {"id": "CS2_026", "name": "Frost Nova", "type": "spell", "effects": [{"do": "freeze", "to": "enemyMinions"}]},
+    {"id": "CS2_029", "name": "Fireball", "type": "spell", "target": "anyCharacter", "effects": [{"do": "damage", "amount": 6, "to": "target"}]},
+    {"id": "CS2_033", "name": "Water Elemental", "type": "minion", "keywords": ["freeze"]},
+    {"id": "CS2_032", "name": "Flamestrike", "type": "spell", "effects": [{"do": "damage", "amount": 4, "to": "enemyMinions"}]},
+    {"id": "EX1_302", "name": "Mortal Coil", "type": "spell", "target": "anyMinion", "effects": [{"do": "damage", "amount": 1, "to": "target"}, {"do": "draw", "if": "targetDied"}]},
+    {"id": "EX1_306", "name": "Succubus", "type": "minion", "battlecry": [{"do": "discard"}]},
+    {"id": "CS2_062", "name": "Hellfire", "type": "spell", "effects": [{"do": "damage", "amount": 3, "to": "allCharacters"}]},
+    {"id": "CS2_092", "name": "Blessing of Kings", "type": "spell", "target": "anyMinion", "effects": [{"do": "buff", "attack": 4, "health": 4, "to": "target"}]},
+    {"id": "CS2_076", "name": "Assassinate", "type": "spell", "target": "enemyMinion", "effects": [{"do": "destroy", "to": "target"}]},
+    {"id": "EX1_606", "name": "Shield Block", "type": "spell", "effects": [{"do": "gainArmor", "amount": 5}, {"do": "draw"}]}
+  ]
+}

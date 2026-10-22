@@ -31,6 +31,18 @@ internal sealed class JsonFields
 
     public bool Has(string name) => IsValid && _element.TryGetProperty(name, out _);
 
+    /// <summary>What kind of value a field has, without marking it as read.</summary>
+    public JsonValueKind KindOf(string name) =>
+        IsValid && _element.TryGetProperty(name, out var value) ? value.ValueKind : JsonValueKind.Undefined;
+
+    /// <summary>Fields of a nested object (marks it as read).</summary>
+    public JsonFields Child(string name) =>
+        new(Get(name) ?? default, $"{Path}: {name}", _errors);
+
+    /// <summary>Names of the fields present in the object.</summary>
+    public IEnumerable<string> FieldNames =>
+        IsValid ? _element.EnumerateObject().Select(p => p.Name) : Enumerable.Empty<string>();
+
     /// <summary>The raw value of a field (marks it as read).</summary>
     public JsonElement? Raw(string name) => Get(name);
 

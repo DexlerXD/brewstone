@@ -1,3 +1,4 @@
+using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
@@ -51,6 +52,7 @@ public sealed partial class Game
             RemoveStealth(stealthed);
 
         Fire(TriggerEvent.DamageTaken, target);
+        RefreshAuras(); // Enrage
         return amount;
     }
 
@@ -63,6 +65,8 @@ public sealed partial class Game
 
         target.Damage -= healed;
         Raise(new Healed(source?.Id, target.Id, healed));
+        Fire(TriggerEvent.Healed, target);
+        RefreshAuras();
         return healed;
     }
 
@@ -238,7 +242,137 @@ public sealed partial class Game
 
     #endregion
 
+    /// <summary>Replaces a minion with a new one (no deathrattle, buffs are lost).</summary>
+    public Minion Transform(Minion minion, CardDefinition into)
+    {
+        var player = minion.Controller;
+        var position = player.Board.IndexOf(minion);
+        var card = Register(new Card(NextId(), into, player));
+        var replacement = Register(new Minion(card.Id, player, into, _nextPlayOrder++));
+        replacement.IsSummoningSick = minion.IsSummoningSick;
+
+        player.Board[position] = replacement;
+        Raise(new MinionTransformed(player.Index, minion.Id, replacement.Id, into.Id));
+        RefreshAuras();
+        return replacement;
+    }
+
+    /// <summary>Returns a minion to its owner's hand as a fresh card (destroyed if the hand is full).</summary>
+    public void ReturnToHand(Minion minion)
+    {
+        var player = minion.Controller;
+        if (!player.Board.Remove(minion))
+            return;
+
+        Raise(new MinionReturnedToHand(player.Index, minion.Id, minion.Definition.Id));
+        AddToHand(player, minion.Definition);
+        RefreshAuras();
+    }
+
+    /// <summary>Summons an exact copy of a minion (buffs, damage, keywords) next to it.</summary>
+    public Minion? SummonCopy(Minion original, int? position = null)
+    {
+        var player = original.Controller;
+        var index = player.Board.IndexOf(original);
+        var copy = Summon(player, original.Definition, position ?? (index >= 0 ? index + 1 : null));
+        if (copy is null)
+            return null;
+
+        copy.BuffAttack = original.BuffAttack;
+        copy.BuffHealth = original.BuffHealth;
+        copy.Damage = original.Damage;
+        copy.Keywords = original.Keywords;
+        copy.IsSilenced = original.IsSilenced;
+        RefreshAuras();
+        return copy;
+    }
+
+    /// <summary>
+    /// Collectible, implemented cards matching the filter (and the game's format, if any),
+    /// sorted by id so the same seed always picks the same card.
+    /// </summary>
+    public IReadOnlyList<CardDefinition> RandomCardPool(Filter? filter) =>
+        Cards.All
+            .Where(Decks.DeckRules.IsDeckable)
+            .Where(c => c.IsImplemented)
+            .Where(c => Format is null || Format.Allows(c))
+            .Where(c => filter is null || filter.Matches(c))
+            .OrderBy(c => c.Id, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>Draws a random card matching the filter from the deck. Nothing happens if there is none.</summary>
+    public Card? DrawMatching(Player player, Filter filter)
+    {
+        var matching = player.Deck.Where(c => filter.Matches(c.Definition)).ToList();
+        if (matching.Count == 0)
+            return null;
+
+        var card = Rng.Pick(matching);
+        player.Deck.Remove(card);
+
+        if (player.IsHandFull)
+        {
+            Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
+            return null;
+        }
+
+        player.Hand.Add(card);
+        Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
+        return card;
+    }
+
+    /// <summary>Summons a random minion matching the filter from the player's deck (Recruit).</summary>
+    public Minion? Recruit(Player player, Filter? filter)
+    {
+        if (player.IsBoardFull)
+            return null;
+
+        var candidates = player.Deck
+            .Where(c => c.Definition.Type == CardType.Minion && (filter is null || filter.Matches(c.Definition)))
+            .ToList();
+        if (candidates.Count == 0)
+            return null;
+
+        var card = Rng.Pick(candidates);
+        player.Deck.Remove(card);
+        return SummonFromCard(card, player.Board.Count);
+    }
+
+    /// <summary>Puts a new card into a random place in the deck.</summary>
+    public void ShuffleIntoDeck(Player player, CardDefinition definition)
+    {
+        var card = Register(new Card(NextId(), definition, player));
+        player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
+        Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
+    }
+
+    /// <summary>Gains mana crystals; empty ones fill up next turn. Capped at 10.</summary>
+    public void GainManaCrystals(Player player, int amount, bool empty)
+    {
+        var gained = Math.Min(amount, Player.MaxManaCrystals - player.MaxMana);
+        if (gained <= 0)
+            return;
+
+        player.MaxMana += gained;
+        if (!empty)
+            player.Mana = Math.Min(player.Mana + gained, Player.MaxManaCrystals);
+        Raise(new ManaCrystalsGained(player.Index, gained, empty));
+    }
+
     #region Weapons
+
+    /// <summary>Changes the player's weapon attack/durability; it breaks at 0 durability.</summary>
+    public void BuffWeapon(Player player, int attack, int durability)
+    {
+        if (player.Weapon is not { } weapon)
+            return;
+
+        weapon.Attack = Math.Max(0, weapon.Attack + attack);
+        weapon.Durability += durability;
+        Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
+        if (weapon.Durability <= 0)
+            DestroyWeapon(player);
+    }
 
     /// <summary>Equips a new weapon, destroying the old one.</summary>
     public Weapon EquipWeapon(Player player, CardDefinition definition) =>
@@ -254,6 +388,7 @@ public sealed partial class Game
         var weapon = Register(new Weapon(card.Id, player, card.Definition));
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
+        RefreshAuras(); // "while you have a weapon"
         return weapon;
     }
 
@@ -272,6 +407,7 @@ public sealed partial class Game
 
         player.Weapon = null;
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
+        RefreshAuras();
         Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
     }
 
@@ -279,7 +415,7 @@ public sealed partial class Game
 
     private static Keyword KeywordsOf(Entity? source) => source switch
     {
-        Minion minion => minion.Keywords,
+        Minion minion => minion.Keywords | minion.AuraKeywords,
         Hero hero => hero.Controller.Weapon?.Definition.Keywords ?? Keyword.None,
         Weapon weapon => weapon.Definition.Keywords,
         Card card => card.Definition.Keywords,

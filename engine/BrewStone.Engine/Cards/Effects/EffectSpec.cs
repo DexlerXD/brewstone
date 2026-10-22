@@ -20,23 +20,11 @@ public abstract class EffectSpec
     /// <summary>Selectors this effect uses, for validation.</summary>
     internal virtual IEnumerable<Selector> UsedSelectors => Enumerable.Empty<Selector>();
 
-    /// <summary>Resolves references to other cards. Returns error messages.</summary>
-    internal virtual IEnumerable<string> Link(CardDatabase database) => Enumerable.Empty<string>();
-}
-
-/// <summary>A yes/no question about the game state, used by <see cref="EffectSpec.If"/>.</summary>
-public abstract class Condition
-{
-    public abstract bool IsMet(EffectContext context);
-
-    internal virtual bool UsesTarget => false;
-}
-
-public sealed class TargetDiedCondition : Condition
-{
-    public override bool IsMet(EffectContext context) => context.Target is { IsMortallyWounded: true };
-
-    internal override bool UsesTarget => true;
+    /// <summary>
+    /// Checks references to other cards and scripts. Returns error messages.
+    /// With <paramref name="allowMissingCards"/>, unknown card ids are fine (they will come with card data).
+    /// </summary>
+    internal virtual IEnumerable<string> Link(CardDatabase database, bool allowMissingCards) => Enumerable.Empty<string>();
 }
 
 /// <summary>
@@ -52,10 +40,13 @@ public abstract class CardReferenceEffect : EffectSpec
 
     protected CardDefinition Card(EffectContext context) => context.Game.Cards.Get(CardId);
 
-    internal override IEnumerable<string> Link(CardDatabase database)
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
     {
         if (!database.TryGet(CardId, out var card))
-            yield return $"unknown card '{CardId}'";
+        {
+            if (!allowMissingCards)
+                yield return $"unknown card '{CardId}'";
+        }
         else if (ExpectedType is { } type && card.Type != type)
             yield return $"card '{CardId}' must be a {type}, but it is a {card.Type}";
     }
@@ -71,7 +62,7 @@ public sealed class ScriptEffect : EffectSpec
     protected override void Run(EffectContext context) =>
         (_script ?? throw new InvalidOperationException($"Script '{Name}' is not linked."))(context);
 
-    internal override IEnumerable<string> Link(CardDatabase database)
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
     {
         if (!CardScripts.TryGet(Name, out _script))
             yield return $"unknown script '{Name}'";

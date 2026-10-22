@@ -1,4 +1,3 @@
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Events;
 
 namespace BrewStone.Engine.Tests;
@@ -13,7 +12,7 @@ public class TurnTests
         // P1: 3 cards + draw for turn 1. P2: 4 cards + The Coin.
         Assert.Equal(4, game.P1().Hand.Count);
         Assert.Equal(5, game.P2().Hand.Count);
-        Assert.Equal(TestCards.TheCoin, game.P2().Hand[^1].Definition);
+        Assert.Equal(TestCards.Coin, game.P2().Hand[^1].Definition);
         Assert.Equal(26, game.P1().Deck.Count);
         Assert.Equal(26, game.P2().Deck.Count);
 
@@ -58,7 +57,7 @@ public class TurnTests
     public void Mana_RefillsAtTurnStart()
     {
         var game = TestGame.Start();
-        var raider = game.Give(game.P1(), TestCards.MurlocRaider);
+        var raider = game.Give(game.P1(), TestCards.Footman);
 
         game.PlayCard(raider.Id).AssertOk();
         Assert.Equal(0, game.P1().Mana);
@@ -99,7 +98,7 @@ public class TurnTests
         var game = TestGame.Start();
         var p1 = game.P1();
         while (p1.Hand.Count < Player.MaxHandSize)
-            game.Give(p1, TestCards.TheCoin);
+            game.Give(p1, TestCards.Coin);
 
         game.EndTurn();
         var deckBefore = p1.Deck.Count;
@@ -115,8 +114,10 @@ public class TurnTests
     {
         var game = new Game(new GameSetup
         {
-            First = StarterDecks.Mage(),
-            Second = StarterDecks.Warlock(),
+            First = TestDecks.Mage(),
+            Second = TestDecks.Warlock(),
+            Cards = TestCards.Database,
+            CoinId = TestCards.CoinId,
         });
 
         game.EndTurn().AssertFails("hasn't started");

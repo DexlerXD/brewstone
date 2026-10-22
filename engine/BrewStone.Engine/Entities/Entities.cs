@@ -143,11 +143,17 @@ public sealed class Minion : Character
 
     public Keyword Keywords { get; internal set; }
 
+    /// <summary>Keywords granted by auras, recalculated by the game.</summary>
+    public Keyword AuraKeywords { get; internal set; }
+
     /// <summary>Silenced minions lose their card text: keywords, buffs, triggers, auras, deathrattles.</summary>
     public bool IsSilenced { get; internal set; }
 
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
+
+    /// <summary>Cards this minion "remembers" (Carnivorous Cube: the minion it destroyed).</summary>
+    public List<CardDefinition> Remembered { get; } = new();
 
     /// <summary>
     /// Global summon order. Used to resolve simultaneous events
@@ -164,7 +170,9 @@ public sealed class Minion : Character
     public override int MaxAttacksPerTurn => HasKeyword(Keyword.Windfury) ? 2 : 1;
 
     public override bool CanAttack =>
-        base.CanAttack && (!IsSummoningSick || HasKeyword(Keyword.Charge));
+        base.CanAttack
+        && !HasKeyword(Keyword.CantAttack)
+        && (!IsSummoningSick || HasKeyword(Keyword.Charge));
 
     public int SpellDamage => IsSilenced ? 0 : Definition.SpellDamage;
 
@@ -188,7 +196,7 @@ public sealed class Minion : Character
         IsSummoningSick = true;
     }
 
-    public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
+    public bool HasKeyword(Keyword keyword) => ((Keywords | AuraKeywords) & keyword) == keyword;
 }
 
 public sealed class Weapon : Entity

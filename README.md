@@ -28,30 +28,28 @@ server/                    (планируется) сервер партий: .
 Нужен .NET 8 SDK.
 
 ```bash
-dotnet test engine/BrewStone.Engine.Tests        # тесты
-dotnet run --project engine/BrewStone.Cli        # партия Маг vs Чернокнижник в терминале
-dotnet run --project engine/BrewStone.Cli -- --seed 42   # повторить конкретную партию
-dotnet run --project engine/BrewStone.Cli -- --p1 warrior --p2 mage --cards my-cards
-```
+dotnet test engine/BrewStone.Engine.Tests        # тесты (на своих, придуманных картах)
 
-Колоды для CLI: `mage`, `warlock`, `warrior` или код колоды Hearthstone.
-`--cards` подгружает свои карты из папки, `--data` — импортированные данные.
-
-Карты Hearthstone нужного билда (например, Кобольды и Катакомбы):
-
-```bash
+# Данные карт Hearthstone нужного билда (здесь — Кобольды и Катакомбы), один раз:
 dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU
+
 dotnet run --project engine/BrewStone.Cli -- report --data cards-cache/hsjson-22611-ruRU.json --format standard-2017-12
+dotnet run --project engine/BrewStone.Cli -- play --data cards-cache/hsjson-22611-ruRU.json            # Маг vs Чернокнижник
+dotnet run --project engine/BrewStone.Cli -- play --data cards-cache/hsjson-22611-ruRU.json --seed 42  # повторить партию
 ```
+
+Колоды для CLI (`--p1`, `--p2`): `mage`, `warlock`, `warrior` или код колоды Hearthstone.
+`--cards` подгружает свои карты из папки, `--data` — импортированные данные.
 
 Godot-проект открывается из папки `client/` (Godot 4.7 .NET, пакет `godot-mono`).
 
 ## Карты
 
-Карты описываются в JSON: встроенные наборы лежат в
-`engine/BrewStone.Engine/Data/Cards/`, свои можно грузить из любой папки.
-Данные карт настоящего Hearthstone (названия, статы, тексты) импортируются
-из HearthstoneJSON для конкретного билда игры, а поведение берётся из наших файлов.
+Карты описываются в JSON. Для карт Hearthstone в репозитории хранится только
+**поведение** — что карта делает (`engine/BrewStone.Engine/Data/Cards/hearthstone/`).
+Названия, статы и тексты принадлежат Blizzard, поэтому в репозиторий не попадают:
+каждый импортирует их себе из HearthstoneJSON для нужного билда игры.
+Свои карты можно описывать целиком и грузить из любой папки.
 Всё описано в [docs/cards.md](docs/cards.md).
 
 ## Что уже есть в движке
@@ -64,10 +62,15 @@ Godot-проект открывается из папки `client/` (Godot 4.7 .
 - Очередь триггеров как в Hearthstone и защита от бесконечных цепочек
 - Оружие и атака героем, все 9 базовых сил героя, все 9 героев
 - Карты в JSON с проверкой и понятными ошибками; C#-скрипты для уникальных карт
+- Язык эффектов: фильтры (раса, атака, стоимость...), условия («если в руке дракон»,
+  «если на прошлом ходу разыграли элементаля»), ауры с условиями (Исступление),
+  превращение, возврат в руку, копии, случайные карты, вербовка, оружие, кристаллы маны
+- Поведение около 200 карт Hearthstone: все герои и силы героя, часть Basic и Classic,
+  159 нейтральных карт стандарта декабря 2017; плюс все «ванильные» карты работают
+  прямо из импорта
 - Импорт карт из HearthstoneJSON для любого билда и языка, отчёт о готовности формата
 - Форматы (стандарт и вольный, декабрь 2017), правила колоды, коды колод Hearthstone
 - Детерминированный RNG: одинаковый seed даёт одинаковую партию
-- 73 карты: все герои и силы героя, токены, часть Basic и Classic
 
 ## Дальше
 

@@ -47,6 +47,9 @@ public static class HearthstoneJsonConverter
         ["STEALTH"] = "stealth",
         ["POISONOUS"] = "poisonous",
         ["LIFESTEAL"] = "lifesteal",
+        ["CANT_ATTACK"] = "cantAttack",
+        ["CANT_BE_TARGETED_BY_SPELLS"] = "elusive",
+        ["CANT_BE_TARGETED_BY_HERO_POWERS"] = "elusive",
     };
 
     /// <summary>Mechanics that don't need any behaviour from us.</summary>
@@ -65,7 +68,8 @@ public static class HearthstoneJsonConverter
     };
 
     private static readonly Regex KeywordText = new(
-        @"Spell Damage \+\d+|Divine Shield|Taunt|Charge|Windfury|Stealth|Poisonous|Lifesteal",
+        @"Spell Damage \+\d+|Divine Shield|Taunt|Charge|Windfury|Stealth|Poisonous|Lifesteal|Can't attack"
+        + @"|Can't be targeted by spells or Hero Powers",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex OnlyPunctuation = new(@"^[\s.,;]*$", RegexOptions.Compiled);
@@ -204,6 +208,7 @@ public static class HearthstoneJsonConverter
         var keywords = mechanics
             .Where(KeywordMechanics.ContainsKey)
             .Select(m => KeywordMechanics[m])
+            .Distinct()
             .ToList();
         if (keywords.Count > 0)
             card["keywords"] = keywords;

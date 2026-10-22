@@ -39,7 +39,12 @@ public sealed partial class Game
         // Everything is valid: commit.
         player.Mana -= card.Cost;
         player.Hand.Remove(card);
+        player.CardsPlayedThisTurn.Add(definition);
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
+
+        // "Whenever you play a card" resolves before the card does.
+        Fire(TriggerEvent.CardPlayed, card);
+        ResolvePending();
 
         switch (definition.Type)
         {
@@ -115,6 +120,16 @@ public sealed partial class Game
             RemoveStealth(sneaky);
         Raise(new AttackDeclared(attacker.Id, defender.Id));
 
+        // "Whenever this attacks" resolves before combat. If that kills
+        // the attacker or the defender, there's no combat.
+        Fire(TriggerEvent.Attack, attacker);
+        ResolvePending();
+        if (attacker.IsMortallyWounded || defender.IsMortallyWounded || !IsInPlay(attacker) || !IsInPlay(defender))
+        {
+            Settle();
+            return ActionResult.Ok();
+        }
+
         // Combat damage is simultaneous: read both values before dealing any.
         // A defending hero deals no damage (weapons only count on your own turn).
         var damageToDefender = attacker.Attack;
@@ -124,6 +139,8 @@ public sealed partial class Game
 
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
             LoseDurability(weapon);
+
+        Fire(TriggerEvent.AfterAttack, attacker);
 
         Settle();
         return ActionResult.Ok();
@@ -196,7 +213,7 @@ public sealed partial class Game
         // Targeted spells need a target to exist; battlecries just fizzle without one.
         if (definition.Type == CardType.Spell
             && definition.Target != TargetType.None
-            && GetValidTargets(definition.Target, player).Count == 0)
+            && GetValidTargets(definition, player).Count == 0)
             return ActionResult.Fail("There are no valid targets.");
 
         return ActionResult.Ok();
@@ -213,7 +230,7 @@ public sealed partial class Game
                 : ActionResult.Fail("This card doesn't take a target.");
         }
 
-        var validTargets = GetValidTargets(definition.Target, controller);
+        var validTargets = GetValidTargets(definition, controller);
         if (validTargets.Count == 0)
         {
             // A battlecry with nothing to target is simply skipped, like in Hearthstone.

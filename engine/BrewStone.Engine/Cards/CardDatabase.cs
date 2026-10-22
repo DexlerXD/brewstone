@@ -23,10 +23,15 @@ public sealed record StatDifference(string CardId, string CardName, string Field
 }
 
 /// <summary>What happened when a data file was applied.</summary>
+/// <param name="Added">Cards that only exist in the data.</param>
+/// <param name="Updated">Cards we have behaviour for that got their data.</param>
+/// <param name="Differences">Where our full card files disagree with the data.</param>
+/// <param name="WithoutData">Behaviour-only cards the data doesn't have (wrong id, or a card from another build).</param>
 public sealed record CardDataReport(
     IReadOnlyList<CardDefinition> Added,
     IReadOnlyList<CardDefinition> Updated,
-    IReadOnlyList<StatDifference> Differences);
+    IReadOnlyList<StatDifference> Differences,
+    IReadOnlyList<CardDefinition> WithoutData);
 
 /// <summary>
 /// An immutable set of card definitions.
@@ -46,7 +51,7 @@ public sealed class CardDatabase
     /// HearthstoneJSON also tags spells and battlecries that freeze.</summary>
     private const Keyword DataKeywords =
         Keyword.Taunt | Keyword.Charge | Keyword.DivineShield | Keyword.Windfury
-        | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal;
+        | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal | Keyword.CantAttack | Keyword.Elusive;
 
     private readonly Dictionary<string, CardDefinition> _cards;
     private readonly Dictionary<int, CardDefinition> _byDbfId;
@@ -56,9 +61,10 @@ public sealed class CardDatabase
 
     public static CardDatabase Empty { get; } = new(new Dictionary<string, CardDefinition>());
 
-    private CardDatabase(Dictionary<string, CardDefinition> cards)
+    private CardDatabase(Dictionary<string, CardDefinition> cards, bool hasCardData = false)
     {
         _cards = cards;
+        HasCardData = hasCardData;
         _byDbfId = new Dictionary<int, CardDefinition>();
         foreach (var card in cards.Values)
         {
@@ -68,6 +74,9 @@ public sealed class CardDatabase
     }
 
     public IReadOnlyCollection<CardDefinition> All => _cards.Values;
+
+    /// <summary>Whether card data (e.g. a HearthstoneJSON import) has been applied.</summary>
+    public bool HasCardData { get; }
 
     public int Count => _cards.Count;
 
@@ -107,7 +116,7 @@ public sealed class CardDatabase
             }
         }
 
-        return Build(cards, added, errors);
+        return Build(cards, added, errors, HasCardData);
     }
 
     /// <summary>Adds every *.json file in a directory (recursively), in path order.</summary>
@@ -157,7 +166,7 @@ public sealed class CardDatabase
                     continue;
                 }
 
-                if (!ours.IsDataOnly)
+                if (!ours.IsDataOnly && !ours.IsBehaviourOnly)
                     differences.AddRange(Compare(ours, data));
                 var merged = ours with
                 {
@@ -173,7 +182,9 @@ public sealed class CardDatabase
                     Health = data.Health,
                     Durability = data.Durability,
                     SpellDamage = data.SpellDamage,
-                    Keywords = data.Keywords & DataKeywords | ours.Keywords & ~DataKeywords,
+                    Keywords = ours.IgnoreDataKeywords
+                        ? ours.Keywords
+                        : data.Keywords & DataKeywords | ours.Keywords & ~DataKeywords,
                     Text = data.Text,
                     Collectible = data.Collectible,
                     IsVanilla = data.IsVanilla,
@@ -184,8 +195,11 @@ public sealed class CardDatabase
             }
         }
 
-        var database = Build(cards, added.Concat(updated), errors);
-        return (database, new CardDataReport(added, updated, differences));
+        // Behaviour-only cards that got their data are checked again, now strictly:
+        // the tokens they summon must exist in the data too.
+        var database = Build(cards, added.Concat(updated), errors, hasCardData: true);
+        var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
+        return (database, new CardDataReport(added, updated, differences, withoutData));
     }
 
     /// <summary>Applies every *.json data file in a directory, see <see cref="WithCardData"/>.</summary>
@@ -207,15 +221,15 @@ public sealed class CardDatabase
             Diff("health", ours.Health, data.Health),
             Diff("durability", ours.Durability, data.Durability),
             Diff("spellDamage", ours.SpellDamage, data.SpellDamage),
-            Diff("keywords", ours.Keywords & DataKeywords, data.Keywords & DataKeywords),
+            ours.IgnoreDataKeywords ? null : Diff("keywords", ours.Keywords & DataKeywords, data.Keywords & DataKeywords),
         };
         return checks.OfType<StatDifference>();
     }
 
     private static CardDatabase Build(Dictionary<string, CardDefinition> cards, IEnumerable<CardDefinition> toCheck,
-        List<string> errors)
+        List<string> errors, bool hasCardData)
     {
-        var result = new CardDatabase(cards);
+        var result = new CardDatabase(cards, hasCardData);
         foreach (var card in toCheck)
             errors.AddRange(result.Check(card).Select(e => $"{card.Id} ({card.Name}): {e}"));
 
@@ -232,13 +246,17 @@ public sealed class CardDatabase
             .Concat(card.Deathrattle)
             .Concat(card.Triggers.SelectMany(t => t.Effects));
 
-        foreach (var error in effects.SelectMany(e => e.Link(this)))
+        var allowMissingCards = card.IsBehaviourOnly && !HasCardData;
+        foreach (var error in effects.SelectMany(e => e.Link(this, allowMissingCards)))
             yield return error;
 
         if (card.HeroPowerId is { } heroPowerId)
         {
             if (!TryGet(heroPowerId, out var heroPower))
-                yield return $"unknown hero power '{heroPowerId}'";
+            {
+                if (!allowMissingCards)
+                    yield return $"unknown hero power '{heroPowerId}'";
+            }
             else if (heroPower.Type != CardType.HeroPower)
                 yield return $"'{heroPowerId}' is not a hero power";
         }

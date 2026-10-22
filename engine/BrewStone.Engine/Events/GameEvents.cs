@@ -67,5 +67,15 @@ public sealed record WeaponDurabilityLost(int WeaponId, int Durability) : GameEv
 
 public sealed record WeaponDestroyed(int PlayerIndex, int WeaponId, string CardDefinitionId) : GameEvent;
 
+public sealed record MinionTransformed(int PlayerIndex, int OldMinionId, int NewMinionId, string CardDefinitionId) : GameEvent;
+
+public sealed record MinionReturnedToHand(int PlayerIndex, int MinionId, string CardDefinitionId) : GameEvent;
+
+public sealed record CardShuffledIntoDeck(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+
+public sealed record WeaponChanged(int WeaponId, int Attack, int Durability) : GameEvent;
+
+public sealed record ManaCrystalsGained(int PlayerIndex, int Amount, bool Empty) : GameEvent;
+
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;

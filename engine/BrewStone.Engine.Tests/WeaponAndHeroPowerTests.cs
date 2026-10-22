@@ -7,10 +7,10 @@ public class WeaponTests
     [Fact]
     public void Weapon_LetsTheHeroAttackAndBreaks()
     {
-        var game = TestGame.Start(firstHero: TestCards.Garrosh);
+        var game = TestGame.Start(firstHero: TestCards.WarriorHero);
         var hero = game.P1().Hero;
 
-        game.Play(TestCards.ArcaniteReaper).AssertOk();
+        game.Play(TestCards.Greataxe).AssertOk();
         Assert.Equal(5, hero.Attack);
 
         game.Attack(hero.Id, game.P2().Hero.Id).AssertOk();
@@ -32,8 +32,8 @@ public class WeaponTests
     public void HeroAttackingAMinion_TakesDamage()
     {
         var game = TestGame.Start();
-        var yeti = game.PutOnBoard(game.P2(), TestCards.ChillwindYeti);
-        game.EquipWeapon(game.P1(), TestCards.ArcaniteReaper);
+        var yeti = game.PutOnBoard(game.P2(), TestCards.Brute);
+        game.EquipWeapon(game.P1(), TestCards.Greataxe);
 
         game.Attack(game.P1().Hero.Id, yeti.Id).AssertOk();
 
@@ -45,8 +45,8 @@ public class WeaponTests
     public void DefendingHero_DoesNotHitBack()
     {
         var game = TestGame.Start();
-        game.EquipWeapon(game.P2(), TestCards.ArcaniteReaper);
-        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        game.EquipWeapon(game.P2(), TestCards.Greataxe);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.Brawler);
 
         game.Attack(raptor.Id, game.P2().Hero.Id).AssertOk();
 
@@ -58,11 +58,11 @@ public class WeaponTests
     public void NewWeapon_ReplacesTheOldOne()
     {
         var game = TestGame.Start();
-        game.EquipWeapon(game.P1(), TestCards.WickedKnife);
+        game.EquipWeapon(game.P1(), TestCards.Dagger);
 
-        game.Play(TestCards.ArcaniteReaper).AssertOk();
+        game.Play(TestCards.Greataxe).AssertOk();
 
-        Assert.Equal(TestCards.ArcaniteReaper, game.P1().Weapon!.Definition);
+        Assert.Equal(TestCards.Greataxe, game.P1().Weapon!.Definition);
         Assert.Single(game.Log.OfType<WeaponDestroyed>());
     }
 
@@ -78,7 +78,7 @@ public class WeaponTests
     public void FrozenHero_CantAttack()
     {
         var game = TestGame.Start();
-        game.EquipWeapon(game.P1(), TestCards.ArcaniteReaper);
+        game.EquipWeapon(game.P1(), TestCards.Greataxe);
         game.Freeze(game.P1().Hero);
 
         game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertFails("frozen");
@@ -88,8 +88,8 @@ public class WeaponTests
     public void HeroAttack_RespectsTaunt()
     {
         var game = TestGame.Start();
-        game.EquipWeapon(game.P1(), TestCards.ArcaniteReaper);
-        game.PutOnBoard(game.P2(), TestCards.Voidwalker);
+        game.EquipWeapon(game.P1(), TestCards.Greataxe);
+        game.PutOnBoard(game.P2(), TestCards.Shade);
 
         game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertFails("Taunt");
     }
@@ -100,7 +100,7 @@ public class HeroPowerTests
     [Fact]
     public void ArmorUp()
     {
-        var game = TestGame.Start(firstHero: TestCards.Garrosh);
+        var game = TestGame.Start(firstHero: TestCards.WarriorHero);
 
         game.P1().SetMana(2);
         game.UseHeroPower().AssertOk();
@@ -111,18 +111,18 @@ public class HeroPowerTests
     [Fact]
     public void Reinforce()
     {
-        var game = TestGame.Start(firstHero: TestCards.Uther);
+        var game = TestGame.Start(firstHero: TestCards.PaladinHero);
 
         game.P1().SetMana(2);
         game.UseHeroPower().AssertOk();
 
-        Assert.Equal("Silver Hand Recruit", Assert.Single(game.P1().Board).Name);
+        Assert.Equal("Recruit", Assert.Single(game.P1().Board).Name);
     }
 
     [Fact]
     public void SteadyShot()
     {
-        var game = TestGame.Start(firstHero: TestCards.Rexxar);
+        var game = TestGame.Start(firstHero: TestCards.HunterHero);
 
         game.P1().SetMana(2);
         game.UseHeroPower().AssertOk();
@@ -133,7 +133,7 @@ public class HeroPowerTests
     [Fact]
     public void LesserHeal()
     {
-        var game = TestGame.Start(firstHero: TestCards.Anduin);
+        var game = TestGame.Start(firstHero: TestCards.PriestHero);
         game.P1().Hero.Damage = 5;
 
         game.P1().SetMana(2);
@@ -145,12 +145,12 @@ public class HeroPowerTests
     [Fact]
     public void DaggerMastery()
     {
-        var game = TestGame.Start(firstHero: TestCards.Valeera);
+        var game = TestGame.Start(firstHero: TestCards.RogueHero);
 
         game.P1().SetMana(2);
         game.UseHeroPower().AssertOk();
 
-        Assert.Equal(TestCards.WickedKnife, game.P1().Weapon!.Definition);
+        Assert.Equal(TestCards.Dagger, game.P1().Weapon!.Definition);
         game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertOk();
         Assert.Equal(29, game.P2().Hero.Health);
     }
@@ -158,7 +158,7 @@ public class HeroPowerTests
     [Fact]
     public void Shapeshift_GivesAttackThisTurnAndArmor()
     {
-        var game = TestGame.Start(firstHero: TestCards.Malfurion);
+        var game = TestGame.Start(firstHero: TestCards.DruidHero);
         var hero = game.P1().Hero;
 
         game.P1().SetMana(2);
@@ -175,7 +175,7 @@ public class HeroPowerTests
     [Fact]
     public void TotemicCall_SummonsDifferentTotems()
     {
-        var game = TestGame.Start(firstHero: TestCards.Thrall);
+        var game = TestGame.Start(firstHero: TestCards.ShamanHero);
 
         for (var turn = 0; turn < 4; turn++)
         {
