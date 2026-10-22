@@ -1,0 +1,27 @@
+// Heroes, hero powers, The Coin and tokens with behaviour. Behaviour only:
+// names, stats and texts come from imported card data (see docs/cards.md).
+{
+  "behaviourOnly": true,
+  "cards": [
+    {"id": "GAME_005", "name": "The Coin", "type": "spell", "effects": [{"do": "gainMana", "amount": 1}]},
+    {"id": "HERO_01", "name": "Garrosh Hellscream", "type": "hero", "heroPower": "CS2_102"},
+    {"id": "HERO_02", "name": "Thrall", "type": "hero", "heroPower": "CS2_049"},
+    {"id": "HERO_03", "name": "Valeera Sanguinar", "type": "hero", "heroPower": "CS2_083b"},
+    {"id": "HERO_04", "name": "Uther Lightbringer", "type": "hero", "heroPower": "CS2_101"},
+    {"id": "HERO_05", "name": "Rexxar", "type": "hero", "heroPower": "DS1h_292"},
+    {"id": "HERO_06", "name": "Malfurion Stormrage", "type": "hero", "heroPower": "CS2_017"},
+    {"id": "HERO_07", "name": "Gul'dan", "type": "hero", "heroPower": "CS2_056"},
+    {"id": "HERO_08", "name": "Jaina Proudmoore", "type": "hero", "heroPower": "CS2_034"},
+    {"id": "HERO_09", "name": "Anduin Wrynn", "type": "hero", "heroPower": "CS1h_001"},
+    {"id": "CS2_102", "name": "Armor Up!", "type": "heroPower", "effects": [{"do": "gainArmor", "amount": 2}]},
+    {"id": "CS2_049", "name": "Totemic Call", "type": "heroPower", "effects": [{"do": "script", "name": "totemicCall"}]},
+    {"id": "CS2_083b", "name": "Dagger Mastery", "type": "heroPower", "effects": [{"do": "equipWeapon", "card": "CS2_082"}]},
+    {"id": "CS2_101", "name": "Reinforce", "type": "heroPower", "effects": [{"do": "summon", "card": "CS2_101t"}]},
+    {"id": "DS1h_292", "name": "Steady Shot", "type": "heroPower", "effects": [{"do": "damage", "amount": 2, "to": "enemyHero"}]},
+    {"id": "CS2_017", "name": "Shapeshift", "type": "heroPower", "effects": [{"do": "buff", "attack": 1, "thisTurn": true, "to": "friendlyHero"}, {"do": "gainArmor", "amount": 1}]},
+    {"id": "CS2_056", "name": "Life Tap", "type": "heroPower", "effects": [{"do": "draw"}, {"do": "damage", "amount": 2, "to": "friendlyHero"}]},
+    {"id": "CS2_034", "name": "Fireblast", "type": "heroPower", "target": "anyCharacter", "effects": [{"do": "damage", "amount": 1, "to": "target"}]},
+    {"id": "CS1h_001", "name": "Lesser Heal", "type": "heroPower", "target": "anyCharacter", "effects": [{"do": "heal", "amount": 2, "to": "target"}]},
+    {"id": "NEW1_009", "name": "Healing Totem", "type": "minion", "triggers": [{"on": "turnEnd", "scope": "friendly", "effects": [{"do": "heal", "amount": 1, "to": "friendlyMinions"}]}]}
+  ]
+}

@@ -21,8 +21,8 @@ public class EffectLanguageTests
               "target": { "type": "anyMinion", "where": { "minAttack": 4 } },
               "effects": [ { "do": "destroy", "to": "target" } ] }
             """, out var cards);
-        var small = game.PutOnBoard(game.P2(), TestCards.BloodfenRaptor);
-        var big = game.PutOnBoard(game.P2(), TestCards.ChillwindYeti);
+        var small = game.PutOnBoard(game.P2(), TestCards.Brawler);
+        var big = game.PutOnBoard(game.P2(), TestCards.Brute);
 
         game.Play(cards.Get("T_HUNT"), small).AssertFails("Invalid target");
         game.Play(cards.Get("T_HUNT"), big).AssertOk();
@@ -37,14 +37,14 @@ public class EffectLanguageTests
             { "id": "T_SNIPE", "name": "Snipe", "type": "spell", "cost": 0,
               "effects": [ { "do": "destroy", "to": { "from": "enemyMinions", "where": { "maxAttack": 2 }, "random": 1 } } ] }
             """, out var cards);
-        game.PutOnBoard(game.P2(), TestCards.ChillwindYeti);
-        game.PutOnBoard(game.P2(), TestCards.Wisp);
-        game.PutOnBoard(game.P2(), TestCards.Wisp);
+        game.PutOnBoard(game.P2(), TestCards.Brute);
+        game.PutOnBoard(game.P2(), TestCards.Mote);
+        game.PutOnBoard(game.P2(), TestCards.Mote);
 
         game.Play(cards.Get("T_SNIPE")).AssertOk();
 
         Assert.Equal(2, game.P2().Board.Count);
-        Assert.Contains(game.P2().Board, m => m.Definition == TestCards.ChillwindYeti);
+        Assert.Contains(game.P2().Board, m => m.Definition == TestCards.Brute);
     }
 
     [Theory]
@@ -65,10 +65,10 @@ public class EffectLanguageTests
               "effects": [ { "do": "gainArmor", "amount": 1, "if": {{condition}} } ] }
             """, out var cards);
         game.P1().Hand.Clear();
-        game.Give(game.P1(), TestCards.Fireball);
-        game.PutOnBoard(game.P1(), TestCards.Wisp);
-        game.PutOnBoard(game.P1(), TestCards.Wisp);
-        game.PutOnBoard(game.P2(), TestCards.Voidwalker);
+        game.Give(game.P1(), TestCards.Blaze);
+        game.PutOnBoard(game.P1(), TestCards.Mote);
+        game.PutOnBoard(game.P1(), TestCards.Mote);
+        game.PutOnBoard(game.P2(), TestCards.Shade);
 
         game.Play(cards.Get("T_IF")).AssertOk();
 
@@ -123,7 +123,7 @@ public class EffectLanguageTests
               "auras": [ { "attack": 2, "to": { "from": "otherFriendlyMinions", "where": { "race": "murloc" } } } ] }
             """, out var cards);
         var fish = game.PutOnBoard(game.P1(), cards.Get("T_FISH"));
-        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Mote);
         var leader = game.PutOnBoard(game.P1(), cards.Get("T_LEADER"));
 
         Assert.Equal(3, fish.Attack);
@@ -146,8 +146,8 @@ public class EffectLanguageTests
         var adventurer = game.PutOnBoard(game.P1(), cards.Get("T_QUEST"));
 
         game.Play(cards.Get("T_FISH")).AssertOk();
-        game.Play(TestCards.Wisp).AssertOk();
-        game.Play(TestCards.TheCoin).AssertOk();
+        game.Play(TestCards.Mote).AssertOk();
+        game.Play(TestCards.Coin).AssertOk();
 
         Assert.Equal(2, caller.Attack);    // only the murloc counted
         Assert.Equal(5, adventurer.Attack); // three cards played
@@ -161,7 +161,7 @@ public class EffectLanguageTests
               "triggers": [ { "on": "attack", "scope": "self", "effects": [ { "do": "damage", "amount": 2, "to": "enemyHero" } ] } ] }
             """, out var cards);
         var tiller = game.PutOnBoard(game.P1(), cards.Get("T_TILLER"));
-        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Mote);
 
         game.Attack(tiller.Id, wisp.Id).AssertOk();
 
@@ -195,8 +195,8 @@ public class EffectLanguageTests
             { "id": "T_POLY", "name": "Poly", "type": "spell", "cost": 0, "target": "anyMinion",
               "effects": [ { "do": "transform", "card": "T_SHEEP", "to": "target" } ] }
             """, out var cards);
-        var hoarder = game.PutOnBoard(game.P2(), TestCards.LootHoarder);
-        game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var hoarder = game.PutOnBoard(game.P2(), TestCards.Scavenger);
+        game.PutOnBoard(game.P2(), TestCards.Mote);
         var hand = game.P2().Hand.Count;
 
         game.Play(cards.Get("T_POLY"), hoarder).AssertOk();
@@ -215,7 +215,7 @@ public class EffectLanguageTests
             { "id": "T_MIRROR", "name": "Mirror", "type": "spell", "cost": 0, "target": "anyMinion",
               "effects": [ { "do": "copyToHand", "to": "target" } ] }
             """, out var cards);
-        var yeti = game.PutOnBoard(game.P2(), TestCards.ChillwindYeti);
+        var yeti = game.PutOnBoard(game.P2(), TestCards.Brute);
         game.Buff(yeti, 2, 2);
         var enemyHand = game.P2().Hand.Count;
         var myHand = game.P1().Hand.Count;
@@ -225,7 +225,7 @@ public class EffectLanguageTests
 
         Assert.Empty(game.P2().Board);
         Assert.Equal(enemyHand + 1, game.P2().Hand.Count);
-        Assert.Equal(TestCards.ChillwindYeti, game.P2().Hand[^1].Definition);
+        Assert.Equal(TestCards.Brute, game.P2().Hand[^1].Definition);
         Assert.Equal(myHand + 1, game.P1().Hand.Count);
     }
 
@@ -236,7 +236,7 @@ public class EffectLanguageTests
             { "id": "T_TWINS", "name": "Twins", "type": "minion", "cost": 0, "attack": 2, "health": 2,
               "battlecry": [ { "do": "summonCopy", "to": "self", "count": 2 } ] }
             """, out var cards);
-        var right = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var right = game.PutOnBoard(game.P1(), TestCards.Mote);
 
         game.Play(cards.Get("T_TWINS"), position: 0).AssertOk();
 
@@ -257,9 +257,9 @@ public class EffectLanguageTests
 
         game.Play(cards.Get("T_FORAGE")).AssertOk();
 
-        // The only collectible 6+ attack minion among the built-in cards.
+        // The only collectible 6+ attack minion among the test cards.
         Assert.Equal(3, game.P1().Hand.Count);
-        Assert.All(game.P1().Hand, c => Assert.Equal(TestCards.BoulderfistOgre, c.Definition));
+        Assert.All(game.P1().Hand, c => Assert.Equal(TestCards.Giant, c.Definition));
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class EffectLanguageTests
 
         game.Play(cards.Get("T_KNIGHT")).AssertOk();
 
-        Assert.Equal(TestCards.Wisp, Assert.Single(game.P2().Board).Definition);
+        Assert.Equal(TestCards.Mote, Assert.Single(game.P2().Board).Definition);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public class EffectLanguageTests
     {
         var game = Start("""
             { "id": "T_WEASEL", "name": "Weasel", "type": "spell", "cost": 0,
-              "effects": [ { "do": "shuffleIntoDeck", "card": "CS2_029", "count": 2, "player": "enemy" } ] },
+              "effects": [ { "do": "shuffleIntoDeck", "card": "T_BLAZE", "count": 2, "player": "enemy" } ] },
             { "id": "T_TUTOR", "name": "Tutor", "type": "spell", "cost": 0,
               "effects": [ { "do": "draw", "where": { "type": "spell" } } ] }
             """, out var cards);
@@ -291,7 +291,7 @@ public class EffectLanguageTests
 
         game.EndTurn();
         game.Play(cards.Get("T_TUTOR")).AssertOk();
-        Assert.Contains(game.P2().Hand, c => c.Definition == TestCards.Fireball);
+        Assert.Contains(game.P2().Hand, c => c.Definition == TestCards.Blaze);
     }
 
     [Fact]
@@ -304,8 +304,8 @@ public class EffectLanguageTests
             { "id": "T_GREENSKIN", "name": "Greenskin", "type": "spell", "cost": 0,
               "effects": [ { "do": "buffWeapon", "attack": 1, "durability": 1 } ] }
             """, out var cards);
-        game.EquipWeapon(game.P1(), TestCards.WickedKnife);
-        game.EquipWeapon(game.P2(), TestCards.ArcaniteReaper);
+        game.EquipWeapon(game.P1(), TestCards.Dagger);
+        game.EquipWeapon(game.P2(), TestCards.Greataxe);
 
         game.Play(cards.Get("T_GREENSKIN")).AssertOk();
         Assert.Equal(2, game.P1().Weapon!.Attack);
@@ -316,7 +316,7 @@ public class EffectLanguageTests
         game.Play(cards.Get("T_CORSAIR")).AssertOk();
         Assert.Null(game.P2().Weapon);
 
-        game.EquipWeapon(game.P2(), TestCards.ArcaniteReaper);
+        game.EquipWeapon(game.P2(), TestCards.Greataxe);
         game.Play(cards.Get("T_OOZE")).AssertOk();
         Assert.Null(game.P2().Weapon);
     }
@@ -342,17 +342,17 @@ public class EffectLanguageTests
     [Fact]
     public void Recruit_SummonsFromTheDeck()
     {
-        var deck = TestGame.Wisps(10).Concat(new[] { TestCards.ChillwindYeti }).Concat(TestGame.Wisps(10));
+        var deck = TestGame.Motes(10).Concat(new[] { TestCards.Brute }).Concat(TestGame.Motes(10));
         var game = Start("""
-            { "id": "T_RECRUIT", "name": "Recruiter", "type": "spell", "cost": 0,
+            { "id": "T_RECRUITER", "name": "Recruiter", "type": "spell", "cost": 0,
               "effects": [ { "do": "recruit", "where": { "minCost": 3 } } ] }
             """, out var cards, firstDeck: deck);
         var deckSize = game.P1().Deck.Count;
 
-        game.Play(cards.Get("T_RECRUIT")).AssertOk();
-        game.Play(cards.Get("T_RECRUIT")).AssertOk(); // nothing left to recruit
+        game.Play(cards.Get("T_RECRUITER")).AssertOk();
+        game.Play(cards.Get("T_RECRUITER")).AssertOk(); // nothing left to recruit
 
-        Assert.Equal(TestCards.ChillwindYeti, Assert.Single(game.P1().Board).Definition);
+        Assert.Equal(TestCards.Brute, Assert.Single(game.P1().Board).Definition);
         Assert.Equal(deckSize - 1, game.P1().Deck.Count);
     }
 
@@ -364,7 +364,7 @@ public class EffectLanguageTests
               "battlecry": [ { "do": "destroy", "to": "target", "remember": true } ],
               "deathrattle": [ { "do": "summonRemembered", "count": 2 } ] }
             """, out var cards);
-        var yeti = game.PutOnBoard(game.P1(), TestCards.ChillwindYeti);
+        var yeti = game.PutOnBoard(game.P1(), TestCards.Brute);
 
         game.Play(cards.Get("T_CUBE"), yeti).AssertOk();
         Assert.Equal("Cube", Assert.Single(game.P1().Board).Name);
@@ -373,7 +373,7 @@ public class EffectLanguageTests
         game.Settle();
 
         Assert.Equal(2, game.P1().Board.Count);
-        Assert.All(game.P1().Board, m => Assert.Equal(TestCards.ChillwindYeti, m.Definition));
+        Assert.All(game.P1().Board, m => Assert.Equal(TestCards.Brute, m.Definition));
     }
 
     [Fact]
@@ -387,8 +387,8 @@ public class EffectLanguageTests
         var faerie = game.PutOnBoard(game.P2(), cards.Get("T_FAERIE"));
 
         Assert.False(watcher.CanAttack);
-        game.Play(TestCards.Fireball, faerie).AssertFails("Invalid target");
-        game.Play(TestCards.ElvenArcher, faerie).AssertOk(); // battlecries can target it
+        game.Play(TestCards.Blaze, faerie).AssertFails("Invalid target");
+        game.Play(TestCards.Archer, faerie).AssertOk(); // battlecries can target it
         Assert.Equal(1, faerie.Health);
     }
 

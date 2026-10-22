@@ -1,5 +1,4 @@
 using BrewStone.Engine.Cards;
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Entities;
 
 namespace BrewStone.Engine.Tests;
@@ -22,9 +21,11 @@ public class DeterminismTests
         {
             var game = new Game(new GameSetup
             {
-                First = StarterDecks.Mage(),
-                Second = StarterDecks.Warlock(),
+                First = TestDecks.Mage(),
+                Second = TestDecks.Warlock(),
                 Seed = seed,
+                Cards = TestCards.Database,
+                CoinId = TestCards.CoinId,
             });
             return game.Players[0].Deck.Select(c => c.Definition.Id).ToList();
         }
@@ -52,7 +53,10 @@ public class DeterminismTests
 internal static class RandomGame
 {
     private static readonly string[] Heroes =
-        { "HERO_01", "HERO_02", "HERO_03", "HERO_04", "HERO_05", "HERO_06", "HERO_07", "HERO_08", "HERO_09" };
+    {
+        "T_HERO_WARRIOR", "T_HERO_SHAMAN", "T_HERO_ROGUE", "T_HERO_PALADIN", "T_HERO_HUNTER",
+        "T_HERO_DRUID", "T_HERO_WARLOCK", "T_HERO_MAGE", "T_HERO_PRIEST",
+    };
 
     /// <summary>
     /// Plays a whole game with random heroes, random starter decks and random legal moves.
@@ -65,6 +69,8 @@ internal static class RandomGame
             First = RandomSetup(agent, "P1"),
             Second = RandomSetup(agent, "P2"),
             Seed = gameSeed,
+            Cards = TestCards.Database,
+            CoinId = TestCards.CoinId,
         });
         game.Start();
         PlayOut(game, agent, checkInvariants);
@@ -93,11 +99,11 @@ internal static class RandomGame
     {
         var deck = agent.Next(3) switch
         {
-            0 => StarterDecks.Mage(name),
-            1 => StarterDecks.Warlock(name),
-            _ => StarterDecks.Warrior(name),
+            0 => TestDecks.Mage(name),
+            1 => TestDecks.Warlock(name),
+            _ => TestDecks.Warrior(name),
         };
-        return deck with { Hero = CardDatabase.Default.Get(agent.Pick(Heroes)) };
+        return deck with { Hero = TestCards.Database.Get(agent.Pick(Heroes)) };
     }
 
     private static List<Func<Game, ActionResult>> LegalMoves(Game game)

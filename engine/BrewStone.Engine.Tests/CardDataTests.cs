@@ -5,14 +5,28 @@ namespace BrewStone.Engine.Tests;
 public class CardDataTests
 {
     [Fact]
-    public void BuiltInCards_Load()
+    public void BuiltInCards_AreBehaviourWaitingForData()
     {
         var cards = CardDatabase.Default;
 
-        Assert.True(cards.Count > 70);
-        Assert.Equal("Fireball", cards.Get("CS2_029").Name);
-        Assert.Equal("CORE", cards.Get("CS2_029").Set);
-        Assert.All(cards.All.Where(c => c.Type == CardType.Hero), hero => Assert.NotNull(hero.HeroPowerId));
+        Assert.True(cards.Count > 200);
+        Assert.All(cards.All, card => Assert.True(card.IsAwaitingData));
+        Assert.Single(cards.Get("CS2_029").OnPlay);
+        Assert.Equal(9, cards.All.Count(c => c.Type == CardType.Hero && c.HeroPowerId is not null));
+    }
+
+    [Fact]
+    public void BuiltInCards_NeedDataToPlay()
+    {
+        var cards = CardDatabase.Default;
+
+        var error = Assert.Throws<ArgumentException>(() => new Game(new GameSetup
+        {
+            First = new PlayerSetup { Name = "A", Hero = cards.Get("HERO_08"), Deck = Array.Empty<CardDefinition>() },
+            Second = new PlayerSetup { Name = "B", Hero = cards.Get("HERO_07"), Deck = Array.Empty<CardDefinition>() },
+        }));
+
+        Assert.Contains("Card data isn't loaded", error.Message);
     }
 
     [Fact]
@@ -59,8 +73,8 @@ public class CardDataTests
         "unknown value 'anyMinon'")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "summon", "card": "NOPE" } ] }""",
         "unknown card 'NOPE'")]
-    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "summon", "card": "CS2_029" } ] }""",
-        "must be a Minion")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "summon", "card": "T_BLAZE" } ] }""",
+        "card 'T_BLAZE' must be a Minion")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "deathrattle": [ { "do": "damage", "amount": 1 } ] }""",
         "deathrattles and triggers have no chosen target")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "attack": 1 }""",
@@ -71,8 +85,8 @@ public class CardDataTests
         "unknown value 'tuant'")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "turnEnd", "effects": [ { "do": "script", "name": "nope" } ] } ] }""",
         "unknown script 'nope'")]
-    [InlineData("""{ "id": "CS2_029", "name": "Fireball", "type": "spell" }""",
-        "duplicate card id 'CS2_029'")]
+    [InlineData("""{ "id": "T_BLAZE", "name": "Blaze", "type": "spell" }""",
+        "duplicate card id 'T_BLAZE'")]
     public void BrokenCard_GivesAClearError(string cardJson, string expectedError)
     {
         var error = Assert.Throws<CardDataException>(() => TestCards.With(cardJson));

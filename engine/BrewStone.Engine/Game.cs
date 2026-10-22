@@ -62,7 +62,7 @@ public sealed partial class Game
         Rng = new Rng(setup.Seed);
         Cards = setup.Cards;
         Format = setup.Format;
-        _coin = Cards.Get(GameSetup.CoinId);
+        _coin = Cards.Get(setup.CoinId);
 
         var first = CreatePlayer(0, setup.First);
         var second = CreatePlayer(1, setup.Second);
@@ -81,6 +81,13 @@ public sealed partial class Game
     private Player CreatePlayer(int index, PlayerSetup setup)
     {
         var heroCard = setup.Hero;
+        if (heroCard.IsAwaitingData || setup.Deck.Any(c => c.IsAwaitingData))
+        {
+            throw new ArgumentException(
+                "Card data isn't loaded. Import it from HearthstoneJSON (import --build 22611) "
+                + "and apply it with CardDatabase.WithCardData (--data in the CLI).", nameof(setup));
+        }
+
         if (heroCard.Type != CardType.Hero)
             throw new ArgumentException($"'{heroCard.Id}' is not a hero card.", nameof(setup));
         if (heroCard.HeroPowerId is null || !Cards.TryGet(heroCard.HeroPowerId, out var heroPower))

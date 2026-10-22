@@ -22,6 +22,14 @@ internal static class PlayCommand
     {
         var seed = options.Get("seed") is { } seedText ? ulong.Parse(seedText) : (ulong)Random.Shared.NextInt64();
         var (cards, _) = options.LoadCards();
+        if (!cards.HasCardData)
+        {
+            Console.WriteLine("Card data isn't loaded. Import it once and pass it with --data:");
+            Console.WriteLine("  import --build 22611 --lang ruRU");
+            Console.WriteLine("  play --data cards-cache/hsjson-22611-ruRU.json");
+            return 1;
+        }
+
         var format = options.Get("format") is { } formatId ? GameFormat.Get(formatId) : null;
 
         var first = Deck(options.Get("p1", "mage"), "Player 1", cards);

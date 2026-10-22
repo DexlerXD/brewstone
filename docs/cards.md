@@ -7,8 +7,9 @@
   Можно взять из наших же файлов или импортировать из HearthstoneJSON для
   конкретного билда игры (см. «Импорт из HearthstoneJSON» ниже).
 
-Карты описываются в JSON. Встроенные наборы лежат в
-`engine/BrewStone.Engine/Data/Cards/` и вшиваются в движок. Свои карты можно
+Карты описываются в JSON. Встроенное поведение карт Hearthstone лежит в
+`engine/BrewStone.Engine/Data/Cards/hearthstone/` и вшивается в движок; данных
+(названий, статов, текстов) в репозитории нет — они приходят из импорта. Свои карты можно
 положить в любую папку и загрузить:
 
 ```csharp
@@ -58,7 +59,13 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `"ignoreDataKeywords": true` — не брать ключевые слова из данных. Нужно для карт
 с условными ключевыми словами: у Southsea Deckhand Рывок есть только при оружии.
 
-Поведение карт стандарта 2017 года лежит в `engine/BrewStone.Engine/Data/Cards/standard2017/`.
+Поведение карт Hearthstone лежит в `engine/BrewStone.Engine/Data/Cards/hearthstone/`:
+`heroes.json` (герои, силы героя, Монетка), `basic.json`, `classic.json`,
+`standard2017-neutral.json`. Карты без собственного поведения («ванильные»: только статы
+и ключевые слова) туда не записываются — они работают прямо из импорта.
+
+Тесты движка не зависят от импорта: у них свой набор придуманных карт
+(`engine/BrewStone.Engine.Tests/TestCards.cs`).
 
 ## Поля карты
 

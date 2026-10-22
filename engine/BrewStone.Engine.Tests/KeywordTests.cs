@@ -9,8 +9,8 @@ public class KeywordTests
     public void DivineShield_BlocksTheFirstDamage()
     {
         var game = TestGame.Start();
-        var squire = game.PutOnBoard(game.P2(), TestCards.ArgentSquire);
-        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var squire = game.PutOnBoard(game.P2(), TestCards.Novice);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.Brawler);
 
         game.Attack(raptor.Id, squire.Id).AssertOk();
 
@@ -19,7 +19,7 @@ public class KeywordTests
         Assert.Single(game.Log.OfType<DivineShieldLost>());
         Assert.Equal(1, raptor.Health); // the squire still hits back
 
-        game.Play(TestCards.ArcaneExplosion).AssertOk();
+        game.Play(TestCards.Shockwave).AssertOk();
         Assert.Empty(game.P2().Board);
     }
 
@@ -27,8 +27,8 @@ public class KeywordTests
     public void DivineShield_StopsPoison()
     {
         var game = TestGame.Start();
-        var cobra = game.PutOnBoard(game.P1(), TestCards.EmperorCobra);
-        var squire = game.PutOnBoard(game.P2(), TestCards.ArgentSquire);
+        var cobra = game.PutOnBoard(game.P1(), TestCards.Viper);
+        var squire = game.PutOnBoard(game.P2(), TestCards.Novice);
 
         game.Attack(cobra.Id, squire.Id).AssertOk();
 
@@ -39,8 +39,8 @@ public class KeywordTests
     public void Poisonous_DestroysAnyMinion()
     {
         var game = TestGame.Start();
-        var cobra = game.PutOnBoard(game.P1(), TestCards.EmperorCobra);
-        var ogre = game.PutOnBoard(game.P2(), TestCards.BoulderfistOgre);
+        var cobra = game.PutOnBoard(game.P1(), TestCards.Viper);
+        var ogre = game.PutOnBoard(game.P2(), TestCards.Giant);
 
         game.Attack(cobra.Id, ogre.Id).AssertOk();
 
@@ -52,7 +52,7 @@ public class KeywordTests
     public void Poisonous_DoesNotDestroyHeroes()
     {
         var game = TestGame.Start();
-        var cobra = game.PutOnBoard(game.P1(), TestCards.EmperorCobra);
+        var cobra = game.PutOnBoard(game.P1(), TestCards.Viper);
 
         game.Attack(cobra.Id, game.P2().Hero.Id).AssertOk();
 
@@ -64,7 +64,7 @@ public class KeywordTests
     public void Windfury_AttacksTwice()
     {
         var game = TestGame.Start();
-        var farseer = game.PutOnBoard(game.P1(), TestCards.ThrallmarFarseer);
+        var farseer = game.PutOnBoard(game.P1(), TestCards.Duelist);
         var hero = game.P2().Hero;
 
         game.Attack(farseer.Id, hero.Id).AssertOk();
@@ -78,15 +78,15 @@ public class KeywordTests
     public void Stealth_CantBeAttackedOrTargetedByEnemies()
     {
         var game = TestGame.Start();
-        var worgen = game.PutOnBoard(game.P2(), TestCards.WorgenInfiltrator);
-        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var worgen = game.PutOnBoard(game.P2(), TestCards.Prowler);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.Brawler);
 
         game.Attack(raptor.Id, worgen.Id).AssertFails("Stealth");
-        game.Play(TestCards.Fireball, worgen).AssertFails("Stealth");
+        game.Play(TestCards.Blaze, worgen).AssertFails("Stealth");
         Assert.DoesNotContain(worgen, game.GetValidAttackTargets(raptor));
 
         // Area effects still hit it.
-        game.Play(TestCards.ArcaneExplosion).AssertOk();
+        game.Play(TestCards.Shockwave).AssertOk();
         Assert.Empty(game.P2().Board);
     }
 
@@ -94,9 +94,9 @@ public class KeywordTests
     public void Stealth_OwnerCanTargetIt()
     {
         var game = TestGame.Start();
-        var worgen = game.PutOnBoard(game.P1(), TestCards.WorgenInfiltrator);
+        var worgen = game.PutOnBoard(game.P1(), TestCards.Prowler);
 
-        game.Play(TestCards.ShatteredSunCleric, worgen).AssertOk();
+        game.Play(TestCards.Cleric, worgen).AssertOk();
 
         Assert.Equal(3, worgen.Attack);
     }
@@ -105,7 +105,7 @@ public class KeywordTests
     public void Stealth_IsLostAfterAttacking()
     {
         var game = TestGame.Start();
-        var worgen = game.PutOnBoard(game.P1(), TestCards.WorgenInfiltrator);
+        var worgen = game.PutOnBoard(game.P1(), TestCards.Prowler);
 
         game.Attack(worgen.Id, game.P2().Hero.Id).AssertOk();
 
@@ -122,7 +122,7 @@ public class KeywordTests
             """);
         var game = TestGame.Start(cards: cards);
         game.PutOnBoard(game.P2(), cards.Get("T_ST"));
-        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.Brawler);
 
         game.Attack(raptor.Id, game.P2().Hero.Id).AssertOk();
     }
@@ -151,9 +151,9 @@ public class KeywordTests
     public void Frostbolt_FreezesAndFrozenCantAttack()
     {
         var game = TestGame.Start();
-        var yeti = game.PutOnBoard(game.P2(), TestCards.ChillwindYeti);
+        var yeti = game.PutOnBoard(game.P2(), TestCards.Brute);
 
-        game.Play(TestCards.Frostbolt, yeti).AssertOk();
+        game.Play(TestCards.IceBolt, yeti).AssertOk();
         Assert.True(yeti.IsFrozen);
         Assert.Equal(2, yeti.Health);
 
@@ -171,7 +171,7 @@ public class KeywordTests
     public void FrozenOnOwnTurnBeforeAttacking_StaysFrozenThroughNextTurn()
     {
         var game = TestGame.Start();
-        var raptor = game.PutOnBoard(game.P1(), TestCards.BloodfenRaptor);
+        var raptor = game.PutOnBoard(game.P1(), TestCards.Brawler);
 
         game.Freeze(raptor);
         game.EndTurn();
@@ -185,8 +185,8 @@ public class KeywordTests
     public void FreezeKeyword_FreezesWhatItDamages()
     {
         var game = TestGame.Start();
-        var elemental = game.PutOnBoard(game.P2(), TestCards.WaterElemental);
-        var yeti = game.PutOnBoard(game.P1(), TestCards.ChillwindYeti);
+        var elemental = game.PutOnBoard(game.P2(), TestCards.FrostGolem);
+        var yeti = game.PutOnBoard(game.P1(), TestCards.Brute);
 
         game.Attack(yeti.Id, elemental.Id).AssertOk();
 
@@ -200,7 +200,7 @@ public class KeywordTests
         var game = TestGame.Start();
         game.GainArmor(game.P2(), 5);
 
-        game.Play(TestCards.Fireball, game.P2().Hero).AssertOk();
+        game.Play(TestCards.Blaze, game.P2().Hero).AssertOk();
 
         Assert.Equal(0, game.P2().Hero.Armor);
         Assert.Equal(29, game.P2().Hero.Health);
@@ -212,7 +212,7 @@ public class KeywordTests
         var game = TestGame.Start();
         var hand = game.P1().Hand.Count;
 
-        game.Play(TestCards.ShieldBlock).AssertOk();
+        game.Play(TestCards.Bulwark).AssertOk();
 
         Assert.Equal(5, game.P1().Hero.Armor);
         Assert.Equal(hand + 1, game.P1().Hand.Count);
@@ -224,7 +224,7 @@ public class KeywordTests
         var game = TestGame.Start();
         game.P1().Hero.Damage = 1;
 
-        game.Play(TestCards.VoodooDoctor, game.P1().Hero).AssertOk();
+        game.Play(TestCards.Medic, game.P1().Hero).AssertOk();
 
         Assert.Equal(30, game.P1().Hero.Health);
         Assert.Equal(new Healed(game.P1().Board[0].Id, game.P1().Hero.Id, 1), game.Log.OfType<Healed>().Single());
@@ -234,9 +234,9 @@ public class KeywordTests
     public void Buff_IncreasesStats()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Mote);
 
-        game.Play(TestCards.BlessingOfKings, wisp).AssertOk();
+        game.Play(TestCards.Blessing, wisp).AssertOk();
 
         Assert.Equal(5, wisp.Attack);
         Assert.Equal(5, wisp.Health);
@@ -246,9 +246,9 @@ public class KeywordTests
     public void ThisTurnBuff_WearsOffAtEndOfTurn()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P1(), TestCards.Mote);
 
-        game.Play(TestCards.AbusiveSergeant, wisp).AssertOk();
+        game.Play(TestCards.Taskmaster, wisp).AssertOk();
         Assert.Equal(3, wisp.Attack);
 
         game.EndTurn();
@@ -259,12 +259,12 @@ public class KeywordTests
     public void Silence_RemovesTauntBuffsAndFreeze()
     {
         var game = TestGame.Start();
-        var grunt = game.PutOnBoard(game.P2(), TestCards.FrostwolfGrunt);
+        var grunt = game.PutOnBoard(game.P2(), TestCards.Guard);
         game.Buff(grunt, 4, 4);
         game.DealDamage(null, grunt, 3); // 6/6 with 3 damage -> 6/3
         game.Freeze(grunt);
 
-        game.Play(TestCards.IronbeakOwl, grunt).AssertOk();
+        game.Play(TestCards.Hushbird, grunt).AssertOk();
 
         Assert.False(grunt.HasTaunt);
         Assert.False(grunt.IsFrozen);
@@ -278,11 +278,11 @@ public class KeywordTests
     public void Silence_KeepsHealthThatFitsTheNewMaximum()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Mote);
         game.Buff(wisp, 0, 2);
         game.DealDamage(null, wisp, 2); // 1/3 with 2 damage
 
-        game.Play(TestCards.IronbeakOwl, wisp).AssertOk();
+        game.Play(TestCards.Hushbird, wisp).AssertOk();
 
         // Lost 2 health from the buff, damage 2 -> 0, so it survives at 1/1.
         Assert.Equal(1, wisp.Health);
@@ -293,9 +293,9 @@ public class KeywordTests
     public void Assassinate_DestroysAMinion()
     {
         var game = TestGame.Start();
-        var ogre = game.PutOnBoard(game.P2(), TestCards.BoulderfistOgre);
+        var ogre = game.PutOnBoard(game.P2(), TestCards.Giant);
 
-        game.Play(TestCards.Assassinate, ogre).AssertOk();
+        game.Play(TestCards.Slay, ogre).AssertOk();
 
         Assert.Empty(game.P2().Board);
     }
