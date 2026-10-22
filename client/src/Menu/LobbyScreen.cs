@@ -73,7 +73,7 @@ public partial class LobbyScreen : Control
         left.AddThemeConstantOverride("separation", 10);
         columns.AddChild(left);
         left.AddChild(Section("Ваша колода"));
-        _deck = new DeckPicker();
+        _deck = new DeckPicker { Cards = LoadCards };
         _deck.Changed += () =>
         {
             _deckDirty = true;
@@ -370,20 +370,25 @@ public partial class LobbyScreen : Control
         UpdateControls();
     }
 
+    /// <summary>The local card data (for checking deck codes and showing cards), or null.</summary>
+    private static CardDatabase? LoadCards()
+    {
+        if ((DevDriver.Get("data") ?? Settings.DataPath) is not { } dataPath)
+            return null;
+        try
+        {
+            return CardDataStore.Load(dataPath).Cards;
+        }
+        catch (Exception e)
+        {
+            GD.Print($"Local card data not loaded: {e.Message}");
+            return null;
+        }
+    }
+
     private void StartMatch(NetworkMatch net)
     {
-        CardDatabase? cards = null;
-        if ((DevDriver.Get("data") ?? Settings.DataPath) is { } dataPath)
-        {
-            try
-            {
-                cards = CardDataStore.Load(dataPath).Cards;
-            }
-            catch (Exception e)
-            {
-                GD.Print($"Local card data not loaded: {e.Message}");
-            }
-        }
+        var cards = LoadCards();
 
         MatchConfig.Current = new MatchConfig
         {

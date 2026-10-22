@@ -56,15 +56,25 @@ public partial class MainMenu : Control
         column.AddChild(Palette.MakeLabel("BrewStone", 48, Palette.Selected, Palette.Bold, HorizontalAlignment.Center, outline: 6));
         column.AddChild(Palette.MakeLabel("Локальная партия: вдвоём за одним компьютером или против бота", 18, Palette.TextDim,
             Palette.Condensed, HorizontalAlignment.Center));
+        var links = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        links.AddThemeConstantOverride("separation", 16);
+        column.AddChild(links);
+        var deckEditor = Palette.MakeButton("Колоды", 20);
+        deckEditor.CustomMinimumSize = new Vector2(260, 44);
+        deckEditor.Pressed += () =>
+        {
+            SaveSettings();
+            GetTree().ChangeSceneToFile("res://scenes/decks.tscn");
+        };
+        links.AddChild(deckEditor);
         var network = Palette.MakeButton("Сетевая игра →", 20);
-        network.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         network.CustomMinimumSize = new Vector2(260, 44);
         network.Pressed += () =>
         {
             SaveSettings();
             GetTree().ChangeSceneToFile("res://scenes/lobby.tscn");
         };
-        column.AddChild(network);
+        links.AddChild(network);
 
         // Card data.
         column.AddChild(Section("Данные карт"));
@@ -196,11 +206,27 @@ public partial class MainMenu : Control
         var name = new LineEdit { Text = defaultName, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         nameRow.AddChild(name);
 
-        var deck = new DeckPicker();
+        var deck = new DeckPicker { Cards = LoadCardsQuietly };
         box.AddChild(deck);
 
         var panel = new PlayerPanel { Name = name, Deck = deck, Title = titleLabel };
         return panel;
+    }
+
+    /// <summary>The chosen card data for checking deck codes, or null if it isn't there yet.</summary>
+    private CardDatabase? LoadCardsQuietly()
+    {
+        var path = _dataPath?.Text.Trim();
+        if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            return null;
+        try
+        {
+            return CardDataStore.Load(path).Cards;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private void UpdateModeLabels()
