@@ -225,9 +225,12 @@ public sealed class MatchServer : IDisposable
             return;
         }
 
+        // Back to an old seat: by token, or by name (after restarting the game the token is gone).
         var index = hello.Token is { } token
             ? Array.FindIndex(_seats, s => s.Token == token && s.Connection is null)
             : -1;
+        if (index < 0 && _session is not null)
+            index = Array.FindIndex(_seats, s => s.Connection is null && s.Name == hello.Name.Trim());
         var returning = index >= 0;
         if (!returning)
             index = Array.FindIndex(_seats, s => s.Connection is null && s.Name is null);

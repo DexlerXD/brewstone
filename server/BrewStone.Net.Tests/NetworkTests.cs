@@ -224,6 +224,20 @@ public sealed class NetworkTests : IDisposable
     }
 
     [Fact]
+    public void After_restarting_the_game_a_player_gets_back_in_by_name()
+    {
+        var (_, bob) = StartMatch();
+        var you = bob.Match!.You;
+        bob.Dispose();
+        WaitUntil(() => _clients[0].Lobby?.Seats.Any(s => !s.Connected) == true, "bob gone");
+
+        var newBob = Connect("Bob");
+        Assert.Equal(1, newBob.Seat);
+        WaitUntil(() => newBob.Match is not null, "back in the game");
+        Assert.Equal(you, newBob.Match!.You);
+    }
+
+    [Fact]
     public void A_rematch_starts_when_both_ask()
     {
         var (alice, bob) = StartMatch();

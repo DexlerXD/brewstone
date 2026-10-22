@@ -126,6 +126,12 @@ public static partial class Texts
             return "Ошибка движка: " + message["Engine error: ".Length..];
         if (message.Contains("isn't implemented yet"))
             return message.Replace(" isn't implemented yet.", " ещё не реализована.");
+        if (message.StartsWith("A deck needs 30 cards", StringComparison.Ordinal))
+            return message.Replace("A deck needs 30 cards, this one has", "В колоде должно быть 30 карт, а здесь");
+        if (message.Contains("is not allowed in"))
+            return message.Replace(" is not allowed in ", " не разрешена в формате ");
+        if (message.StartsWith("Unknown cards in the deck code", StringComparison.Ordinal))
+            return "В коде колоды есть карты, которых нет в данных карт (нужен другой билд).";
         return message;
     }
 
@@ -158,6 +164,7 @@ public static partial class Texts
         ["Cheats are off in this game."] = "Читы в этой партии выключены.",
         ["That player is controlled by a bot."] = "Этим игроком управляет бот.",
         ["Hero powers can't be put into a hand."] = "Силу героя нельзя взять в руку.",
+        ["Paste a deck code or pick another deck."] = "Вставьте код колоды или выберите другую колоду.",
     };
 
     [GeneratedRegex(@"\s+")]

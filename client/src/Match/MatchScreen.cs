@@ -37,8 +37,9 @@ public partial class MatchScreen : Control
     }
 
     private MatchConfig _config = null!;
-    private GameSession _session = null!;
-    private EventLog _eventLog = null!;
+    private IMatchConnection _connection = null!;
+    private EventLog? _eventLog;
+    private int _gameNumber;
 
     private IReadOnlyList<GameView>? _views;
     private Prompt? _prompt;
@@ -46,6 +47,7 @@ public partial class MatchScreen : Control
     private int? _handoffShownFor;
     private bool _handoffPending;
     private string? _crash;
+    private bool _reconnecting;
 
     private Mode _mode = Mode.Idle;
     private PendingAction? _pending;
@@ -56,7 +58,6 @@ public partial class MatchScreen : Control
     public override void _Ready()
     {
         _config = MatchConfig.Current ?? throw new InvalidOperationException("No match was configured; start from the menu.");
-        _eventLog = new EventLog(_config.Cards, new[] { _config.First.Name, _config.Second.Name });
 
         BuildLayout();
         StartSession(_config);
@@ -64,32 +65,72 @@ public partial class MatchScreen : Control
 
     public override void _ExitTree()
     {
-        _session?.Dispose();
+        _connection?.Dispose();
     }
 
+    /// <summary>Starts a local game (again), or attaches to the network game.</summary>
     private void StartSession(MatchConfig config)
     {
-        _session?.Dispose();
+        if (_connection is not null && _connection != config.Network)
+            _connection.Dispose();
         _config = config;
         MatchConfig.Current = config;
+        ResetTable();
+        _connection = config.Connect();
+        _gameNumber = config.Network?.MatchNumber ?? 0;
+    }
+
+    /// <summary>Clears everything about the previous game.</summary>
+    private void ResetTable()
+    {
         _views = null;
         _prompt = null;
         _crash = null;
+        _eventLog = null;
         _handoffShownFor = null;
         _handoffPending = false;
+        _newEvents.Clear();
         CancelAction();
         ClearLog();
-        AppendLog($"[color=#b5a98f]Партия: {Texts.Escape(config.First.Name)} ({Texts.ClassName(config.First.Hero.Class)}) против "
-                  + $"{Texts.Escape(config.Second.Name)} ({Texts.ClassName(config.Second.Hero.Class)}), seed {config.Seed}.[/color]");
+    }
 
-        _session = config.CreateSession();
-        _session.Start();
+    /// <summary>"Ещё раз": a new local game, or asking the opponent for one.</summary>
+    private void Rematch()
+    {
+        if (_config.Network is { } network)
+            network.Client.AskRematch();
+        else
+            StartSession(_config.Rematch());
     }
 
     public override void _Process(double delta)
     {
         var changed = false;
-        while (_session.TryGetUpdate(out var update))
+        if (_config.Network is { } network)
+        {
+            network.Client.Poll();
+            if (network.MatchNumber != _gameNumber)
+            {
+                // The server started the next game (a rematch).
+                _gameNumber = network.MatchNumber;
+                ResetTable();
+                changed = true;
+            }
+
+            while (network.Client.TryGetNotice(out var notice))
+            {
+                AppendLog($"[color=#9fd8ff]{Texts.Escape(notice)}[/color]");
+                ShowBanner(notice, small: true);
+            }
+
+            if (!network.Client.IsConnected && !_reconnecting && _connectionLost is null)
+            {
+                _connectionLost = network.Client.DisconnectReason ?? "Соединение потеряно.";
+                changed = true;
+            }
+        }
+
+        while (_connection.TryGetUpdate(out var update))
         {
             Handle(update);
             changed = true;
@@ -99,9 +140,14 @@ public partial class MatchScreen : Control
             Render();
     }
 
+    private string? _connectionLost;
+
     private void Handle(SessionUpdate update)
     {
-        _views = update.Views;
+        _views = update.Views.Count == 1 ? new[] { update.Views[0], update.Views[0] } : update.Views;
+        if (_eventLog is null)
+            StartLog(_views[0]);
+
         switch (update)
         {
             case EventsUpdate events:
@@ -109,8 +155,7 @@ public partial class MatchScreen : Control
                 foreach (var e in events.Events)
                 {
                     _newEvents.Add(e);
-                    var viewer = _config.HasBot ? 0 : ViewerFor(update.Views[0]);
-                    if (_eventLog.Describe(e, events, viewer, _session.RevealAll) is { } line)
+                    if (_eventLog!.Describe(e, events, ViewerFor(_views[0]), _connection.RevealAll) is { } line)
                         AppendLog(line);
                 }
 
@@ -131,11 +176,20 @@ public partial class MatchScreen : Control
         }
     }
 
+    /// <summary>The log starts with who plays whom.</summary>
+    private void StartLog(GameView view)
+    {
+        _eventLog = new EventLog(CardName, view.Players.Select(p => p.Name).ToList());
+        var players = view.Players.Select(p => $"{Texts.Escape(p.Name)} ({Texts.ClassName(p.Class)})");
+        var seed = _config.Network is null ? $", seed {_config.Seed}" : "";
+        AppendLog($"[color=#b5a98f]Партия: {string.Join(" против ", players)}{seed}.[/color]");
+    }
+
     /// <summary>Whose eyes the table is shown through right now.</summary>
     private int ViewerFor(GameView any)
     {
-        if (_config.HasBot)
-            return 0;
+        if (_config.FixedViewer)
+            return _config.LocalPlayer;
         if (_prompt is not null)
             return _prompt.Player;
         return any.CurrentPlayer;
@@ -146,13 +200,14 @@ public partial class MatchScreen : Control
     private void Send(Command command)
     {
         CancelAction();
-        _session.Send(command);
+        _connection.Send(command);
     }
 
     #region Interaction
 
     private bool CanAct =>
-        View is { IsMyTurn: true } && _prompt is null && _crash is null && !_handoffPending && _config.IsHuman(_viewer);
+        View is { IsMyTurn: true } && _prompt is null && _crash is null && _connectionLost is null && !_handoffPending
+        && _config.IsHuman(_viewer);
 
     private void OnHandCardClicked(HandCardView card, MouseButton button)
     {
