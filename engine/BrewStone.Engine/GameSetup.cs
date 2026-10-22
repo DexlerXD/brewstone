@@ -6,17 +6,16 @@ public sealed record PlayerSetup
 {
     public required string Name { get; init; }
 
-    public required string HeroName { get; init; }
-
-    public required CardDefinition HeroPower { get; init; }
+    /// <summary>A card of type Hero; it brings its health and hero power.</summary>
+    public required CardDefinition Hero { get; init; }
 
     public required IReadOnlyList<CardDefinition> Deck { get; init; }
-
-    public int HeroHealth { get; init; } = 30;
 }
 
 public sealed record GameSetup
 {
+    public const string CoinId = "GAME_005";
+
     /// <summary>This player goes first.</summary>
     public required PlayerSetup First { get; init; }
 
@@ -29,6 +28,9 @@ public sealed record GameSetup
     /// Useful for tests and puzzles.
     /// </summary>
     public bool ShuffleDecks { get; init; } = true;
+
+    /// <summary>Cards available to effects (tokens, The Coin, totems...).</summary>
+    public CardDatabase Cards { get; init; } = CardDatabase.Default;
 }
 
 /// <summary>Result of a player action. Failed actions never change game state.</summary>

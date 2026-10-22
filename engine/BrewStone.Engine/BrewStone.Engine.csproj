@@ -15,4 +15,11 @@
     <InternalsVisibleTo Include="BrewStone.Engine.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Built-in card sets, loaded by CardDatabase.Default -->
+    <EmbeddedResource Include="Data\Cards\*.json" />
+    <!-- Built-in formats, loaded by GameFormat.BuiltIn -->
+    <EmbeddedResource Include="Data\Formats\*.json" />
+  </ItemGroup>
+
 </Project>

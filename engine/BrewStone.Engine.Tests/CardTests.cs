@@ -1,4 +1,3 @@
-using BrewStone.Engine.Cards.Sets;
 using BrewStone.Engine.Events;
 
 namespace BrewStone.Engine.Tests;
@@ -9,7 +8,7 @@ public class CardTests
     public void NotEnoughMana_FailsWithoutChangingState()
     {
         var game = TestGame.Start();
-        var fireball = game.Give(game.P1(), BasicCards.Fireball);
+        var fireball = game.Give(game.P1(), TestCards.Fireball);
         var logBefore = game.Log.Count;
         var handBefore = game.P1().Hand.ToList();
 
@@ -34,7 +33,7 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.EndTurn();
-        var coin = game.P2().Hand.Single(c => c.Definition == BasicCards.TheCoin);
+        var coin = game.P2().Hand.Single(c => c.Definition == TestCards.TheCoin);
 
         game.PlayCard(coin.Id).AssertOk();
 
@@ -48,7 +47,7 @@ public class CardTests
         var game = TestGame.Start();
         game.P1().SetMana(4);
         game.P2().Hero.Damage = 25;
-        var fireball = game.Give(game.P1(), BasicCards.Fireball);
+        var fireball = game.Give(game.P1(), TestCards.Fireball);
 
         game.PlayCard(fireball.Id, game.P2().Hero.Id).AssertOk();
 
@@ -63,7 +62,7 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(4);
-        var fireball = game.Give(game.P1(), BasicCards.Fireball);
+        var fireball = game.Give(game.P1(), TestCards.Fireball);
 
         game.PlayCard(fireball.Id).AssertFails("Choose a target");
         game.PlayCard(fireball.Id, targetId: 9999).AssertFails("Invalid target");
@@ -74,7 +73,7 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(3);
-        var intellect = game.Give(game.P1(), BasicCards.ArcaneIntellect);
+        var intellect = game.Give(game.P1(), TestCards.ArcaneIntellect);
 
         game.PlayCard(intellect.Id, game.P2().Hero.Id).AssertFails("doesn't take a target");
     }
@@ -86,7 +85,7 @@ public class CardTests
         game.P1().SetMana(4);
         game.P1().Hero.Damage = 27;
         game.P2().Hero.Damage = 27;
-        var hellfire = game.Give(game.P1(), BasicCards.Hellfire);
+        var hellfire = game.Give(game.P1(), TestCards.Hellfire);
 
         game.PlayCard(hellfire.Id).AssertOk();
 
@@ -99,9 +98,9 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(4);
-        var ownYeti = game.PutOnBoard(game.P1(), BasicCards.ChillwindYeti);
-        game.PutOnBoard(game.P2(), BasicCards.RiverCrocolisk);
-        var hellfire = game.Give(game.P1(), BasicCards.Hellfire);
+        var ownYeti = game.PutOnBoard(game.P1(), TestCards.ChillwindYeti);
+        game.PutOnBoard(game.P2(), TestCards.RiverCrocolisk);
+        var hellfire = game.Give(game.P1(), TestCards.Hellfire);
 
         game.PlayCard(hellfire.Id).AssertOk();
 
@@ -116,10 +115,10 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(2);
-        var wisp = game.PutOnBoard(game.P2(), BasicCards.Wisp);
-        var croc = game.PutOnBoard(game.P2(), BasicCards.RiverCrocolisk);
-        var coil1 = game.Give(game.P1(), BasicCards.MortalCoil);
-        var coil2 = game.Give(game.P1(), BasicCards.MortalCoil);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var croc = game.PutOnBoard(game.P2(), TestCards.RiverCrocolisk);
+        var coil1 = game.Give(game.P1(), TestCards.MortalCoil);
+        var coil2 = game.Give(game.P1(), TestCards.MortalCoil);
         var handBefore = game.P1().Hand.Count;
 
         game.PlayCard(coil1.Id, wisp.Id).AssertOk();
@@ -134,7 +133,7 @@ public class CardTests
     public void MortalCoil_CannotBePlayedWithoutMinions()
     {
         var game = TestGame.Start();
-        var coil = game.Give(game.P1(), BasicCards.MortalCoil);
+        var coil = game.Give(game.P1(), TestCards.MortalCoil);
 
         Assert.False(game.CanPlayCard(coil.Id));
         game.PlayCard(coil.Id).AssertFails("no valid targets");
@@ -146,9 +145,9 @@ public class CardTests
         for (ulong seed = 1; seed <= 50; seed++)
         {
             var game = TestGame.Start(seed: seed);
-            var wisp = game.PutOnBoard(game.P2(), BasicCards.Wisp);
-            var ownWisp = game.PutOnBoard(game.P1(), BasicCards.Wisp);
-            var missiles = game.Give(game.P1(), BasicCards.ArcaneMissiles);
+            var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+            var ownWisp = game.PutOnBoard(game.P1(), TestCards.Wisp);
+            var missiles = game.Give(game.P1(), TestCards.ArcaneMissiles);
 
             game.PlayCard(missiles.Id).AssertOk();
 
@@ -166,10 +165,10 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(2);
-        game.PutOnBoard(game.P2(), BasicCards.Wisp);
-        var croc = game.PutOnBoard(game.P2(), BasicCards.RiverCrocolisk);
-        var own = game.PutOnBoard(game.P1(), BasicCards.Wisp);
-        var explosion = game.Give(game.P1(), BasicCards.ArcaneExplosion);
+        game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var croc = game.PutOnBoard(game.P2(), TestCards.RiverCrocolisk);
+        var own = game.PutOnBoard(game.P1(), TestCards.Wisp);
+        var explosion = game.Give(game.P1(), TestCards.ArcaneExplosion);
 
         game.PlayCard(explosion.Id).AssertOk();
 
@@ -184,7 +183,7 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(3);
-        var intellect = game.Give(game.P1(), BasicCards.ArcaneIntellect);
+        var intellect = game.Give(game.P1(), TestCards.ArcaneIntellect);
         var handBefore = game.P1().Hand.Count;
 
         game.PlayCard(intellect.Id).AssertOk();
@@ -196,7 +195,7 @@ public class CardTests
     public void ElvenArcher_BattlecryNeedsTargetAndDealsDamage()
     {
         var game = TestGame.Start();
-        var archer = game.Give(game.P1(), BasicCards.ElvenArcher);
+        var archer = game.Give(game.P1(), TestCards.ElvenArcher);
 
         game.PlayCard(archer.Id).AssertFails("Choose a target");
 
@@ -209,8 +208,8 @@ public class CardTests
     public void ElvenArcher_CanKillAMinion()
     {
         var game = TestGame.Start();
-        var wisp = game.PutOnBoard(game.P2(), BasicCards.Wisp);
-        var archer = game.Give(game.P1(), BasicCards.ElvenArcher);
+        var wisp = game.PutOnBoard(game.P2(), TestCards.Wisp);
+        var archer = game.Give(game.P1(), TestCards.ElvenArcher);
 
         game.PlayCard(archer.Id, wisp.Id).AssertOk();
 
@@ -223,7 +222,7 @@ public class CardTests
     {
         var game = TestGame.Start();
         game.P1().SetMana(2);
-        var succubus = game.Give(game.P1(), BasicCards.Succubus);
+        var succubus = game.Give(game.P1(), TestCards.Succubus);
         var handBefore = game.P1().Hand.Count;
 
         game.PlayCard(succubus.Id).AssertOk();

@@ -1,0 +1,58 @@
+// Classic set (EXPERT1). Stats are as of late 2017; verify against HearthstoneJSON when importing.
+{
+  "set": "EXPERT1",
+  "cards": [
+    { "id": "EX1_008", "name": "Argent Squire", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+      "keywords": ["divineShield"], "text": "Divine Shield" },
+    { "id": "EX1_010", "name": "Worgen Infiltrator", "type": "minion", "cost": 1, "attack": 2, "health": 1,
+      "keywords": ["stealth"], "text": "Stealth" },
+    { "id": "CS2_188", "name": "Abusive Sergeant", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+      "text": "Battlecry: Give a minion +2 Attack this turn.", "target": "anyMinion",
+      "battlecry": [ { "do": "buff", "attack": 2, "thisTurn": true, "to": "target" } ] },
+    { "id": "NEW1_012", "name": "Mana Wyrm", "type": "minion", "class": "mage", "cost": 1, "attack": 1, "health": 3,
+      "text": "Whenever you cast a spell, gain +1 Attack.",
+      "triggers": [
+        { "on": "spellCast", "scope": "friendly", "effects": [ { "do": "buff", "attack": 1, "to": "self" } ] }
+      ] },
+    { "id": "EX1_096", "name": "Loot Hoarder", "type": "minion", "cost": 2, "attack": 2, "health": 1,
+      "text": "Deathrattle: Draw a card.",
+      "deathrattle": [ { "do": "draw" } ] },
+    { "id": "NEW1_019", "name": "Knife Juggler", "type": "minion", "cost": 2, "attack": 2, "health": 2,
+      "text": "After you summon a minion, deal 1 damage to a random enemy.",
+      "triggers": [
+        { "on": "minionSummoned", "scope": "otherFriendlyMinion",
+          "effects": [ { "do": "damage", "amount": 1, "to": "randomEnemyCharacter" } ] }
+      ] },
+    { "id": "EX1_162", "name": "Dire Wolf Alpha", "type": "minion", "cost": 2, "attack": 2, "health": 2,
+      "text": "Adjacent minions have +1 Attack.",
+      "auras": [ { "attack": 1, "to": "adjacent" } ] },
+    { "id": "EX1_402", "name": "Armorsmith", "type": "minion", "class": "warrior", "cost": 2, "attack": 1, "health": 4,
+      "text": "Whenever a friendly minion takes damage, gain 1 Armor.",
+      "triggers": [
+        { "on": "damageTaken", "scope": "friendlyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] }
+      ] },
+    { "id": "EX1_007", "name": "Acolyte of Pain", "type": "minion", "cost": 3, "attack": 1, "health": 3,
+      "text": "Whenever this minion takes damage, draw a card.",
+      "triggers": [
+        { "on": "damageTaken", "scope": "self", "effects": [ { "do": "draw" } ] }
+      ] },
+    { "id": "EX1_021", "name": "Thrallmar Farseer", "type": "minion", "cost": 3, "attack": 2, "health": 3,
+      "keywords": ["windfury"], "text": "Windfury" },
+    { "id": "EX1_170", "name": "Emperor Cobra", "type": "minion", "cost": 3, "attack": 2, "health": 3,
+      "keywords": ["poisonous"], "text": "Poisonous" },
+    { "id": "EX1_556", "name": "Harvest Golem", "type": "minion", "cost": 3, "attack": 2, "health": 3,
+      "text": "Deathrattle: Summon a 2/1 Damaged Golem.",
+      "deathrattle": [ { "do": "summon", "card": "skele21" } ] },
+    { "id": "CS2_117", "name": "Earthen Ring Farseer", "type": "minion", "cost": 3, "attack": 3, "health": 3,
+      "text": "Battlecry: Restore 3 Health.", "target": "anyCharacter",
+      "battlecry": [ { "do": "heal", "amount": 3, "to": "target" } ] },
+    { "id": "CS2_203", "name": "Ironbeak Owl", "type": "minion", "cost": 3, "attack": 2, "health": 1,
+      "text": "Battlecry: Silence a minion.", "target": "anyMinion",
+      "battlecry": [ { "do": "silence", "to": "target" } ] },
+    { "id": "EX1_595", "name": "Cult Master", "type": "minion", "cost": 4, "attack": 4, "health": 2,
+      "text": "Whenever one of your other minions dies, draw a card.",
+      "triggers": [
+        { "on": "minionDied", "scope": "otherFriendlyMinion", "effects": [ { "do": "draw" } ] }
+      ] }
+  ]
+}

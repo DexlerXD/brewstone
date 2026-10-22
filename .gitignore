@@ -19,3 +19,6 @@ TestResults/
 
 # Local environment
 .env
+
+# Card data imported from HearthstoneJSON (c) Blizzard Entertainment, not to be committed
+/cards-cache/

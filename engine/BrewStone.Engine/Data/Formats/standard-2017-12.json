@@ -1,0 +1,18 @@
+// Standard format at the release of Kobolds & Catacombs (patch 10.0, December 2017).
+{
+  "id": "standard-2017-12",
+  "name": "Standard: Kobolds & Catacombs (December 2017)",
+  "build": "22611",
+  // Basic, Classic, Whispers of the Old Gods, One Night in Karazhan, Mean Streets of Gadgetzan,
+  // Journey to Un'Goro, Knights of the Frozen Throne, Kobolds & Catacombs.
+  "sets": ["CORE", "EXPERT1", "OG", "KARA", "GANGS", "UNGORO", "ICECROWN", "LOOTAPALOOZA"],
+  // Hall of Fame (April 2017), in case the build still lists them under Classic.
+  "banned": [
+    "EX1_284", // Azure Drake
+    "EX1_016", // Sylvanas Windrunner
+    "EX1_298", // Ragnaros the Firelord
+    "EX1_316", // Power Overwhelming
+    "CS2_031", // Ice Lance
+    "EX1_128"  // Conceal
+  ]
+}

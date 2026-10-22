@@ -1,0 +1,71 @@
+// Heroes, hero powers and tokens: everything that isn't collectible.
+// HearthstoneJSON keeps all of these in the CORE set too.
+{
+  "set": "CORE",
+  "cards": [
+    { "id": "GAME_005", "name": "The Coin", "type": "spell", "cost": 0, "collectible": false,
+      "text": "Gain 1 Mana Crystal this turn only.",
+      "effects": [ { "do": "gainMana", "amount": 1 } ] },
+
+    // Heroes
+    { "id": "HERO_01", "name": "Garrosh Hellscream", "type": "hero", "class": "warrior", "health": 30, "heroPower": "CS2_102", "collectible": false },
+    { "id": "HERO_02", "name": "Thrall", "type": "hero", "class": "shaman", "health": 30, "heroPower": "CS2_049", "collectible": false },
+    { "id": "HERO_03", "name": "Valeera Sanguinar", "type": "hero", "class": "rogue", "health": 30, "heroPower": "CS2_083b", "collectible": false },
+    { "id": "HERO_04", "name": "Uther Lightbringer", "type": "hero", "class": "paladin", "health": 30, "heroPower": "CS2_101", "collectible": false },
+    { "id": "HERO_05", "name": "Rexxar", "type": "hero", "class": "hunter", "health": 30, "heroPower": "DS1h_292", "collectible": false },
+    { "id": "HERO_06", "name": "Malfurion Stormrage", "type": "hero", "class": "druid", "health": 30, "heroPower": "CS2_017", "collectible": false },
+    { "id": "HERO_07", "name": "Gul'dan", "type": "hero", "class": "warlock", "health": 30, "heroPower": "CS2_056", "collectible": false },
+    { "id": "HERO_08", "name": "Jaina Proudmoore", "type": "hero", "class": "mage", "health": 30, "heroPower": "CS2_034", "collectible": false },
+    { "id": "HERO_09", "name": "Anduin Wrynn", "type": "hero", "class": "priest", "health": 30, "heroPower": "CS1h_001", "collectible": false },
+
+    // Hero powers
+    { "id": "CS2_102", "name": "Armor Up!", "type": "heroPower", "class": "warrior", "cost": 2, "collectible": false,
+      "text": "Gain 2 Armor.",
+      "effects": [ { "do": "gainArmor", "amount": 2 } ] },
+    { "id": "CS2_049", "name": "Totemic Call", "type": "heroPower", "class": "shaman", "cost": 2, "collectible": false,
+      "text": "Summon a random Totem.",
+      "effects": [ { "do": "script", "name": "totemicCall" } ] },
+    { "id": "CS2_083b", "name": "Dagger Mastery", "type": "heroPower", "class": "rogue", "cost": 2, "collectible": false,
+      "text": "Equip a 1/2 Dagger.",
+      "effects": [ { "do": "equipWeapon", "card": "CS2_082" } ] },
+    { "id": "CS2_101", "name": "Reinforce", "type": "heroPower", "class": "paladin", "cost": 2, "collectible": false,
+      "text": "Summon a 1/1 Silver Hand Recruit.",
+      "effects": [ { "do": "summon", "card": "CS2_101t" } ] },
+    { "id": "DS1h_292", "name": "Steady Shot", "type": "heroPower", "class": "hunter", "cost": 2, "collectible": false,
+      "text": "Deal 2 damage to the enemy hero.",
+      "effects": [ { "do": "damage", "amount": 2, "to": "enemyHero" } ] },
+    { "id": "CS2_017", "name": "Shapeshift", "type": "heroPower", "class": "druid", "cost": 2, "collectible": false,
+      "text": "+1 Attack this turn. +1 Armor.",
+      "effects": [
+        { "do": "buff", "attack": 1, "thisTurn": true, "to": "friendlyHero" },
+        { "do": "gainArmor", "amount": 1 }
+      ] },
+    { "id": "CS2_056", "name": "Life Tap", "type": "heroPower", "class": "warlock", "cost": 2, "collectible": false,
+      "text": "Draw a card and take 2 damage.",
+      "effects": [
+        { "do": "draw" },
+        { "do": "damage", "amount": 2, "to": "friendlyHero" }
+      ] },
+    { "id": "CS2_034", "name": "Fireblast", "type": "heroPower", "class": "mage", "cost": 2, "collectible": false,
+      "text": "Deal 1 damage.", "target": "anyCharacter",
+      "effects": [ { "do": "damage", "amount": 1, "to": "target" } ] },
+    { "id": "CS1h_001", "name": "Lesser Heal", "type": "heroPower", "class": "priest", "cost": 2, "collectible": false,
+      "text": "Restore 2 Health.", "target": "anyCharacter",
+      "effects": [ { "do": "heal", "amount": 2, "to": "target" } ] },
+
+    // Tokens
+    { "id": "CS2_082", "name": "Wicked Knife", "type": "weapon", "class": "rogue", "cost": 1, "attack": 1, "durability": 2, "collectible": false },
+    { "id": "CS2_101t", "name": "Silver Hand Recruit", "type": "minion", "class": "paladin", "cost": 1, "attack": 1, "health": 1, "collectible": false },
+    { "id": "CS2_050", "name": "Searing Totem", "type": "minion", "class": "shaman", "cost": 1, "attack": 1, "health": 1, "collectible": false },
+    { "id": "CS2_051", "name": "Stoneclaw Totem", "type": "minion", "class": "shaman", "cost": 1, "attack": 0, "health": 2,
+      "keywords": ["taunt"], "text": "Taunt", "collectible": false },
+    { "id": "NEW1_009", "name": "Healing Totem", "type": "minion", "class": "shaman", "cost": 1, "attack": 0, "health": 2, "collectible": false,
+      "text": "At the end of your turn, restore 1 Health to all friendly minions.",
+      "triggers": [
+        { "on": "turnEnd", "scope": "friendly", "effects": [ { "do": "heal", "amount": 1, "to": "friendlyMinions" } ] }
+      ] },
+    { "id": "CS2_052", "name": "Wrath of Air Totem", "type": "minion", "class": "shaman", "cost": 1, "attack": 0, "health": 2,
+      "spellDamage": 1, "text": "Spell Damage +1", "collectible": false },
+    { "id": "skele21", "name": "Damaged Golem", "type": "minion", "cost": 1, "attack": 2, "health": 1, "collectible": false }
+  ]
+}

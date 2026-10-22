@@ -26,6 +26,8 @@ public sealed class Player
     /// <summary>Minions in play, left to right.</summary>
     public List<Minion> Board { get; } = new();
 
+    public Weapon? Weapon { get; internal set; }
+
     public int MaxMana { get; internal set; }
 
     /// <summary>Mana available to spend this turn.</summary>
@@ -41,6 +43,9 @@ public sealed class Player
     public bool IsBoardFull => Board.Count >= MaxBoardSize;
 
     public bool IsHandFull => Hand.Count >= MaxHandSize;
+
+    /// <summary>Bonus damage for spells, from minions with Spell Damage.</summary>
+    public int SpellDamage => Board.Sum(m => m.SpellDamage);
 
     internal Player(int index, string name, CardDefinition heroPower)
     {
