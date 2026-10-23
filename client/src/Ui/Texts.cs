@@ -100,6 +100,9 @@ public static partial class Texts
         @"\b(" + string.Join("|", BoldWords.OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")\b",
         RegexOptions.Compiled);
 
+    /// <summary>BBCode text without its tags (for measuring it).</summary>
+    public static string StripBbcode(string text) => Regex.Replace(text, @"\[[^\]]*\]", "");
+
     /// <summary>Makes text safe to put into BBCode.</summary>
     public static string Escape(string text)
     {
@@ -148,9 +151,14 @@ public static partial class Texts
         ["Your board is full."] = "На столе нет места.",
         ["The board is full."] = "На столе нет места.",
         ["There are no valid targets."] = "Нет подходящих целей.",
+        ["There are no enemy minions."] = "У противника нет существ.",
+        ["Not enough enemy minions."] = "У противника слишком мало существ.",
+        ["Not enough minions."] = "На столе слишком мало существ.",
+        ["You need a weapon."] = "Нужно оружие.",
         ["Choose a target."] = "Выберите цель.",
         ["Invalid target."] = "Неподходящая цель.",
         ["You can't target a minion with Stealth."] = "Нельзя выбрать целью существо с «Маскировкой».",
+        ["That character is Immune."] = "У этого персонажа «Неуязвимость».",
         ["You already have that Secret."] = "Такой секрет уже есть.",
         ["You can't have more Secrets."] = "Больше секретов нельзя.",
         ["That card is not in your hand."] = "Этой карты нет в руке.",

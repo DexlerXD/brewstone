@@ -36,6 +36,9 @@ public sealed class Card : Entity
     /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
     public int CostChange { get; internal set; }
 
+    /// <summary>What effects changed on this card in hand, by card (the minion keeps them).</summary>
+    public List<Enchantment> Enchantments { get; } = new();
+
     /// <summary>Keywords a weapon card keeps (Kingsbane shuffled back with its poisons).</summary>
     public Keyword ExtraKeywords { get; internal set; }
 
@@ -111,6 +114,12 @@ public abstract class Character : Entity
 
     /// <summary>Attack bonus that lasts until the end of the turn.</summary>
     public int TemporaryAttack { get; internal set; }
+
+    /// <summary>What effects changed on this character, by card (for showing; Silence clears it).</summary>
+    public List<Enchantment> Enchantments { get; } = new();
+
+    /// <summary>What auras give it right now, recalculated with the auras.</summary>
+    public IReadOnlyList<Enchantment> AuraEnchantments { get; internal set; } = Array.Empty<Enchantment>();
 
     public virtual int Attack => Math.Max(0, BaseAttack + BuffAttack + AuraAttack + TemporaryAttack);
 
@@ -347,6 +356,9 @@ public sealed class Weapon : Entity
         BaseAttack = definition.Attack;
         Durability = definition.Durability;
     }
+
+    /// <summary>What effects changed on this weapon, by card.</summary>
+    public List<Enchantment> Enchantments { get; } = new();
 
     /// <summary>Keywords given to the weapon (Leeching Poison, Envenom Weapon).</summary>
     public Keyword ExtraKeywords { get; internal set; }

@@ -181,6 +181,8 @@ public sealed partial class Game
         {
             if (defender.HasStealth)
                 return ActionResult.Fail("You can't attack a minion with Stealth.");
+            if (defender.IsImmune)
+                return ActionResult.Fail("That character is Immune.");
 
             return defender.Controller.Board.Any(m => m.HasTaunt && !m.HasStealth && !m.IsMortallyWounded)
                 ? ActionResult.Fail("A minion with Taunt is in the way.")
@@ -351,6 +353,17 @@ public sealed partial class Game
                 return ActionResult.Fail("You already have that Secret.");
             if (player.Secrets.Count >= Player.MaxSecrets)
                 return ActionResult.Fail("You can't have more Secrets.");
+        }
+
+        if (definition.Requires is { } requires)
+        {
+            int Minions(Player p) => p.Board.Count(m => !m.IsDormant && !m.IsMortallyWounded);
+            if (Minions(player.Opponent) < requires.EnemyMinions)
+                return ActionResult.Fail(requires.EnemyMinions == 1 ? "There are no enemy minions." : "Not enough enemy minions.");
+            if (Minions(player) + Minions(player.Opponent) < requires.Minions)
+                return ActionResult.Fail("Not enough minions.");
+            if (requires.Weapon && player.Weapon is null)
+                return ActionResult.Fail("You need a weapon.");
         }
 
         // Targeted spells need a target to exist; battlecries just fizzle without one.
@@ -530,9 +543,13 @@ public sealed partial class Game
         if (target is not null)
             return ActionResult.Ok();
 
-        return GetEntity<Minion>(targetId.Value) is { HasStealth: true } stealthed && stealthed.Controller != controller
-            ? ActionResult.Fail("You can't target a minion with Stealth.")
-            : ActionResult.Fail("Invalid target.");
+        return GetEntity<Character>(targetId.Value) switch
+        {
+            Minion { HasStealth: true } stealthed when stealthed.Controller != controller =>
+                ActionResult.Fail("You can't target a minion with Stealth."),
+            { IsImmune: true } immune when immune.Controller != controller => ActionResult.Fail("That character is Immune."),
+            _ => ActionResult.Fail("Invalid target."),
+        };
     }
 
     private bool IsPlaying(out ActionResult failure)

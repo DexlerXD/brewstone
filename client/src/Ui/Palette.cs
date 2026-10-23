@@ -121,6 +121,9 @@ public static class Palette
         label.ClipText = true;
         label.Position = position;
         label.Size = boxSize;
+        // A small box (the race plaque on a card in hand) can be lower than one line of text:
+        // then the label grows up and down equally and stays centered on the box.
+        label.GrowVertical = Control.GrowDirection.Both;
         return label;
     }
 

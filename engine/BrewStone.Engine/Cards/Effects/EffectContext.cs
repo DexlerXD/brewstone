@@ -23,6 +23,9 @@ public sealed record EffectContext(Game Game, Player Controller, Entity Source, 
     /// <summary>The effect is a Hero Power: its keywords (Lifesteal) apply instead of the weapon's.</summary>
     public bool IsHeroPower { get; init; }
 
+    /// <summary>Changes made by this effect are shown as coming from this card (an adaptation) instead of the source.</summary>
+    public string? EnchantmentCardId { get; init; }
+
     /// <summary>Keywords the damage of this effect carries, when they aren't the source's own.</summary>
     internal Keyword? DamageKeywords => IsHeroPower ? Controller.HeroPower.Keywords : null;
 

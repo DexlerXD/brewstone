@@ -122,6 +122,67 @@ public sealed partial class Game
 
     #region Stats and keywords
 
+    /// <summary>The card the running effect comes from (a Hero Power for Hero Power effects).</summary>
+    private string? CurrentEffectCardId()
+    {
+        if (EffectSources.Count == 0)
+            return null;
+
+        var context = EffectSources.Peek();
+        if (context.EnchantmentCardId is { } shownAs)
+            return shownAs;
+        if (context.IsHeroPower)
+            return context.Controller.HeroPower.Id;
+        return context.Source switch
+        {
+            Card card => card.Definition.Id,
+            Minion minion => minion.Definition.Id,
+            Weapon weapon => weapon.Definition.Id,
+            Hero hero => hero.Definition.Id,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// Remembers a change for showing it on the card. The same change from the same card again
+    /// counts up (two Blessings of Kings: "×2 +4/+4").
+    /// </summary>
+    private void Enchant(List<Enchantment> list, int attack = 0, int health = 0, Keyword keywords = Keyword.None,
+        bool thisTurn = false, CardDefinition? deathrattle = null, bool givesDeathrattle = false)
+    {
+        if (CurrentEffectCardId() is not { } source || (attack == 0 && health == 0 && keywords == Keyword.None && !givesDeathrattle))
+            return;
+
+        var added = new Enchantment
+        {
+            SourceCardId = source,
+            Attack = attack,
+            Health = health,
+            Keywords = keywords,
+            ThisTurn = thisTurn,
+            Deathrattle = givesDeathrattle,
+            DeathrattleCardId = deathrattle?.Id,
+        };
+        if (list.FirstOrDefault(added.IsSameAs) is { } same)
+            same.Count++;
+        else
+            list.Add(added);
+    }
+
+    /// <summary>Gives a minion an extra Deathrattle (Living Spores; <paramref name="from"/>: whose it was, Seeping Oozeling).</summary>
+    public void GiveDeathrattle(Minion minion, IReadOnlyList<EffectSpec> deathrattle, CardDefinition? from = null)
+    {
+        minion.ExtraDeathrattles.Add(deathrattle);
+        Enchant(minion.Enchantments, deathrattle: from, givesDeathrattle: true);
+    }
+
+    /// <summary>The same for a card in hand; the minion gets it when played (Val'anyr).</summary>
+    public void GiveDeathrattle(Card card, IReadOnlyList<EffectSpec> deathrattle)
+    {
+        card.ExtraDeathrattles.Add(deathrattle);
+        Enchant(card.Enchantments, givesDeathrattle: true);
+    }
+
     /// <summary>
     /// Changes attack/health. "This turn" buffs only give attack until the end of the turn.
     /// </summary>
@@ -137,6 +198,8 @@ public sealed partial class Game
             target.BuffAttack += attack;
             target.BuffHealth += health;
         }
+
+        Enchant(target.Enchantments, attack, health, thisTurn: thisTurn);
 
         Raise(new CharacterBuffed(target.Id, attack, health, thisTurn));
     }
@@ -157,6 +220,19 @@ public sealed partial class Game
             target.BuffHealth = 0;
             target.Damage = 0;
         }
+
+        // Earlier buffs of what was set are gone.
+        foreach (var earlier in target.Enchantments)
+        {
+            if (attack is not null)
+                (earlier.Attack, earlier.SetAttack) = (0, null);
+            if (health is not null)
+                (earlier.Health, earlier.SetHealth) = (0, null);
+        }
+
+        target.Enchantments.RemoveAll(e => e.IsEmpty);
+        if (CurrentEffectCardId() is { } source)
+            target.Enchantments.Add(new Enchantment { SourceCardId = source, SetAttack = attack, SetHealth = health });
 
         Raise(new StatsSet(target.Id, attack, health));
         RefreshAuras();
@@ -190,6 +266,7 @@ public sealed partial class Game
     {
         card.BuffAttack += attack;
         card.BuffHealth += health;
+        Enchant(card.Enchantments, attack, health);
         Raise(new CardBuffedInHand(card.Owner.Index, card.Id, attack, health));
     }
 
@@ -203,6 +280,7 @@ public sealed partial class Game
     public void GiveKeywords(Minion minion, Keyword keywords)
     {
         minion.Keywords |= keywords;
+        Enchant(minion.Enchantments, keywords: keywords);
         Raise(new KeywordsGained(minion.Id, keywords.ToString()));
     }
 
@@ -231,6 +309,7 @@ public sealed partial class Game
             minion.Damage = Math.Max(0, minion.Damage - lostHealth);
 
         minion.Keywords = Keyword.None;
+        minion.Enchantments.Clear();
         minion.IsFrozen = false;
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
@@ -351,6 +430,7 @@ public sealed partial class Game
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
         minion.Keywords |= card.ExtraKeywords;
+        minion.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
         minion.ExtraDeathrattles.AddRange(card.ExtraDeathrattles);
         minion.IsDormant = card.Definition.StartsDormant;
         if (player.MinionsAreFiveFive)
@@ -398,6 +478,7 @@ public sealed partial class Game
     public Minion BecomeCopy(Minion minion, Minion original)
     {
         var copy = Transform(minion, original.Definition);
+        copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BuffAttack = original.BuffAttack;
         copy.BuffHealth = original.BuffHealth;
         copy.Damage = original.Damage;
@@ -604,6 +685,7 @@ public sealed partial class Game
         if (copy is null)
             return null;
 
+        copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BuffAttack = original.BuffAttack;
         copy.BuffHealth = original.BuffHealth;
         copy.Damage = original.Damage;
@@ -621,6 +703,7 @@ public sealed partial class Game
         Cards.All
             .Where(Decks.DeckRules.IsDeckable)
             .Where(c => c.IsImplemented)
+            .Where(c => c.Quest is null) // Quests are never Discovered or generated, like in the game
             .Where(c => Format is null || Format.Allows(c))
             .Where(c => filter is null || filter.Matches(c))
             .OrderBy(c => c.Id, StringComparer.Ordinal)
@@ -846,9 +929,17 @@ public sealed partial class Game
 
         weapon.Attack = Math.Max(0, weapon.Attack + attack);
         weapon.Durability += durability;
+        if (attack != 0 || durability > 0)
+            Enchant(weapon.Enchantments, attack, Math.Max(0, durability));
         Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
         if (weapon.Durability <= 0)
             DestroyWeapon(player);
+    }
+
+    public void GiveWeaponKeywords(Weapon weapon, Keyword keywords)
+    {
+        weapon.ExtraKeywords |= keywords;
+        Enchant(weapon.Enchantments, keywords: keywords);
     }
 
     /// <summary>Equips a new weapon, destroying the old one.</summary>
@@ -866,6 +957,7 @@ public sealed partial class Game
         weapon.Attack += card.BuffAttack;
         weapon.Durability += card.BuffHealth;
         weapon.ExtraKeywords = card.ExtraKeywords;
+        weapon.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
         RefreshAuras(); // "while you have a weapon"

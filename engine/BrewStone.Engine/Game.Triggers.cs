@@ -303,9 +303,20 @@ public sealed partial class Game
     /// the minion keeps its current health if it still fits under the new maximum
     /// (damage is taken from aura health first), like in Hearthstone.
     /// </summary>
+    /// <summary>Two Warleaders make one "+2 Attack" line with Count 2.</summary>
+    private static void AddAuraEnchantment(List<Enchantment> list, Minion source, int attack, int health, Keyword keywords)
+    {
+        var added = new Enchantment { SourceCardId = source.Definition.Id, Attack = attack, Health = health, Keywords = keywords, FromAura = true };
+        if (list.FirstOrDefault(added.IsSameAs) is { } same)
+            same.Count++;
+        else
+            list.Add(added);
+    }
+
     internal void RefreshAuras()
     {
         var bonuses = AllMinions.ToDictionary(m => m, _ => (Attack: 0, Health: 0, Keywords: Keyword.None));
+        var sources = AllMinions.ToDictionary(m => m, _ => new List<Enchantment>());
         var weaponBonus = Players.ToDictionary(p => p, _ => 0);
 
         foreach (var source in AllMinions)
@@ -327,6 +338,7 @@ public sealed partial class Game
                         continue;
                     var (attack, health, keywords) = bonuses[target];
                     bonuses[target] = (attack + aura.Attack * times, health + aura.Health * times, keywords | aura.Keywords);
+                    AddAuraEnchantment(sources[target], source, aura.Attack * times, aura.Health * times, aura.Keywords);
                 }
             }
         }
@@ -335,6 +347,7 @@ public sealed partial class Game
         {
             minion.AuraAttack = attack;
             minion.AuraKeywords = keywords;
+            minion.AuraEnchantments = sources[minion];
             if (health < minion.AuraHealth)
                 minion.Damage = Math.Max(0, minion.Damage - (minion.AuraHealth - health));
             minion.AuraHealth = health;

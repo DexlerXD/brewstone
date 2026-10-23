@@ -1,2 +1,6 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# Windows scripts need CRLF (cmd misreads labels in LF files).
+*.bat text eol=crlf
+*.cmd text eol=crlf

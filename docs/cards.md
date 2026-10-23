@@ -103,6 +103,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `onDiscard` | существа, заклинания, оружие | список действий, когда карту сбрасывают из руки (Silverware Golem) |
 | `costModifiers` | карты в руке | изменение своей стоимости, см. «Стоимость» |
 | `costAuras` | существа | изменение стоимости карт в руке, пока существо на столе |
+| `requires` | заклинания | без этого карту нельзя разыграть: `{ "enemyMinions": 2 }` (Forked Lightning), `{ "minions": 2 }` (Brawl), `{ "weapon": true }` (Deadly Poison) |
 | `quest` | заклинания | Задание: `{ "goal": 5, "reward": "UNG_116t" }`, см. «Задания, К'Тун, спящие существа» |
 | `startsDormant` | существа | входит в игру спящим (The Darkness, Nether Portal) |
 | `playerAuras` | существа | правила для игрока, пока существо на столе: см. ниже |
@@ -110,6 +111,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `attackEqualsHealth` | существа | атака всегда равна здоровью (Lightspawn) |
 | `elusiveToEnemies` | существа | целью заклинаний и сил героя его может выбрать только владелец (Shimmering Courser) |
 | `unlimitedAttacks`, `cantAttackHeroes`, `loseAttackVsMinions`, `attackFromArmor` | оружие | атак сколько угодно (Fool's Bane); нельзя атаковать героев; атака по существу стоит 1 атаки вместо прочности (Gorehowl); атака равна броне (Bladed Gauntlet) |
+| `keepsEnchantments` | оружие | бонусы атаки и ключевые слова сохраняются, когда оружие возвращается в руку или колоду (Kingsbane) |
 | `shiftsInHand` | карты в руке | фильтр: каждый ход в руке превращается в случайную подходящую карту (Shifter Zerus: `{ "type": "minion" }`) |
 | `identifyInHand` | карты в руке | id вариантов: попав в руку, карта становится одним из них (Unidentified Maul) |
 | `startOfGame` | карты в колоде | действия в начале партии, до стартовой руки (Prince Malchezaar) |

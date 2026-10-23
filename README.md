@@ -69,8 +69,9 @@ Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в
   `client/assets/art/<id карты>.png` — для своих карт, в репозитории; `cards-cache/art/custom/<id>.png` —
   только у вас, заменяют скачанные. Подробнее в `client/assets/art/README.txt`.
 - **Режим** — против бота или вдвоём за одним компьютером (hotseat).
-- **Колоды** — колода из редактора колод, код колоды (можно вставить весь список с `###`),
-  случайная колода класса или стартовая.
+- **Колоды** — колода из редактора колод, код колоды (можно вставить весь список с `###`)
+  или стартовая.
+- Окно открывается развёрнутым; F11 или Alt+Enter — полный экран.
 - Кнопка **«Колоды»** открывает редактор: свои колоды по страницам карт класса, поиск,
   фильтр по стоимости и формату, импорт кода и код колоды для копирования.
   Коды из нынешнего Hearthstone понимаются: перепечатанные карты (Core, Classic) и новые
@@ -103,12 +104,26 @@ Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в
 
   ```bash
   dotnet run --project server/BrewStone.Server -- --data cards-cache/hsjson-22611-ruRU.json
-  #   --port 7777  --format standard-2017-12 (none — без проверки колод)  --cheats
+  #   --port 7777  --format standard-2017-12 (none — без проверки колод)  --cheats  --show-decks
   ```
+
+  Чтобы не ставить на VPS репозиторий и .NET, соберите сервер у себя одним файлом и перешлите:
+
+  ```bash
+  tools/publish-server.sh              # linux-x64; ещё linux-arm64, win-x64 (на Windows: tools\publish-server.bat)
+  scp build/brewstone-server-linux-x64.tar.gz user@vps:
+  ssh user@vps 'tar xzf brewstone-server-linux-x64.tar.gz && cd brewstone-server-linux-x64 && ./start.sh'
+  ```
+
+  Внутри архива — сам сервер (с .NET внутри), `start.sh` и README с опциями и примером службы
+  systemd. Данные карт сервер при первом запуске скачивает сам в `cards-cache/` рядом с собой
+  (или положите туда свой `hsjson-22611-ruRU.json`, или укажите `--data`).
 - Если связь оборвалась, кнопка «Переподключиться» возвращает на то же место, партия ждёт.
   Даже после перезапуска игры можно зайти с тем же именем и вернуться в партию.
 - «Ещё партию» начинает новую игру с теми же колодами, когда согласны оба.
 - Читы в сетевой игре включает хост («Читы для обоих»), их использование видно в журнале.
+- Колоды соперника в лобби по умолчанию скрыты: видно только, что колода выбрана. Галочка хоста
+  «Открытые колоды» (у сервера `--show-decks`) показывает обоим класс и все карты колоды соперника.
 
 Для автотестов клиент понимает аргументы после `--`: `--quickstart`, `--mode bots`,
 `--click`, `--shots` и др. (см. `client/src/Dev/DevDriver.cs`). Например, бот против бота
@@ -116,7 +131,7 @@ Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в
 `--name`, `--deck`, `--auto-ready`):
 
 ```bash
-godot --path client -- --quickstart --mode bots --p1 random-Mage --p2 random-Warlock \
+godot --path client -- --quickstart --mode bots --p1 mage --p2 warlock \
   --shots "5;10;20" --shot-prefix /tmp/brewstone --quit-after 21
 ```
 

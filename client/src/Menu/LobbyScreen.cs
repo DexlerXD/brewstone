@@ -21,6 +21,7 @@ public partial class LobbyScreen : Control
     private LineEdit _port = null!;
     private OptionButton _format = null!;
     private CheckBox _cheats = null!;
+    private CheckBox _showDecks = null!;
     private Button _host = null!;
     private LineEdit _address = null!;
     private Button _join = null!;
@@ -100,6 +101,12 @@ public partial class LobbyScreen : Control
         var hostRow2 = Row(right);
         _cheats = new CheckBox { Text = "Читы для обоих" };
         hostRow2.AddChild(_cheats);
+        _showDecks = new CheckBox
+        {
+            Text = "Открытые колоды",
+            TooltipText = "Игроки видят колоды друг друга в лобби: класс и все карты. Без галочки видно только, что колода выбрана.",
+        };
+        hostRow2.AddChild(_showDecks);
         _host = Palette.MakeButton("Создать игру", 18);
         _host.Pressed += OnHost;
         hostRow2.AddChild(_host);
@@ -240,7 +247,8 @@ public partial class LobbyScreen : Control
             text.Append($"[color=#b5a98f]{hosting}Сервер: {Texts.Escape(client.ServerName ?? client.Address)}[/color]\n");
             if (client.Lobby is { } lobby)
             {
-                text.Append($"[color=#b5a98f]Формат: {Texts.Escape(lobby.FormatName)}{(lobby.Cheats ? ", читы включены" : "")}[/color]\n\n");
+                var options = (lobby.Cheats ? ", читы включены" : "") + (lobby.ShowDecks ? ", колоды открыты" : ", колоды скрыты");
+                text.Append($"[color=#b5a98f]Формат: {Texts.Escape(lobby.FormatName)}{options}[/color]\n\n");
                 for (var i = 0; i < lobby.Seats.Count; i++)
                 {
                     var seat = lobby.Seats[i];
@@ -254,8 +262,14 @@ public partial class LobbyScreen : Control
                     var state = !seat.Connected ? "[color=#ff7b6b]отключился[/color]"
                         : seat.Ready ? "[color=#6ee36a]✔ готов[/color]"
                         : seat.DeckProblems.Count > 0 ? "[color=#ff7b6b]колода не подходит[/color]"
+                        : seat.DeckChosen ? "[color=#b5a98f]не готов[/color]"
                         : "[color=#b5a98f]выбирает колоду[/color]";
-                    text.Append($"{i + 1}. [b]{Texts.Escape(seat.Name)}[/b]{you} — {Texts.Escape(DeckPicker.Describe(seat.Deck, seat.HeroClass))} — {state}\n");
+                    var deck = i != client.Seat && !lobby.ShowDecks
+                        ? seat.DeckChosen ? "колода выбрана" : "колода не выбрана"
+                        : DeckPicker.Describe(seat.Deck, seat.HeroClass);
+                    text.Append($"{i + 1}. [b]{Texts.Escape(seat.Name)}[/b]{you} — {Texts.Escape(deck)} — {state}\n");
+                    if (i != client.Seat && lobby.ShowDecks && seat.DeckCardIds is { Count: > 0 } ids)
+                        text.Append($"   [color=#d8cdb4][font_size=14]{Texts.Escape(DeckContents(ids))}[/font_size][/color]\n");
                     if (i == client.Seat && seat.DeckProblems.Count > 0)
                     {
                         foreach (var problem in seat.DeckProblems.Take(6))
@@ -299,6 +313,7 @@ public partial class LobbyScreen : Control
                 Cards = cards,
                 Format = _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null,
                 AllowCheats = _cheats.ButtonPressed,
+                ShowDecks = _showDecks.ButtonPressed,
                 Port = port,
                 Name = $"{PlayerName} (хост)",
                 Log = line => GD.Print($"[server] {line}"),
@@ -443,6 +458,20 @@ public partial class LobbyScreen : Control
         }
     }
 
+    /// <summary>"1 Маназмей ×2, 2 Лакей Медива, ..." by cost, with names from the local card data.</summary>
+    private string DeckContents(IReadOnlyList<string> ids)
+    {
+        var cards = _cardsForNames ??= LoadCards();
+        return string.Join(", ", ids
+            .GroupBy(id => id)
+            .Select(g => (Card: cards is not null && cards.TryGet(g.Key, out var card) ? card : null, Id: g.Key, Count: g.Count()))
+            .OrderBy(c => c.Card?.Cost ?? 0)
+            .ThenBy(c => c.Card?.Name ?? c.Id, StringComparer.CurrentCulture)
+            .Select(c => $"({c.Card?.Cost.ToString() ?? "?"}) {c.Card?.Name ?? c.Id}{(c.Count > 1 ? $" ×{c.Count}" : "")}"));
+    }
+
+    private CardDatabase? _cardsForNames;
+
     private void LoadSettings()
     {
         var config = Settings.Load();
@@ -451,8 +480,9 @@ public partial class LobbyScreen : Control
         _port.Text = config.GetValue("network", "port", MatchServer.DefaultPort).AsInt32().ToString();
         _format.Select(Math.Clamp(config.GetValue("network", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
         _cheats.ButtonPressed = config.GetValue("network", "cheats", false).AsBool();
+        _showDecks.ButtonPressed = config.GetValue("network", "show_decks", false).AsBool();
         _deck.Value = new DeckSource(
-            config.GetValue("network", "deck", config.GetValue("player1", "deck", "random-Mage").AsString()).AsString(),
+            config.GetValue("network", "deck", config.GetValue("player1", "deck", "mage").AsString()).AsString(),
             config.GetValue("network", "code", config.GetValue("player1", "code", "").AsString()).AsString());
     }
 
@@ -463,11 +493,12 @@ public partial class LobbyScreen : Control
         config.SetValue("network", "port", int.TryParse(_port.Text, out var port) ? port : MatchServer.DefaultPort);
         config.SetValue("network", "format", _format.Selected);
         config.SetValue("network", "cheats", _cheats.ButtonPressed);
+        config.SetValue("network", "show_decks", _showDecks.ButtonPressed);
         config.SetValue("network", "deck", _deck.Value.Key);
         config.SetValue("network", "code", _deck.Value.Code);
     });
 
-    /// <summary>Automation for smoke tests: --net host|join, --address, --name, --deck, --cheats, --auto-ready.</summary>
+    /// <summary>Automation for smoke tests: --net host|join, --address, --name, --deck, --cheats, --open-decks, --auto-ready.</summary>
     private void ApplyCommandLine()
     {
         if (DevDriver.Get("name") is { } name)
@@ -480,6 +511,8 @@ public partial class LobbyScreen : Control
             _port.Text = port;
         if (DevDriver.Has("cheats"))
             _cheats.ButtonPressed = true;
+        if (DevDriver.Has("open-decks"))
+            _showDecks.ButtonPressed = true;
         _autoReady = DevDriver.Has("auto-ready");
 
         DevDriver.Install(this);

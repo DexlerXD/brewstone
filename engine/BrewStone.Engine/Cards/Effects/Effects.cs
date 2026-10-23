@@ -1132,7 +1132,7 @@ public sealed class AdaptEffect : EffectSpec
             var chosen = game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Adapt, options, minions[0]));
             foreach (var minion in minions)
             {
-                var adaptContext = ctx with { Target = minion };
+                var adaptContext = ctx with { Target = minion, EnchantmentCardId = chosen.Id };
                 foreach (var effect in chosen.OnPlay)
                     effect.Execute(adaptContext);
             }
@@ -1152,7 +1152,7 @@ public sealed class GiveDeathrattleEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
-            minion.ExtraDeathrattles.Add(Effects);
+            ctx.Game.GiveDeathrattle(minion, Effects);
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };
@@ -1634,7 +1634,7 @@ public sealed class GiveWeaponKeywordsEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Controller.Weapon is { } weapon)
-            weapon.ExtraKeywords |= Keywords;
+            ctx.Game.GiveWeaponKeywords(weapon, Keywords);
     }
 }
 

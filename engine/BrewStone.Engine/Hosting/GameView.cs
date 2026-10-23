@@ -156,6 +156,9 @@ public sealed record PlayerView
             Fatigue = player.Fatigue,
             Weapon = player.Weapon is { } weapon
                 ? new WeaponView(weapon.Id, CardInfo.From(weapon.Definition), weapon.Attack, weapon.Durability, weapon.Keywords)
+                {
+                    Enchantments = EnchantmentView.From(game, weapon.Enchantments, weapon.Keywords),
+                }
                 : null,
             Secrets = player.Secrets
                 .Select(s => new SecretView(s.Id, s.Definition.Class, visible ? CardInfo.From(s.Definition) : null))
@@ -199,6 +202,9 @@ public abstract record CharacterView
 
     /// <summary>What it may attack right now (empty unless <see cref="CanAttack"/>).</summary>
     public required IReadOnlyList<int> AttackTargets { get; init; }
+
+    /// <summary>What effects and auras changed on it, by card.</summary>
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
 }
 
 public sealed record HeroView : CharacterView
@@ -224,6 +230,7 @@ public sealed record HeroView : CharacterView
             AttackTargets = canAttack ? game.GetValidAttackTargets(hero).Select(t => t.Id).ToList() : Array.Empty<int>(),
             Armor = hero.Armor,
             Stealth = hero.IsStealthed,
+            Enchantments = EnchantmentView.From(game, hero.Enchantments),
         };
     }
 }
@@ -269,6 +276,7 @@ public sealed record MinionView : CharacterView
             HasTrigger = minion.Triggers.Count > 0 || minion.Auras.Count > 0,
             SpellDamage = minion.SpellDamage,
             Dormant = minion.IsDormant,
+            Enchantments = EnchantmentView.From(game, minion.Enchantments.Concat(minion.AuraEnchantments), minion.AllKeywords),
         };
     }
 }
@@ -300,6 +308,14 @@ public sealed record HandCardView
     /// <summary>Target choice for a card without options.</summary>
     public Targeting Targeting { get; init; } = Targeting.None;
 
+    /// <summary>What effects changed on the card in hand, by card (Grimestreet Outfitter's +1/+1).</summary>
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
+
+    /// <summary>Progress towards the card's next upgrade in hand (Spellstones: 1 of 3 Armor); null if it has none.</summary>
+    public int? UpgradeProgress { get; init; }
+
+    public int? UpgradeGoal { get; init; }
+
     [JsonIgnore]
     public bool IsHidden => Card is null;
 
@@ -310,6 +326,8 @@ public sealed record HandCardView
 
         var definition = card.Definition;
         var playable = isCurrent && game.CanPlayCard(card.Id);
+        var upgrade = definition.HandTriggers.SelectMany(t => t.Effects).OfType<Cards.Effects.TransformInHandEffect>()
+            .FirstOrDefault(e => e.After > 1);
         var options = game.GetOptions(definition)
             .Select((option, index) =>
             {
@@ -328,11 +346,49 @@ public sealed record HandCardView
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
+            Enchantments = EnchantmentView.From(game, card.Enchantments),
+            UpgradeProgress = upgrade is null ? null : card.Progress,
+            UpgradeGoal = upgrade?.After,
         };
     }
 }
 
-public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durability, Keyword Keywords);
+public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durability, Keyword Keywords)
+{
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
+}
+
+/// <summary>
+/// A change on a minion, hero, weapon or card in hand and the card that made it, shown next to the
+/// card like Hearthstone's enchantments ("Murloc Warleader: +2 Attack").
+/// </summary>
+/// <param name="Health">Health, or Durability for a weapon.</param>
+/// <param name="Count">How many times the same card made the same change (×2).</param>
+/// <param name="Deathrattle">Gave a Deathrattle; <paramref name="DeathrattleSource"/> is whose, when it's another card's.</param>
+public sealed record EnchantmentView(
+    CardInfo Source,
+    int Attack,
+    int Health,
+    Keyword Keywords,
+    int? SetAttack,
+    int? SetHealth,
+    bool ThisTurn,
+    bool FromAura,
+    int Count,
+    bool Deathrattle = false,
+    CardInfo? DeathrattleSource = null)
+{
+    /// <param name="has">Keywords it has now: a lost Divine Shield isn't shown any more.</param>
+    internal static IReadOnlyList<EnchantmentView> From(Game game, IEnumerable<Enchantment> enchantments, Keyword has = (Keyword)~0) =>
+        enchantments
+            .Where(e => game.Cards.TryGet(e.SourceCardId, out _))
+            .Select(e => new EnchantmentView(CardInfo.From(game.Cards.Get(e.SourceCardId)), e.Attack, e.Health, e.Keywords & has,
+                e.SetAttack, e.SetHealth, e.ThisTurn, e.FromAura, e.Count, e.Deathrattle,
+                e.DeathrattleCardId is { } id && game.Cards.TryGet(id, out var donor) ? CardInfo.From(donor) : null))
+            .Where(e => e.Attack != 0 || e.Health != 0 || e.Keywords != Keyword.None || e.SetAttack is not null
+                        || e.SetHealth is not null || e.Deathrattle)
+            .ToList();
+}
 
 /// <summary>A Quest in play and how far it got.</summary>
 public sealed record QuestView(int Id, CardInfo Card, int Progress, int Goal);

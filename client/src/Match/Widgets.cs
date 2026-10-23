@@ -84,7 +84,13 @@ public partial class HandCardWidget : Widget
         {
             widget._face = CardFace.Create(info, scale, card.Cost, card.Attack, card.Health, owner);
             widget.AddChild(widget._face);
-            widget.Preview = () => CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
+            AddUpgradeProgress(widget._face, card, scale);
+            widget.Preview = () =>
+            {
+                var preview = CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
+                AddUpgradeProgress(preview, card, 1.3f);
+                return EnchantmentPanels.Attach(preview, card.Enchantments, info.Type == CardType.Weapon);
+            };
         }
         else
         {
@@ -95,6 +101,20 @@ public partial class HandCardWidget : Widget
     }
 
     public void Highlight(Color? color) => _face?.SetGlow(color);
+
+    /// <summary>"1/3" at the bottom of a card that upgrades in hand (Spellstones).</summary>
+    private static void AddUpgradeProgress(Control face, HandCardView card, float scale)
+    {
+        if (card.UpgradeProgress is not { } progress || card.UpgradeGoal is not { } goal)
+            return;
+
+        var size = new Vector2(64, 24) * scale;
+        var position = new Vector2((CardFace.BaseSize.X * scale - size.X) / 2, 244 * scale);
+        face.AddChild(Palette.Decor(position, size, Palette.Box(new Color(0.1f, 0.08f, 0.05f, 0.9f), Palette.Selected, 1, (int)(8 * scale))));
+        var label = Palette.Placed($"{progress}/{goal}", (int)Math.Max(8, 14 * scale), position, size, Palette.Selected, Palette.Bold, 2);
+        label.TooltipText = "До улучшения";
+        face.AddChild(label);
+    }
 }
 
 /// <summary>A minion on the board.</summary>
@@ -188,7 +208,8 @@ public partial class MinionWidget : Widget
         var card = m.Card;
         var attack = m.Attack;
         var health = m.Health;
-        Preview = () => CardFace.Create(card, 1.3f, null, attack, health, owner);
+        var enchantments = m.Enchantments;
+        Preview = () => EnchantmentPanels.Attach(CardFace.Create(card, 1.3f, null, attack, health, owner), enchantments);
     }
 }
 
@@ -246,7 +267,7 @@ public partial class HeroWidget : Widget
 
         TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : h.Stealth ? "Маскировка" : "";
         var card = h.Card;
-        Preview = () => CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner);
+        Preview = () => EnchantmentPanels.Attach(CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner), h.Enchantments);
     }
 }
 
@@ -298,7 +319,8 @@ public partial class WeaponWidget : Widget
         widget.AddChild(Palette.Badge(weapon.Durability.ToString(), Palette.ArmorColor, new Vector2(84, 84), 38, 20,
             weapon.Durability < weapon.Card.Durability ? Palette.Damaged : weapon.Durability > weapon.Card.Durability ? Palette.Buffed : null));
         widget.TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
-        widget.Preview = () => CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner);
+        widget.Preview = () => EnchantmentPanels.Attach(
+            CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner), weapon.Enchantments, weapon: true);
         return widget;
     }
 }

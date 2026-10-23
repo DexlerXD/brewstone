@@ -20,6 +20,9 @@ public sealed record MatchServerOptions
     /// <summary>Accept debug commands (add cards, fill mana) from both players.</summary>
     public bool AllowCheats { get; init; }
 
+    /// <summary>Players see each other's decks (class and cards) in the lobby. Off: only that a deck is chosen.</summary>
+    public bool ShowDecks { get; init; }
+
     /// <summary>TCP port; 0 picks a free one (see <see cref="MatchServer.Port"/>).</summary>
     public int Port { get; init; } = MatchServer.DefaultPort;
 
@@ -431,15 +434,30 @@ public sealed class MatchServer : IDisposable
 
     private void BroadcastLobby()
     {
-        var state = new LobbyState(
-            _seats.Select(s => new SeatInfo(s.Name, s.Connection is not null, s.Ready, s.Deck, s.Setup?.Hero.Class, s.DeckProblems))
-                .ToList(),
+        for (var i = 0; i < _seats.Length; i++)
+            _seats[i].Connection?.Send(LobbyFor(i));
+    }
+
+    /// <summary>The lobby as one seat may see it: the other player's deck only with "show decks".</summary>
+    private LobbyState LobbyFor(int viewer)
+    {
+        SeatInfo Info(int index)
+        {
+            var s = _seats[index];
+            var visible = index == viewer || _options.ShowDecks;
+            return visible
+                ? new SeatInfo(s.Name, s.Connection is not null, s.Ready, s.Deck, s.Setup?.Hero.Class, s.DeckProblems,
+                    s.Deck is not null, s.Setup?.Deck.Select(c => c.Id).ToList())
+                : new SeatInfo(s.Name, s.Connection is not null, s.Ready, null, null,
+                    s.DeckProblems.Count > 0 ? new[] { "hidden" } : Array.Empty<string>(), s.Deck is not null);
+        }
+
+        return new LobbyState(
+            Enumerable.Range(0, _seats.Length).Select(Info).ToList(),
             _options.Format?.Name ?? "Без проверки колод",
             _options.AllowCheats,
-            _session is not null);
-
-        foreach (var seat in _seats)
-            seat.Connection?.Send(state);
+            _session is not null,
+            _options.ShowDecks);
     }
 
     private void Log(string text) => _options.Log?.Invoke(text);

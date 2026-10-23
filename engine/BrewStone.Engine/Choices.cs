@@ -28,6 +28,13 @@ public interface IPlayerChoices
     /// <summary>Which cards of the starting hand to replace (card ids). Empty keeps the hand.</summary>
     IReadOnlyCollection<int> Mulligan(Game game, Player player, IReadOnlyList<Card> startingHand);
 
+    /// <summary>
+    /// Both players' mulligans, asked at the same time (index = player). Answers come before
+    /// any card is replaced. By default asks one player after the other.
+    /// </summary>
+    IReadOnlyList<IReadOnlyCollection<int>> MulliganAll(Game game, IReadOnlyList<Player> players) =>
+        players.Select(p => Mulligan(game, p, p.Hand.ToList())).ToList();
+
     /// <summary>Index of the chosen option in <see cref="ChoiceRequest.Options"/>.</summary>
     int Choose(Game game, Player player, ChoiceRequest request);
 }

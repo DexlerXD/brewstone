@@ -6,7 +6,8 @@ using Godot;
 namespace BrewStone.Client.Ui;
 
 /// <summary>
-/// Picks a <see cref="DeckSource"/>: a saved deck, a deck code, a random class deck or a starter deck.
+/// Picks a <see cref="DeckSource"/>: a saved deck, a deck code or a starter deck. (Random class decks
+/// are still there for the command line, but not in the menu.)
 /// A saved deck is a deck code underneath, so it works everywhere a code does (also over the network).
 /// </summary>
 public partial class DeckPicker : VBoxContainer
@@ -21,7 +22,10 @@ public partial class DeckPicker : VBoxContainer
     };
     private readonly Label _about = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
 
-    /// <summary>Menu entries: the fixed deck keys, then the saved decks.</summary>
+    /// <summary>The fixed menu entries, before the saved decks.</summary>
+    private static readonly IReadOnlyList<string> MenuKeys = DeckSource.Keys.Where(k => !new DeckSource(k).IsRandom).ToList();
+
+    /// <summary>Menu entries after <see cref="MenuKeys"/>.</summary>
     private List<SavedDeck> _saved = new();
 
     private int _checkVersion;
@@ -62,7 +66,7 @@ public partial class DeckPicker : VBoxContainer
         var current = _choice.ItemCount > 0 ? Value : null;
         _saved = DeckStore.Load();
         _choice.Clear();
-        foreach (var key in DeckSource.Keys)
+        foreach (var key in MenuKeys)
             _choice.AddItem(Label(key));
         foreach (var deck in _saved)
             _choice.AddItem($"Моя колода: {deck.Name}");
@@ -72,15 +76,15 @@ public partial class DeckPicker : VBoxContainer
             UpdateControls();
     }
 
-    private bool IsSavedSelected => _choice.Selected >= DeckSource.Keys.Count;
+    private bool IsSavedSelected => _choice.Selected >= MenuKeys.Count;
 
     public DeckSource Value
     {
         get
         {
             if (IsSavedSelected)
-                return new DeckSource(DeckSource.CodeKey, _saved[_choice.Selected - DeckSource.Keys.Count].Code);
-            return new DeckSource(DeckSource.Keys[Math.Max(0, _choice.Selected)], _code.Text);
+                return new DeckSource(DeckSource.CodeKey, _saved[_choice.Selected - MenuKeys.Count].Code);
+            return new DeckSource(MenuKeys[Math.Max(0, _choice.Selected)], _code.Text);
         }
         set
         {
@@ -89,13 +93,17 @@ public partial class DeckPicker : VBoxContainer
                 : -1;
             if (saved >= 0)
             {
-                _choice.Select(DeckSource.Keys.Count + saved);
+                _choice.Select(MenuKeys.Count + saved);
+            }
+            else if (MenuKeys.ToList().FindIndex(k => k.Equals(value.Key, StringComparison.OrdinalIgnoreCase)) is var index and >= 0)
+            {
+                _choice.Select(index);
+                _code.Text = value.Code;
             }
             else
             {
-                var index = DeckSource.Keys.ToList().FindIndex(k => k.Equals(value.Key, StringComparison.OrdinalIgnoreCase));
-                _choice.Select(Math.Max(0, index));
-                _code.Text = value.Code;
+                // A random deck from older settings: the first saved deck, or a starter deck.
+                _choice.Select(_saved.Count > 0 ? MenuKeys.Count : MenuKeys.ToList().IndexOf("mage"));
             }
 
             UpdateControls();
@@ -152,14 +160,12 @@ public partial class DeckPicker : VBoxContainer
     private void UpdateControls()
     {
         var saved = IsSavedSelected;
-        var key = saved ? DeckSource.CodeKey : DeckSource.Keys[Math.Max(0, _choice.Selected)];
+        var key = saved ? DeckSource.CodeKey : MenuKeys[Math.Max(0, _choice.Selected)];
         _code.Visible = key == DeckSource.CodeKey && !saved;
         _about.Text = key switch
         {
             _ when saved => "Колода из редактора колод.",
             DeckSource.CodeKey => "",
-            _ when key.StartsWith("random-", StringComparison.Ordinal) =>
-                "30 случайных карт класса из уже реализованных (с учётом формата). Новая колода при каждом выборе; «Заново» оставляет ту же.",
             _ => "Простая колода из базовых карт.",
         };
         if (_code.Visible)

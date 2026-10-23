@@ -9,7 +9,7 @@ namespace BrewStone.Client.Dev;
 ///
 ///   --quickstart            start a match from the saved menu settings right away
 ///   --data FILE             card data file (overrides the saved one)
-///   --p1 KEY / --p2 KEY     decks: random-Mage, mage, warlock, warrior, ... (see the menu)
+///   --p1 KEY / --p2 KEY     decks: mage, warlock, warrior or a deck code
 ///   --mode bot|hotseat|bots bots = both players are bots
 ///   --seed N
 ///   --click "T:X,Y;..."     left clicks at seconds T on window position X,Y ("rT:X,Y" = right click)

@@ -1,6 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+# Builds: client exports (client/export_presets.cfg) and the server (tools/publish-server.*)
 build/
 
 # These files are binary imported translations generated from CSV files.

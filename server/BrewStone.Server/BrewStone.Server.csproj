@@ -8,6 +8,20 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!--
+    Publishing (tools/publish-server.sh): one file that runs without .NET installed.
+    Only applies when a runtime is given (dotnet publish -r linux-x64); plain builds stay as they are.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- No ICU needed: minimal Linux servers often don't have it. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\BrewStone.Net\BrewStone.Net.csproj" />
   </ItemGroup>

@@ -29,6 +29,12 @@ public sealed partial class Game
     private int _nextEntityId = 1;
     private int _nextPlayOrder;
 
+    /// <summary>The effects running right now, innermost on top: where enchantments come from.</summary>
+    internal Stack<EffectContext> EffectSources { get; } = new();
+
+    /// <summary>Starting hands are being drawn and mulliganed: cards don't change in hand yet.</summary>
+    private bool _choosingStartingHands;
+
     public IReadOnlyList<Player> Players { get; }
 
     public Player CurrentPlayer { get; private set; }
@@ -138,13 +144,35 @@ public sealed partial class Game
                 RunEffects(card.Definition.StartOfGame, new EffectContext(this, player, card, Target: null));
         }
 
+        // Quests always start in the opening hand (they can still be mulliganed away).
+        foreach (var player in Players)
+        {
+            foreach (var quest in player.Deck.Where(c => c.Definition.Quest is not null).Reverse().ToList())
+            {
+                player.Deck.Remove(quest);
+                player.Deck.Insert(0, quest);
+            }
+        }
+
+        _choosingStartingHands = true;
         for (var i = 0; i < StartingHandFirst; i++)
             DrawCard(first);
         for (var i = 0; i < StartingHandSecond; i++)
             DrawCard(second);
 
-        Mulligan(first);
-        Mulligan(second);
+        // Both players choose at the same time, like in Hearthstone.
+        var replace = Choices.MulliganAll(this, Players);
+        Mulligan(first, replace[0]);
+        Mulligan(second, replace[1]);
+        _choosingStartingHands = false;
+
+        // Unidentified cards in the kept hand become what they are only now.
+        foreach (var player in Players)
+        {
+            foreach (var card in player.Hand.ToList())
+                Identify(card);
+        }
+
         AddToHand(second, _coin);
 
         StartTurn(first);
@@ -154,9 +182,9 @@ public sealed partial class Game
     /// Replaces the chosen starting cards: new cards are drawn first, then the old ones
     /// are shuffled back, so you never get the same card back.
     /// </summary>
-    private void Mulligan(Player player)
+    private void Mulligan(Player player, IReadOnlyCollection<int> replace)
     {
-        var chosen = Choices.Mulligan(this, player, player.Hand.ToList()).ToHashSet();
+        var chosen = replace.ToHashSet();
         var replaced = player.Hand.Where(c => chosen.Contains(c.Id)).ToList();
 
         foreach (var card in replaced)
@@ -169,7 +197,6 @@ public sealed partial class Game
             player.Deck.RemoveAt(0);
             player.Hand[index] = replacement;
             Raise(new CardDrawn(player.Index, replacement.Id, replacement.Definition.Id));
-            Identify(replacement); // Unidentified Maul drawn in the mulligan
         }
 
         var putBack = replaced.Where(c => !player.Hand.Contains(c)).ToList();
@@ -206,7 +233,7 @@ public sealed partial class Game
 
     /// <summary>
     /// Characters a card with the given target type may target right now.
-    /// Enemy minions with Stealth can't be targeted.
+    /// Enemy characters with Stealth or Immune (Ice Block) can't be targeted.
     /// </summary>
     public IReadOnlyList<Character> GetValidTargets(TargetType targetType, Player controller)
     {
@@ -224,7 +251,7 @@ public sealed partial class Game
 
         return candidates
             .Where(c => !c.IsMortallyWounded && c is not Minion { IsDormant: true })
-            .Where(c => c.Controller == controller || !c.HasStealth)
+            .Where(c => c.Controller == controller || (!c.HasStealth && !c.IsImmune))
             .ToList();
     }
 
@@ -255,7 +282,7 @@ public sealed partial class Game
     public IReadOnlyList<Character> GetValidAttackTargets(Character attacker)
     {
         var enemies = attacker.Controller.Opponent.Characters
-            .Where(c => !c.IsMortallyWounded && !c.HasStealth && c is not Minion { IsDormant: true })
+            .Where(c => !c.IsMortallyWounded && !c.HasStealth && !c.IsImmune && c is not Minion { IsDormant: true })
             .Where(c => c is not Hero || attacker is not Minion { CantAttackHeroesThisTurn: true })
             .Where(c => c is not Hero || attacker is not Hero { Controller.Weapon.Definition.CantAttackHeroes: true })
             .ToList();
@@ -334,6 +361,8 @@ public sealed partial class Game
         // "This turn" bonuses wear off for everyone.
         foreach (var character in AllCharacters.Where(c => c.TemporaryAttack != 0))
             character.TemporaryAttack = 0;
+        foreach (var character in AllCharacters)
+            character.Enchantments.RemoveAll(e => e.ThisTurn);
         foreach (var character in AllCharacters.Where(c => c.IsImmune))
             character.IsImmune = false;
         foreach (var minion in AllMinions)

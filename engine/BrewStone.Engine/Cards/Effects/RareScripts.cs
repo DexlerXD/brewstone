@@ -628,6 +628,8 @@ internal static partial class BuiltInScripts
 
         var mine = Reveal(ctx.Controller);
         var theirs = Reveal(ctx.Controller.Opponent);
+        foreach (var shown in new[] { mine, theirs }.OfType<Card>())
+            ctx.Game.RevealCard(shown);
         if (mine is null)
             return;
         if (theirs is null || mine.Definition.Cost > theirs.Definition.Cost)
@@ -671,7 +673,7 @@ internal static partial class BuiltInScripts
         var card = ctx.Game.Rng.Pick(minions);
         ctx.Game.BuffInHand(card, 4, 2);
         var weaponId = ctx.Source is Weapon weapon ? weapon.Definition.Id : "LOOT_500";
-        card.ExtraDeathrattles.Add(new EffectSpec[] { new EquipWeaponEffect { CardId = weaponId } });
+        ctx.Game.GiveDeathrattle(card, new EffectSpec[] { new EquipWeaponEffect { CardId = weaponId } });
     }
 
     /// <summary>Lynessa Sunsorrow: cast each spell you cast on your minions this game on this one.</summary>

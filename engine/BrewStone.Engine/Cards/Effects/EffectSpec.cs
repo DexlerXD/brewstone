@@ -13,8 +13,19 @@ public abstract class EffectSpec
 
     public void Execute(EffectContext context)
     {
-        if (If is null || If.IsMet(context))
+        if (If is not null && !If.IsMet(context))
+            return;
+
+        // Changes made while this runs are remembered as coming from this card (enchantments).
+        context.Game.EffectSources.Push(context);
+        try
+        {
             Run(context);
+        }
+        finally
+        {
+            context.Game.EffectSources.Pop();
+        }
     }
 
     protected abstract void Run(EffectContext context);
@@ -333,8 +344,9 @@ internal static partial class BuiltInScripts
     {
         foreach (var player in ctx.Game.Players)
         {
-            player.Hand.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
-            player.Deck.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
+            foreach (var card in player.Hand.Concat(player.Deck)
+                         .Where(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1).ToList())
+                ctx.Game.DestroyCardInHandOrDeck(card);
         }
     }
 
@@ -345,7 +357,9 @@ internal static partial class BuiltInScripts
         if (spells.Count == 0)
             return;
 
-        var cost = ctx.Game.Rng.Pick(spells).Definition.Cost;
+        var revealed = ctx.Game.Rng.Pick(spells);
+        ctx.Game.RevealCard(revealed);
+        var cost = revealed.Definition.Cost;
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
@@ -577,7 +591,10 @@ internal static partial class BuiltInScripts
     {
         var withDeathrattle = ctx.Controller.Deck.Where(c => c.Definition.Deathrattle.Count > 0).ToList();
         if (ctx.Source is Minion self && withDeathrattle.Count > 0)
-            self.ExtraDeathrattles.Add(ctx.Game.Rng.Pick(withDeathrattle).Definition.Deathrattle);
+        {
+            var donor = ctx.Game.Rng.Pick(withDeathrattle).Definition;
+            ctx.Game.GiveDeathrattle(self, donor.Deathrattle, donor);
+        }
     }
 
     /// <summary>Crushing Walls: destroy your opponent's left- and right-most minions.</summary>
@@ -597,8 +614,17 @@ internal static partial class BuiltInScripts
             return;
 
         var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, weapon.Definition);
-        card.BuffAttack = weapon.Attack - weapon.Definition.Attack;
+        KeepEnchantments(weapon, card);
+    }
+
+    /// <summary>A weapon that "always keeps enchantments" passes its bonuses to the card it becomes (Kingsbane).</summary>
+    internal static void KeepEnchantments(Weapon weapon, Card? card)
+    {
+        if (card is null)
+            return;
+        card.BuffAttack = weapon.BaseAttack - weapon.Definition.Attack;
         card.ExtraKeywords = weapon.ExtraKeywords;
+        card.Enchantments.AddRange(weapon.Enchantments.Select(e => e.Copy()));
     }
 
     /// <summary>Doomerang: your weapon hits a minion, then returns to your hand.</summary>
@@ -610,7 +636,9 @@ internal static partial class BuiltInScripts
         ctx.Game.DealDamage(weapon, target, weapon.Attack);
         var definition = weapon.Definition;
         ctx.Game.DestroyWeapon(ctx.Controller, triggerDeathrattle: false);
-        ctx.Game.AddToHand(ctx.Controller, definition);
+        var card = ctx.Game.AddToHand(ctx.Controller, definition);
+        if (definition.KeepsEnchantments)
+            KeepEnchantments(weapon, card);
     }
 
     /// <summary>Roll the Bones: draw a card; if it has Deathrattle, do it again.</summary>

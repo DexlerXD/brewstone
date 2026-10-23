@@ -197,6 +197,9 @@ public class KcMechanicsTests
         var minion = Assert.Single(game.P1().Board);
         Assert.True(minion.HasKeyword(Keyword.Taunt));
         Assert.Equal(2, minion.Attack);
+
+        // Shown as the adaptation, not as the minion that adapted.
+        Assert.Equal("UNG_999t6", Assert.Single(minion.Enchantments).SourceCardId);
     }
 
     [Fact]
@@ -295,7 +298,8 @@ public class KcMechanicsTests
         game.EndTurn().AssertOk();
 
         game.Play(TestCards.Blaze, game.P1().Hero).AssertOk();
-        game.Play(TestCards.Blaze, game.P1().Hero).AssertOk();
+        // Immune now: can't even be targeted.
+        game.Play(TestCards.Blaze, game.P1().Hero).AssertFails("Immune");
 
         Assert.Equal(GamePhase.Playing, game.Phase);
         Assert.Equal(3, game.P1().Hero.Health);

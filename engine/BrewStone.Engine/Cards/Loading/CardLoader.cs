@@ -34,8 +34,8 @@ internal sealed class CardLoader
     private static readonly string[] BehaviourFields =
         { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
-          "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "attackFromArmor", "shiftsInHand",
-          "identifyInHand", "startOfGame" };
+          "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "attackFromArmor", "shiftsInHand",
+          "identifyInHand", "startOfGame", "requires" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -153,6 +153,7 @@ internal sealed class CardLoader
         var triggers = f.Objects("triggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
         var auras = f.Objects("auras").Select(a => ParseAura(a, isWeapon)).OfType<AuraSpec>().ToList();
         var quest = f.Has("quest") ? ParseQuest(f.Child("quest")) : null;
+        var requires = f.Has("requires") ? ParseRequirements(f.Child("requires")) : null;
         var startOfGame = Effects(f, "startOfGame");
         var onDiscard = Effects(f, "onDiscard");
         var handTriggers = f.Objects("handTriggers").Select(ParseTrigger).OfType<TriggerSpec>().ToList();
@@ -217,6 +218,7 @@ internal sealed class CardLoader
             IgnoreDataKeywords = f.Bool("ignoreDataKeywords"),
             IsImplemented = !behaviourOnly,
             Quest = quest,
+            Requires = requires,
             StartsDormant = f.Bool("startsDormant"),
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
@@ -225,6 +227,7 @@ internal sealed class CardLoader
             UnlimitedAttacks = f.Bool("unlimitedAttacks"),
             CantAttackHeroes = f.Bool("cantAttackHeroes"),
             LoseAttackVsMinions = f.Bool("loseAttackVsMinions"),
+            KeepsEnchantments = f.Bool("keepsEnchantments"),
             AttackFromArmor = f.Bool("attackFromArmor"),
             ShiftsInHand = f.Has("shiftsInHand") ? ParseFilter(f.Child("shiftsInHand")) : null,
             IdentifyInHand = f.StringList("identifyInHand"),
@@ -245,8 +248,8 @@ internal sealed class CardLoader
         if (!isMinion && (f.Has("playerAuras") || f.Has("startsDormant") || f.Has("attacksOnlyAfterHero")
                           || f.Has("attackEqualsHealth") || f.Has("elusiveToEnemies")))
             f.Error("'playerAuras', 'startsDormant', 'attacksOnlyAfterHero', 'attackEqualsHealth' and 'elusiveToEnemies' are for minions");
-        if (!isWeapon && (f.Has("unlimitedAttacks") || f.Has("cantAttackHeroes") || f.Has("loseAttackVsMinions") || f.Has("attackFromArmor")))
-            f.Error("'unlimitedAttacks', 'cantAttackHeroes', 'loseAttackVsMinions' and 'attackFromArmor' are for weapons");
+        if (!isWeapon && (f.Has("unlimitedAttacks") || f.Has("cantAttackHeroes") || f.Has("loseAttackVsMinions") || f.Has("keepsEnchantments") || f.Has("attackFromArmor")))
+            f.Error("'unlimitedAttacks', 'cantAttackHeroes', 'loseAttackVsMinions', 'keepsEnchantments' and 'attackFromArmor' are for weapons");
         if (quest is not null && (type != CardType.Spell || f.Has("effects")))
             f.Error("a 'quest' is a spell without 'effects'; its 'triggers' use \"do\": \"questProgress\"");
         if (!isMinion && !isWeapon && type is not (CardType.Spell or CardType.HeroPower) && f.Has("triggers"))
@@ -363,6 +366,18 @@ internal sealed class CardLoader
                 If = condition,
                 Effects = effects,
             };
+    }
+
+    private static PlayRequirements ParseRequirements(JsonFields f)
+    {
+        var requirements = new PlayRequirements
+        {
+            EnemyMinions = f.Int("enemyMinions"),
+            Minions = f.Int("minions"),
+            Weapon = f.Bool("weapon"),
+        };
+        f.CheckUnknownFields();
+        return requirements;
     }
 
     private QuestSpec? ParseQuest(JsonFields f)

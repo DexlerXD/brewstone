@@ -119,6 +119,8 @@ public sealed partial class Game
             card.BuffHealth += health;
             if (taunt)
                 card.ExtraKeywords |= Keyword.Taunt;
+            if (player.Hand.Contains(card))
+                Enchant(card.Enchantments, attack, health, taunt ? Keyword.Taunt : Keyword.None);
         }
 
         foreach (var minion in player.Board.Where(m => m.Definition.Id == CthunId))
@@ -280,6 +282,19 @@ public sealed partial class Game
         return ShuffleCardIntoDeck(player, minion.Definition);
     }
 
+    /// <summary>Shows a card from a hand or deck to both players; it stays where it is.</summary>
+    public void RevealCard(Card card) => Raise(new CardRevealed(card.Owner.Index, card.Id, card.Definition.Id));
+
+    /// <summary>Destroys a card in a hand or deck, openly (Skulking Geist).</summary>
+    public void DestroyCardInHandOrDeck(Card card)
+    {
+        var owner = card.Owner;
+        var fromHand = owner.Hand.Remove(card);
+        if (!fromHand && !owner.Deck.Remove(card))
+            return;
+        Raise(new CardDestroyed(owner.Index, card.Id, card.Definition.Id, fromHand));
+    }
+
     /// <summary>Takes a card out of the deck without drawing it (Grand Archivist, Army of the Dead).</summary>
     public bool RemoveFromDeck(Card card) => card.Owner.Deck.Remove(card);
 
@@ -352,6 +367,10 @@ public sealed partial class Game
     /// <summary>Unidentified cards become one of their variants when they reach the hand.</summary>
     private Card Identify(Card card)
     {
+        // In the opening hand they stay unidentified until both mulligans are done.
+        if (_choosingStartingHands)
+            return card;
+
         var variants = card.Definition.IdentifyInHand
             .Select(id => Cards.TryGet(id, out var variant) ? variant : null)
             .OfType<CardDefinition>()
