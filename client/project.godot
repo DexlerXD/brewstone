@@ -31,14 +31,14 @@ window/stretch/aspect="expand"
 project/assembly_name="BrewStone"
 project/solution_directory="../"
 
-[gui]
-
-theme/custom_font="res://assets/fonts/DejaVuSans.ttf"
-
 [global_group]
 
 Camera="A player's camera. Should be only one at one scene."
 Card="Represents a physical card in the game world"
+
+[gui]
+
+theme/custom_font="res://assets/fonts/DejaVuSans.ttf"
 
 [layer_names]
 
