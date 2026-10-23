@@ -62,13 +62,39 @@ public partial class CardFace : Control
         AddChild(Palette.Decor(Vector2.Zero, V(200, 280),
             Palette.Box(classColor.Darkened(0.35f), Colors.Black, Math.Max(1, F(3)), F(14))));
 
-        // "Art" area: type and race instead of a picture.
-        AddChild(Palette.Decor(V(14, 24), V(172, 104), Palette.Box(classColor.Darkened(0.6f), classColor.Lightened(0.2f), Math.Max(1, F(2)), F(50))));
+        // Art area: the card's picture if there is one (see CardArt), else its type and race.
+        var artFrame = Palette.Decor(V(14, 24), V(172, 104), Palette.Box(classColor.Darkened(0.6f), radius: F(50)));
+        artFrame.ClipChildren = ClipChildrenMode.AndDraw;
+        AddChild(artFrame);
         var kind = Texts.TypeName(card.Type);
         if (card.Race != Race.None)
             kind = Texts.RaceName(card.Race);
-        AddChild(Palette.Placed(kind, F(13), V(14, 60), V(172, 30), Palette.TextDim, Palette.Condensed));
-        AddChild(Palette.Placed(card.Id, F(9), V(14, 96), V(172, 18), new Color(1, 1, 1, 0.35f), Palette.Condensed));
+        var kindLabel = Palette.Placed(kind, F(13), V(14, 60), V(172, 30), Palette.TextDim, Palette.Condensed);
+        var idLabel = Palette.Placed(card.Id, F(9), V(14, 96), V(172, 18), new Color(1, 1, 1, 0.35f), Palette.Condensed);
+        AddChild(kindLabel);
+        AddChild(idLabel);
+        CardArt.Show(artFrame, card.Id, ArtKind.Art, () =>
+        {
+            kindLabel.Visible = false;
+            idLabel.Visible = false;
+        });
+        AddChild(Palette.Decor(V(14, 24), V(172, 104),
+            new StyleBoxFlat { DrawCenter = false, BorderColor = classColor.Lightened(0.2f), BorderWidthLeft = Math.Max(1, F(2)),
+                BorderWidthRight = Math.Max(1, F(2)), BorderWidthTop = Math.Max(1, F(2)), BorderWidthBottom = Math.Max(1, F(2)),
+                CornerRadiusTopLeft = F(50), CornerRadiusTopRight = F(50), CornerRadiusBottomLeft = F(50), CornerRadiusBottomRight = F(50),
+                AntiAliasing = true }));
+        if (card.Race != Race.None && card.Type == CardType.Minion)
+        {
+            // The race stays readable on top of the picture, like the banner under the art in the game.
+            var race = Palette.Placed(Texts.RaceName(card.Race), F(10), V(60, 112), V(80, 16), Palette.Text, Palette.CondensedBold, outline: F(3));
+            race.Visible = false;
+            AddChild(race);
+            CardArt.Request(card.Id, ArtKind.Art, texture =>
+            {
+                if (texture is not null && IsInstanceValid(race))
+                    race.Visible = true;
+            });
+        }
 
         // Name banner.
         AddChild(Palette.Decor(V(6, 128), V(188, 32), Palette.Box(new Color("1b1814"), classColor.Lightened(0.25f), Math.Max(1, F(2)), F(6))));

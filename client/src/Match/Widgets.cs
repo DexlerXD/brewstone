@@ -5,6 +5,22 @@ using Godot;
 
 namespace BrewStone.Client.Match;
 
+/// <summary>Card pictures inside table widgets.</summary>
+internal static class Art
+{
+    /// <summary>A rounded frame that shows the card's picture (slightly dimmed so text on it stays readable).</summary>
+    public static Control Frame(Control parent, Vector2 position, Vector2 size, int radius, string cardId)
+    {
+        // "Only": the frame is not drawn, its shape just cuts the picture out (so it must be opaque).
+        var frame = Palette.Decor(position, size, Palette.Box(Colors.White, radius: radius));
+        frame.ClipChildren = CanvasItem.ClipChildrenMode.Only;
+        parent.AddChild(frame);
+        var picture = CardArt.Show(frame, cardId);
+        picture.SelfModulate = new Color(0.82f, 0.82f, 0.82f);
+        return frame;
+    }
+}
+
 /// <summary>Something on the table that can be clicked and hovered.</summary>
 public partial class Widget : Control
 {
@@ -113,8 +129,12 @@ public partial class MinionWidget : Widget
             Palette.SetBorder(body, Palette.Shield, 6);
         var bodyPanel = Palette.Decor(Vector2.Zero, size, body);
         AddChild(bodyPanel);
+        var art = Art.Frame(this, new Vector2(4, 4), size - new Vector2(8, 8), 54, m.Card.Id);
         if (m.Keywords.HasFlag(Keyword.Stealth))
+        {
             bodyPanel.Modulate = new Color(1, 1, 1, 0.55f);
+            art.Modulate = new Color(0.8f, 0.8f, 0.9f, 0.5f);
+        }
 
         var name = Palette.MakeLabel(m.Card.Name, 13, m.Silenced ? Palette.TextDim : Palette.Text, Palette.CondensedBold,
             HorizontalAlignment.Center, outline: 3);
@@ -142,6 +162,7 @@ public partial class MinionWidget : Widget
         {
             // Dormant: out of play until it wakes up. Greyed out, no stats that matter.
             bodyPanel.Modulate = new Color(0.55f, 0.55f, 0.65f, 0.8f);
+            art.Modulate = new Color(0.45f, 0.45f, 0.6f, 0.8f);
             AddChild(Palette.Placed("☾ спит", 16, new Vector2(0, 104), new Vector2(size.X, 22), new Color("c9c3ff"), Palette.Bold, 2));
         }
 
@@ -195,9 +216,13 @@ public partial class HeroWidget : Widget
             Palette.SetBorder(style, Colors.White, 6);
         var portrait = Palette.Decor(Vector2.Zero, Size, style);
         AddChild(portrait);
-        if (h.Stealth)
-            portrait.Modulate = new Color(1, 1, 1, 0.55f);
         AddChild(Palette.Decor(new Vector2(12, 12), Size - new Vector2(24, 52), Palette.Box(Palette.ClassColor(h.Card.Class).Darkened(0.45f), radius: 20)));
+        var art = Art.Frame(this, new Vector2(12, 12), Size - new Vector2(24, 52), 20, h.Card.Id);
+        if (h.Stealth)
+        {
+            portrait.Modulate = new Color(1, 1, 1, 0.55f);
+            art.Modulate = new Color(0.8f, 0.8f, 0.9f, 0.5f);
+        }
 
         var name = Palette.MakeLabel(h.Card.Name, 15, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 3);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -234,6 +259,9 @@ public partial class HeroPowerWidget : Widget
         widget.AddGlow(6, 54);
         var style = Palette.Box(power.UsedThisTurn ? new Color("2b2620") : new Color("4a3b2a"), Palette.AttackColor.Darkened(0.3f), 3, 48);
         widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, style));
+        var art = Art.Frame(widget, new Vector2(3, 3), widget.Size - new Vector2(6, 6), 45, power.Card.Id);
+        if (power.UsedThisTurn || power.Disabled)
+            art.Modulate = new Color(0.4f, 0.4f, 0.4f);
         var name = Palette.MakeLabel(power.Card.Name, 10, power.UsedThisTurn ? Palette.TextDim : Palette.Text, Palette.CondensedBold,
             HorizontalAlignment.Center, outline: 2);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -259,6 +287,7 @@ public partial class WeaponWidget : Widget
     {
         var widget = new WeaponWidget { Size = new Vector2(104, 104) };
         widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, Palette.Box(new Color("3b3b40"), Colors.Black, 3, 52)));
+        Art.Frame(widget, new Vector2(3, 3), widget.Size - new Vector2(6, 6), 49, weapon.Card.Id);
         var name = Palette.MakeLabel(weapon.Card.Name, 11, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 2);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         name.Position = new Vector2(8, 16);

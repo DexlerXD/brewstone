@@ -659,6 +659,32 @@ public partial class DeckEditor : Control
         var style = Palette.Box(Palette.ClassColor(card.Class).Darkened(0.45f), Palette.RarityColor(card.Rarity).Darkened(0.2f), 1, 6);
         row.AddThemeStyleboxOverride("panel", style);
 
+        // The card's strip on the right, fading into the row, like deck lists in the game.
+        var tileLayer = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
+        row.AddChild(tileLayer);
+        var tile = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        tile.SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide);
+        tile.OffsetLeft = -170;
+        tileLayer.AddChild(tile);
+        CardArt.Show(tile, card.Id, ArtKind.Tile);
+        var fadeColor = Palette.ClassColor(card.Class).Darkened(0.45f);
+        var fade = new TextureRect
+        {
+            MouseFilter = MouseFilterEnum.Ignore,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            Texture = new GradientTexture2D
+            {
+                Gradient = new Gradient { Colors = new[] { fadeColor, new Color(fadeColor, 0) }, Offsets = new[] { 0f, 1f } },
+                Width = 64,
+                Height = 4,
+            },
+        };
+        fade.SetAnchorsAndOffsetsPreset(LayoutPreset.RightWide);
+        fade.OffsetLeft = -170;
+        fade.OffsetRight = -100;
+        tileLayer.AddChild(fade);
+
         var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         line.AddThemeConstantOverride("separation", 8);
         row.AddChild(line);

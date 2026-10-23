@@ -15,6 +15,8 @@ public partial class MainMenu : Control
     private LineEdit _dataPath = null!;
     private Label _dataStatus = null!;
     private Button _download = null!;
+    private Button _downloadArt = null!;
+    private Label _artStatus = null!;
     private OptionButton _format = null!;
     private OptionButton _mode = null!;
     private readonly PlayerPanel[] _players = new PlayerPanel[2];
@@ -91,6 +93,29 @@ public partial class MainMenu : Control
         _dataStatus = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
         _dataStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         column.AddChild(_dataStatus);
+
+        var artRow = Row(column);
+        var showArt = new CheckBox { Text = "Арты карт", ButtonPressed = CardArt.Enabled };
+        showArt.Toggled += on =>
+        {
+            CardArt.Enabled = on;
+            CardArt.Reset();
+        };
+        artRow.AddChild(showArt);
+        var downloadMissing = new CheckBox { Text = "Докачивать недостающие во время игры", ButtonPressed = CardArt.DownloadMissing };
+        downloadMissing.Toggled += on =>
+        {
+            CardArt.DownloadMissing = on;
+            CardArt.Reset();
+        };
+        artRow.AddChild(downloadMissing);
+        _downloadArt = Palette.MakeButton("Скачать арты формата", 16);
+        _downloadArt.Pressed += OnDownloadArt;
+        artRow.AddChild(_downloadArt);
+        _artStatus = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
+        _artStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        column.AddChild(_artStatus);
+        UpdateArtStatus();
 
         var settingsRow = Row(column);
         settingsRow.AddChild(Palette.MakeLabel("Формат:", 16));
@@ -269,6 +294,43 @@ public partial class MainMenu : Control
         finally
         {
             _download.Disabled = false;
+        }
+    }
+
+    private void UpdateArtStatus() =>
+        _artStatus.Text = $"скачано артов: {CardArt.CachedCount}; свои картинки — в {CardArt.CustomDirectory}";
+
+    /// <summary>Downloads the pictures of every card of the chosen format (with tokens and heroes) in one go.</summary>
+    private async void OnDownloadArt()
+    {
+        if (LoadCardsQuietly() is not { } cards)
+        {
+            _artStatus.Text = "Сначала выберите или скачайте данные карт.";
+            return;
+        }
+
+        var format = _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
+        var ids = cards.All
+            .Where(c => format is null ? c.Collectible || c.IsImplemented : format.Sets.Contains(c.Set))
+            .Select(c => c.Id)
+            .ToList();
+
+        _downloadArt.Disabled = true;
+        _artStatus.Text = $"Скачиваю арты: 0 из {2 * ids.Count}…";
+        try
+        {
+            var missing = await CardArt.DownloadAllAsync(ids, (done, total) =>
+            {
+                if (IsInstanceValid(_artStatus))
+                    _artStatus.Text = $"Скачиваю арты: {done} из {total}…";
+            });
+            if (IsInstanceValid(_artStatus))
+                _artStatus.Text = $"Готово. Скачано артов: {CardArt.CachedCount}; не нашлось на сервере: {missing} (обычно у служебных карт).";
+        }
+        finally
+        {
+            if (IsInstanceValid(_downloadArt))
+                _downloadArt.Disabled = false;
         }
     }
 
