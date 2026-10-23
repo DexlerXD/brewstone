@@ -26,10 +26,12 @@ public static class EnchantmentPanels
         var y = 0f;
         foreach (var enchantment in enchantments)
         {
-            var title = enchantment.Source.Name + (enchantment.Count > 1 ? $" ×{enchantment.Count}" : "");
+            var title = enchantment.Source.Name;
             var text = Describe(enchantment, weapon);
-            var lines = 1 + (int)Math.Ceiling(Palette.Condensed.GetStringSize(text, HorizontalAlignment.Left, -1, 16).X / (Width - 24));
-            var height = 30 + lines * 20;
+            // A given Deathrattle: what it does (the adaptation's or the other card's text).
+            var details = enchantment.Deathrattle ? Texts.CardText(enchantment.DeathrattleSource ?? enchantment.Source) : "";
+            var lines = (text.Length > 0 ? Lines(text) : 0) + (details.Length > 0 ? Lines(Texts.StripBbcode(details)) : 0);
+            var height = 34 + lines * 20;
 
             var box = Palette.Decor(new Vector2(preview.Size.X + Gap, y), new Vector2(Width, height),
                 Palette.Box(new Color(0.1f, 0.09f, 0.08f, 0.95f), enchantment.FromAura ? Palette.Selected.Darkened(0.3f) : new Color("8a7a5c"), 2, 8));
@@ -41,11 +43,23 @@ public static class EnchantmentPanels
             name.ClipText = true;
             box.AddChild(name);
 
-            var body = Palette.MakeLabel(text, 16, Palette.Text, Palette.Condensed);
-            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            body.VerticalAlignment = VerticalAlignment.Top;
-            body.Position = new Vector2(12, 30);
-            body.Size = new Vector2(Width - 24, height - 34);
+            var body = new RichTextLabel
+            {
+                BbcodeEnabled = true,
+                Text = Texts.Escape(text) + (details.Length > 0
+                    ? (text.Length > 0 ? "\n" : "") + $"[color=#{Palette.TextDim.ToHtml(false)}]{details}[/color]"
+                    : ""),
+                Position = new Vector2(12, 30),
+                Size = new Vector2(Width - 24, height - 32),
+                ScrollActive = false,
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            body.AddThemeFontSizeOverride("normal_font_size", 16);
+            body.AddThemeFontSizeOverride("bold_font_size", 16);
+            body.AddThemeFontOverride("normal_font", Palette.Condensed);
+            body.AddThemeFontOverride("bold_font", Palette.CondensedBold);
+            body.AddThemeColorOverride("default_color", Palette.Text);
             box.AddChild(body);
 
             y += height + 6;
@@ -55,7 +69,10 @@ public static class EnchantmentPanels
         return holder;
     }
 
-    /// <summary>"+2/+2", "+1 к атаке до конца хода", "Провокация", "Атака и здоровье стали 3/3".</summary>
+    private static int Lines(string text) =>
+        Math.Max(1, (int)Math.Ceiling(Palette.Condensed.GetStringSize(text, HorizontalAlignment.Left, -1, 16).X / (Width - 34)));
+
+    /// <summary>"×2 +4/+4", "+1 к атаке до конца хода", "Провокация", "Атака и здоровье стали 3/3".</summary>
     public static string Describe(EnchantmentView e, bool weapon = false)
     {
         var parts = new List<string>();
@@ -76,13 +93,15 @@ public static class EnchantmentPanels
 
         if (e.Keywords != Keyword.None)
             parts.Add(string.Join(", ", Texts.KeywordNames(e.Keywords)));
+        // The Deathrattle's own text goes below (see Attach); here only the ×N if that's all there is.
 
         var text = string.Join("; ", parts);
         if (e.ThisTurn)
             text += " до конца хода";
         if (e.FromAura)
             text += " (пока действует аура)";
-        return text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        text = text.Length > 0 ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        return e.Count > 1 ? $"×{e.Count} {text}".TrimEnd() : text;
     }
 
     private static string Signed(int value) => value >= 0 ? $"+{value}" : value.ToString();

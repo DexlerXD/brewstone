@@ -673,7 +673,7 @@ internal static partial class BuiltInScripts
         var card = ctx.Game.Rng.Pick(minions);
         ctx.Game.BuffInHand(card, 4, 2);
         var weaponId = ctx.Source is Weapon weapon ? weapon.Definition.Id : "LOOT_500";
-        card.ExtraDeathrattles.Add(new EffectSpec[] { new EquipWeaponEffect { CardId = weaponId } });
+        ctx.Game.GiveDeathrattle(card, new EffectSpec[] { new EquipWeaponEffect { CardId = weaponId } });
     }
 
     /// <summary>Lynessa Sunsorrow: cast each spell you cast on your minions this game on this one.</summary>

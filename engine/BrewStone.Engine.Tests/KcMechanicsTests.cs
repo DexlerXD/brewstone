@@ -197,6 +197,9 @@ public class KcMechanicsTests
         var minion = Assert.Single(game.P1().Board);
         Assert.True(minion.HasKeyword(Keyword.Taunt));
         Assert.Equal(2, minion.Attack);
+
+        // Shown as the adaptation, not as the minion that adapted.
+        Assert.Equal("UNG_999t6", Assert.Single(minion.Enchantments).SourceCardId);
     }
 
     [Fact]

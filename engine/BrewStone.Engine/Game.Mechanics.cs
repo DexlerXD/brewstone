@@ -129,6 +129,8 @@ public sealed partial class Game
             return null;
 
         var context = EffectSources.Peek();
+        if (context.EnchantmentCardId is { } shownAs)
+            return shownAs;
         if (context.IsHeroPower)
             return context.Controller.HeroPower.Id;
         return context.Source switch
@@ -141,22 +143,44 @@ public sealed partial class Game
         };
     }
 
-    /// <summary>Remembers a change for showing it on the card; the same card's changes add up.</summary>
-    private void Enchant(List<Enchantment> list, int attack = 0, int health = 0, Keyword keywords = Keyword.None, bool thisTurn = false)
+    /// <summary>
+    /// Remembers a change for showing it on the card. The same change from the same card again
+    /// counts up (two Blessings of Kings: "×2 +4/+4").
+    /// </summary>
+    private void Enchant(List<Enchantment> list, int attack = 0, int health = 0, Keyword keywords = Keyword.None,
+        bool thisTurn = false, CardDefinition? deathrattle = null, bool givesDeathrattle = false)
     {
-        if (CurrentEffectCardId() is not { } source || (attack == 0 && health == 0 && keywords == Keyword.None))
+        if (CurrentEffectCardId() is not { } source || (attack == 0 && health == 0 && keywords == Keyword.None && !givesDeathrattle))
             return;
 
-        var same = list.FirstOrDefault(e => e.SourceCardId == source && e.ThisTurn == thisTurn && e.SetAttack is null && e.SetHealth is null);
-        if (same is null)
+        var added = new Enchantment
         {
-            list.Add(new Enchantment { SourceCardId = source, Attack = attack, Health = health, Keywords = keywords, ThisTurn = thisTurn });
-            return;
-        }
+            SourceCardId = source,
+            Attack = attack,
+            Health = health,
+            Keywords = keywords,
+            ThisTurn = thisTurn,
+            Deathrattle = givesDeathrattle,
+            DeathrattleCardId = deathrattle?.Id,
+        };
+        if (list.FirstOrDefault(added.IsSameAs) is { } same)
+            same.Count++;
+        else
+            list.Add(added);
+    }
 
-        same.Attack += attack;
-        same.Health += health;
-        same.Keywords |= keywords;
+    /// <summary>Gives a minion an extra Deathrattle (Living Spores; <paramref name="from"/>: whose it was, Seeping Oozeling).</summary>
+    public void GiveDeathrattle(Minion minion, IReadOnlyList<EffectSpec> deathrattle, CardDefinition? from = null)
+    {
+        minion.ExtraDeathrattles.Add(deathrattle);
+        Enchant(minion.Enchantments, deathrattle: from, givesDeathrattle: true);
+    }
+
+    /// <summary>The same for a card in hand; the minion gets it when played (Val'anyr).</summary>
+    public void GiveDeathrattle(Card card, IReadOnlyList<EffectSpec> deathrattle)
+    {
+        card.ExtraDeathrattles.Add(deathrattle);
+        Enchant(card.Enchantments, givesDeathrattle: true);
     }
 
     /// <summary>

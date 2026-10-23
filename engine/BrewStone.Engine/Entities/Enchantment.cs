@@ -24,6 +24,12 @@ public sealed class Enchantment
 
     public int? SetHealth { get; internal set; }
 
+    /// <summary>Gave a Deathrattle (Living Spores).</summary>
+    public bool Deathrattle { get; init; }
+
+    /// <summary>The card whose Deathrattle it is, when it's another card's (Seeping Oozeling).</summary>
+    public string? DeathrattleCardId { get; init; }
+
     /// <summary>Wears off at the end of the turn.</summary>
     public bool ThisTurn { get; init; }
 
@@ -33,7 +39,13 @@ public sealed class Enchantment
     /// <summary>How many times the same card did this (two Murloc Warleaders: 2).</summary>
     public int Count { get; internal set; } = 1;
 
-    internal bool IsEmpty => Attack == 0 && Health == 0 && Keywords == Keyword.None && SetAttack is null && SetHealth is null;
+    internal bool IsEmpty => Attack == 0 && Health == 0 && Keywords == Keyword.None && SetAttack is null && SetHealth is null && !Deathrattle;
+
+    /// <summary>The same change from the same card: counted instead of listed again.</summary>
+    internal bool IsSameAs(Enchantment other) =>
+        SourceCardId == other.SourceCardId && Attack == other.Attack && Health == other.Health && Keywords == other.Keywords
+        && SetAttack == other.SetAttack && SetHealth == other.SetHealth && ThisTurn == other.ThisTurn && FromAura == other.FromAura
+        && Deathrattle == other.Deathrattle && DeathrattleCardId == other.DeathrattleCardId;
 
     internal Enchantment Copy() => new()
     {
@@ -45,6 +57,8 @@ public sealed class Enchantment
         SetHealth = SetHealth,
         ThisTurn = ThisTurn,
         FromAura = FromAura,
+        Deathrattle = Deathrattle,
+        DeathrattleCardId = DeathrattleCardId,
         Count = Count,
     };
 }

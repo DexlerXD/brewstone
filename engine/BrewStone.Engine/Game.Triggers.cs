@@ -303,21 +303,14 @@ public sealed partial class Game
     /// the minion keeps its current health if it still fits under the new maximum
     /// (damage is taken from aura health first), like in Hearthstone.
     /// </summary>
-    /// <summary>One line per aura card: two Warleaders make one "+4 Attack" line with Count 2.</summary>
+    /// <summary>Two Warleaders make one "+2 Attack" line with Count 2.</summary>
     private static void AddAuraEnchantment(List<Enchantment> list, Minion source, int attack, int health, Keyword keywords)
     {
-        var id = source.Definition.Id;
-        var same = list.FirstOrDefault(e => e.SourceCardId == id);
-        if (same is null)
-        {
-            list.Add(new Enchantment { SourceCardId = id, Attack = attack, Health = health, Keywords = keywords, FromAura = true });
-            return;
-        }
-
-        same.Attack += attack;
-        same.Health += health;
-        same.Keywords |= keywords;
-        same.Count++;
+        var added = new Enchantment { SourceCardId = source.Definition.Id, Attack = attack, Health = health, Keywords = keywords, FromAura = true };
+        if (list.FirstOrDefault(added.IsSameAs) is { } same)
+            same.Count++;
+        else
+            list.Add(added);
     }
 
     internal void RefreshAuras()

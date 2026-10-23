@@ -100,6 +100,9 @@ public static partial class Texts
         @"\b(" + string.Join("|", BoldWords.OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")\b",
         RegexOptions.Compiled);
 
+    /// <summary>BBCode text without its tags (for measuring it).</summary>
+    public static string StripBbcode(string text) => Regex.Replace(text, @"\[[^\]]*\]", "");
+
     /// <summary>Makes text safe to put into BBCode.</summary>
     public static string Escape(string text)
     {

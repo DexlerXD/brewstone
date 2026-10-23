@@ -591,7 +591,10 @@ internal static partial class BuiltInScripts
     {
         var withDeathrattle = ctx.Controller.Deck.Where(c => c.Definition.Deathrattle.Count > 0).ToList();
         if (ctx.Source is Minion self && withDeathrattle.Count > 0)
-            self.ExtraDeathrattles.Add(ctx.Game.Rng.Pick(withDeathrattle).Definition.Deathrattle);
+        {
+            var donor = ctx.Game.Rng.Pick(withDeathrattle).Definition;
+            ctx.Game.GiveDeathrattle(self, donor.Deathrattle, donor);
+        }
     }
 
     /// <summary>Crushing Walls: destroy your opponent's left- and right-most minions.</summary>

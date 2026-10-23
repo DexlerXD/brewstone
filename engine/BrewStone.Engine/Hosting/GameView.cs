@@ -157,7 +157,7 @@ public sealed record PlayerView
             Weapon = player.Weapon is { } weapon
                 ? new WeaponView(weapon.Id, CardInfo.From(weapon.Definition), weapon.Attack, weapon.Durability, weapon.Keywords)
                 {
-                    Enchantments = EnchantmentView.From(game, weapon.Enchantments),
+                    Enchantments = EnchantmentView.From(game, weapon.Enchantments, weapon.Keywords),
                 }
                 : null,
             Secrets = player.Secrets
@@ -276,7 +276,7 @@ public sealed record MinionView : CharacterView
             HasTrigger = minion.Triggers.Count > 0 || minion.Auras.Count > 0,
             SpellDamage = minion.SpellDamage,
             Dormant = minion.IsDormant,
-            Enchantments = EnchantmentView.From(game, minion.Enchantments.Concat(minion.AuraEnchantments)),
+            Enchantments = EnchantmentView.From(game, minion.Enchantments.Concat(minion.AuraEnchantments), minion.AllKeywords),
         };
     }
 }
@@ -363,7 +363,8 @@ public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durabilit
 /// card like Hearthstone's enchantments ("Murloc Warleader: +2 Attack").
 /// </summary>
 /// <param name="Health">Health, or Durability for a weapon.</param>
-/// <param name="Count">How many of the same card (two auras of the same minion).</param>
+/// <param name="Count">How many times the same card made the same change (×2).</param>
+/// <param name="Deathrattle">Gave a Deathrattle; <paramref name="DeathrattleSource"/> is whose, when it's another card's.</param>
 public sealed record EnchantmentView(
     CardInfo Source,
     int Attack,
@@ -373,13 +374,19 @@ public sealed record EnchantmentView(
     int? SetHealth,
     bool ThisTurn,
     bool FromAura,
-    int Count)
+    int Count,
+    bool Deathrattle = false,
+    CardInfo? DeathrattleSource = null)
 {
-    internal static IReadOnlyList<EnchantmentView> From(Game game, IEnumerable<Enchantment> enchantments) =>
+    /// <param name="has">Keywords it has now: a lost Divine Shield isn't shown any more.</param>
+    internal static IReadOnlyList<EnchantmentView> From(Game game, IEnumerable<Enchantment> enchantments, Keyword has = (Keyword)~0) =>
         enchantments
-            .Where(e => !e.IsEmpty && game.Cards.TryGet(e.SourceCardId, out _))
-            .Select(e => new EnchantmentView(CardInfo.From(game.Cards.Get(e.SourceCardId)), e.Attack, e.Health, e.Keywords,
-                e.SetAttack, e.SetHealth, e.ThisTurn, e.FromAura, e.Count))
+            .Where(e => game.Cards.TryGet(e.SourceCardId, out _))
+            .Select(e => new EnchantmentView(CardInfo.From(game.Cards.Get(e.SourceCardId)), e.Attack, e.Health, e.Keywords & has,
+                e.SetAttack, e.SetHealth, e.ThisTurn, e.FromAura, e.Count, e.Deathrattle,
+                e.DeathrattleCardId is { } id && game.Cards.TryGet(id, out var donor) ? CardInfo.From(donor) : null))
+            .Where(e => e.Attack != 0 || e.Health != 0 || e.Keywords != Keyword.None || e.SetAttack is not null
+                        || e.SetHealth is not null || e.Deathrattle)
             .ToList();
 }
 
