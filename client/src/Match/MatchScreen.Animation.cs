@@ -47,8 +47,6 @@ public partial class MatchScreen
     private Dictionary<int, Vector2> _lastHand = new();
     private int _lastViewer = -1;
 
-    /// <summary>Where a card that flew out of the hand ended up (the minion it becomes starts there).</summary>
-    private readonly Dictionary<int, Vector2> _flownTo = new();
 
     private Control? _bigCard;
 
@@ -93,7 +91,7 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or MinionSummoned or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -106,7 +104,6 @@ public partial class MatchScreen
         _skipping = false;
         _lastBoard = new Dictionary<int, Vector2>();
         _lastHand = new Dictionary<int, Vector2>();
-        _flownTo.Clear();
         _lastViewer = -1;
         if (_floats is not null)
         {
@@ -128,6 +125,7 @@ public partial class MatchScreen
         _animating = true;
         ClearChildren(_previewLayer);
         HideBigCard();
+        StartLiveBoard();
 
         var views = update.Views.Count == 1 ? new[] { update.Views[0], update.Views[0] } : update.Views;
         foreach (var line in LogLines(update, views))
@@ -143,6 +141,29 @@ public partial class MatchScreen
                     case CardPlayed played:
                         await PlayCardStep(played, views);
                         break;
+                    case MinionSummoned summoned:
+                        await SummonStep(summoned, views);
+                        break;
+                    case MinionReturnedToHand returned:
+                        Forget(new[] { (returned.PlayerIndex, returned.MinionId) });
+                        if (_characterWidgets.TryGetValue(returned.MinionId, out var leaving))
+                            leaving.Visible = false;
+                        break;
+                    case MinionRemoved removed:
+                        Forget(new[] { (removed.PlayerIndex, removed.MinionId) });
+                        if (_characterWidgets.TryGetValue(removed.MinionId, out var removedWidget))
+                            removedWidget.Visible = false;
+                        break;
+                    case MinionTransformed transformed when _characterWidgets.Remove(transformed.OldMinionId, out var changing):
+                    {
+                        // Stays where it was until the table is drawn again, under its new id.
+                        _characterWidgets[transformed.NewMinionId] = changing;
+                        if (_liveBoard.TryGetValue(transformed.PlayerIndex, out var ids) && ids.IndexOf(transformed.OldMinionId) is var at and >= 0)
+                            ids[at] = transformed.NewMinionId;
+                        if (_lastBoard.Remove(transformed.OldMinionId, out var stood))
+                            _lastBoard[transformed.NewMinionId] = stood;
+                        break;
+                    }
                     case SpellCastByEffect cast:
                         await ShowCardStep(cast.CardDefinitionId, 0.7);
                         break;
@@ -186,6 +207,7 @@ public partial class MatchScreen
 
                         i--;
                         await DeathStep(dead);
+                        Forget(dead.Select(d => (d.PlayerIndex, d.MinionId)));
                         break;
                     }
                 }
@@ -231,33 +253,30 @@ public partial class MatchScreen
             ? card
             : null;
 
+        // A minion goes straight to its place when it's summoned (the next event); its
+        // Battlecry's target is shot at from there.
+        if (definition?.Type == CardType.Minion && played.TargetId is { } battlecryTarget)
+            _battlecries[played.CardId] = (battlecryTarget, definition);
+
         if (played.PlayerIndex == _viewer && fromHand is not null)
         {
-            // Our own card: it flies from the hand to the board (a minion) or to the middle (the rest).
+            if (definition?.Type == CardType.Minion)
+                return;
+
+            // Our own spell (weapon, hero): it flies from the hand to the middle.
             fromHand.ZIndex = 20;
             fromHand.PivotOffset = fromHand.Size / 2;
-            var minion = definition?.Type == CardType.Minion;
-            var target = minion
-                ? new Vector2(CenterX, MyBoardY) - fromHand.Size / 2
-                : new Vector2(CenterX - 300, MiddleY - 40) - fromHand.Size / 2;
+            var target = new Vector2(CenterX - 300, MiddleY - 40) - fromHand.Size / 2;
             var tween = Animate(fromHand);
             tween.TweenProperty(fromHand, "position", target, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-            tween.Parallel().TweenProperty(fromHand, "scale", Vector2.One * (minion ? 0.85f : 1.4f), 0.25);
-            if (minion)
-            {
-                _flownTo[played.CardId] = new Vector2(CenterX, MyBoardY) - MinionWidget.TokenSize / 2;
-                await Wait(0.3);
-            }
-            else
-            {
-                tween.TweenInterval(0.35);
-                tween.TweenProperty(fromHand, "modulate:a", 0.0, 0.15);
-                await Wait(0.4);
-            }
+            tween.Parallel().TweenProperty(fromHand, "scale", Vector2.One * 1.4f, 0.25);
+            tween.TweenInterval(0.35);
+            tween.TweenProperty(fromHand, "modulate:a", 0.0, 0.15);
+            await Wait(0.4);
 
             if (played.TargetId is { } aimed)
                 await Projectile(target + fromHand.Size / 2, aimed, definition);
-            else if (!minion)
+            else
                 await Wait(0.2);
             return;
         }
@@ -267,14 +286,147 @@ public partial class MatchScreen
         if (fromHand is not null)
             fromHand.Visible = false;
         var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3));
-        if (definition?.Type == CardType.Minion && fromHand is not null)
-            _flownTo[played.CardId] = new Vector2(CenterX, OpponentBoardY) - MinionWidget.TokenSize / 2;
         await Wait(shown - 0.3);
-        if (played.TargetId is { } aimedAt)
+        if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
             await Projectile(BigCardCenter, aimedAt, definition);
         else
             await Wait(0.3);
     }
+
+    #region The board while it plays
+
+    /// <summary>Battlecry targets of minions being played, by minion id.</summary>
+    private readonly Dictionary<int, (int Target, CardDefinition Card)> _battlecries = new();
+
+    /// <summary>The minions on each side as the animation goes (summons come in, the dead go out).</summary>
+    private readonly Dictionary<int, List<int>> _liveBoard = new();
+
+    private void StartLiveBoard()
+    {
+        _liveBoard.Clear();
+        _battlecries.Clear();
+        if (View is not { } view)
+            return;
+        foreach (var player in view.Players)
+            _liveBoard[player.Index] = player.Board.Select(m => m.Id).ToList();
+    }
+
+    /// <summary>Where a minion stands on its side's board (the same layout as <see cref="RenderBoard"/>).</summary>
+    private Vector2 SlotPosition(int player, int index, int count)
+    {
+        const float spacing = 146f;
+        var width = count * spacing - (spacing - MinionWidget.TokenSize.X);
+        var left = CenterX - width / 2;
+        var centerY = player == _viewer ? MyBoardY : OpponentBoardY;
+        return new Vector2(left + index * spacing, centerY - MinionWidget.TokenSize.Y / 2);
+    }
+
+    /// <summary>The side's minions move to their places (making room, closing gaps).</summary>
+    private void Relayout(int player, int? except = null)
+    {
+        if (!_liveBoard.TryGetValue(player, out var ids))
+            return;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var place = SlotPosition(player, i, ids.Count);
+            _lastBoard[ids[i]] = place;
+            if (ids[i] == except || !_characterWidgets.TryGetValue(ids[i], out var widget) || widget.Position == place)
+                continue;
+            var tween = Animate(widget);
+            tween.TweenProperty(widget, "position", place, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        }
+    }
+
+    /// <summary>A minion arrives in its place right away: from its card (played) or out of nowhere (summoned).</summary>
+    private async Task SummonStep(MinionSummoned summoned, IReadOnlyList<GameView> views)
+    {
+        var player = summoned.PlayerIndex;
+        if (!_liveBoard.TryGetValue(player, out var ids) || ids.Contains(summoned.MinionId))
+            return;
+
+        var owner = views[_viewer].Players[player];
+        var minion = owner.Board.FirstOrDefault(m => m.Id == summoned.MinionId) ?? Imagine(summoned, player);
+        if (minion is null)
+            return;
+
+        ids.Insert(Math.Clamp(summoned.Position, 0, ids.Count), summoned.MinionId);
+        var place = SlotPosition(player, ids.IndexOf(summoned.MinionId), ids.Count);
+        Relayout(player, except: summoned.MinionId);
+
+        var widget = MinionWidget.Create(minion, owner);
+        widget.Position = place;
+        _dynamic.AddChild(widget);
+        _characterWidgets[summoned.MinionId] = widget;
+
+        if (_handWidgets.TryGetValue(summoned.MinionId, out var card) && card.Visible)
+        {
+            // Our card flies into the gap and becomes the minion.
+            card.ZIndex = 20;
+            widget.Visible = false;
+            var target = place + MinionWidget.TokenSize / 2 - card.Size / 2;
+            var tween = Animate(card);
+            tween.TweenProperty(card, "position", target, 0.22).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                card.Visible = false;
+                widget.Visible = true;
+                Pop(widget, from: 0.85f);
+            }));
+            await Wait(0.3);
+        }
+        else
+        {
+            Pop(widget, from: 0.3f);
+            await Wait(0.25);
+        }
+
+        if (_battlecries.Remove(summoned.MinionId, out var battlecry))
+            await Projectile(widget.GetGlobalRect().GetCenter(), battlecry.Target, battlecry.Card);
+    }
+
+    /// <summary>A minion that's gone again by the end of the update: drawn from its card.</summary>
+    private MinionView? Imagine(MinionSummoned summoned, int player)
+    {
+        if (_config.Cards?.TryGet(summoned.CardDefinitionId, out var card) != true || card is null)
+            return null;
+
+        return new MinionView
+        {
+            Id = summoned.MinionId,
+            Owner = player,
+            Card = CardInfo.From(card),
+            Attack = card.Attack,
+            Health = card.Health,
+            MaxHealth = card.Health,
+            Frozen = false,
+            Immune = false,
+            CanAttack = false,
+            AttackTargets = Array.Empty<int>(),
+            Keywords = card.Keywords,
+            Silenced = false,
+            Sleeping = true,
+            HasDeathrattle = card.Deathrattle.Count > 0,
+            HasTrigger = card.Triggers.Count > 0 || card.Auras.Count > 0,
+            SpellDamage = 0,
+        };
+    }
+
+    /// <summary>The dead leave the board; the others close up.</summary>
+    private void Forget(IEnumerable<(int Player, int Minion)> gone)
+    {
+        var sides = new HashSet<int>();
+        foreach (var (player, minion) in gone)
+        {
+            if (_liveBoard.TryGetValue(player, out var ids) && ids.Remove(minion))
+                sides.Add(player);
+            _lastBoard.Remove(minion);
+        }
+
+        foreach (var side in sides)
+            Relayout(side);
+    }
+
+    #endregion
 
     private static Vector2 BigCardCenter => new(230 + CardFace.BaseSize.X * 1.25f / 2, MiddleY - 20);
 
@@ -576,24 +728,21 @@ public partial class MatchScreen
         (_lastBoard, _lastHand, _lastViewer) = (board, hand, _viewer);
 
         if (Speed == AnimationSpeed.Off || viewerChanged || lastBoard.Count == 0)
-        {
-            _flownTo.Clear();
             return;
-        }
 
         foreach (var (id, widget) in _characterWidgets)
         {
             var target = widget.Position;
-            if (_flownTo.Remove(id, out var flown) || lastHand.TryGetValue(id, out flown))
-            {
-                // Played from hand: the minion lands where its card was.
-                Slide(widget, flown, target, 0.22);
-                Pop(widget, from: 0.85f);
-            }
-            else if (lastBoard.TryGetValue(id, out var was))
+            if (lastBoard.TryGetValue(id, out var was))
             {
                 if (was != target)
                     Slide(widget, was, target, 0.25);
+            }
+            else if (lastHand.TryGetValue(id, out var flown))
+            {
+                // Played from hand without animation: the minion lands where its card was.
+                Slide(widget, flown, target, 0.22);
+                Pop(widget, from: 0.85f);
             }
             else
             {
@@ -622,8 +771,6 @@ public partial class MatchScreen
             tween.TweenProperty(widget, "modulate:a", 1.0, 0.1);
             tween.Parallel().TweenProperty(widget, "position", target, 0.35).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         }
-
-        _flownTo.Clear();
     }
 
     private void Slide(Control widget, Vector2 from, Vector2 to, double seconds)
