@@ -75,9 +75,8 @@ public static class CardArt
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter = Control.MouseFilterEnum.Ignore,
-            Size = frame.Size,
         };
-        picture.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        picture.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         frame.AddChild(picture);
 
         if (Enabled)
@@ -192,25 +191,78 @@ public static class CardArt
 
     /// <summary>
     /// Downloads every missing picture of these cards (art and strips), a few at a time.
-    /// Reports (done, total) on the way; returns how many pictures the server didn't have.
+    /// Reports (done, total) on the main thread; returns how many cards the server had no picture or strip for.
     /// </summary>
-    public static async Task<int> DownloadAllAsync(IReadOnlyCollection<string> cardIds, Action<int, int> progress)
+    public static async Task<(int Art, int Tiles)> DownloadAllAsync(IReadOnlyCollection<string> cardIds, Action<int, int> progress)
     {
-        var jobs = cardIds.SelectMany(id => new[] { (id, ArtKind.Art), (id, ArtKind.Tile) }).ToList();
+        var jobs = cardIds.SelectMany(id => new[] { (Id: id, Kind: ArtKind.Art), (Id: id, Kind: ArtKind.Tile) }).ToList();
         var done = 0;
-        var missing = 0;
-        await Task.WhenAll(jobs.Select(async job =>
+        var missingArt = 0;
+        var missingTiles = 0;
+        await Task.Run(() => Task.WhenAll(jobs.Select(async job =>
         {
-            if (!await DownloadAsync(job.id, job.Item2))
-                Interlocked.Increment(ref missing);
+            if (!await DownloadAsync(job.Id, job.Kind))
+                Interlocked.Increment(ref job.Kind == ArtKind.Art ? ref missingArt : ref missingTiles);
             var count = Interlocked.Increment(ref done);
-            if (count % 20 == 0 || count == jobs.Count)
+            if (count % 20 == 0)
                 Callable.From(() => progress(count, jobs.Count)).CallDeferred();
-        }));
+        })));
 
         // Pictures that were known missing may be there now.
-        Callable.From(() => Loaded.Clear()).CallDeferred();
-        return missing;
+        Loaded.Clear();
+        return (missingArt, missingTiles);
+    }
+
+    /// <summary>
+    /// Cuts off empty edges. Many of the game's textures have an unused transparent part that
+    /// the game never shows; in the downloaded JPGs it turns into a white band on one side.
+    /// </summary>
+    internal static Image TrimBlankEdges(Image image)
+    {
+        if (image.IsCompressed())
+            return image;
+        var rgba = (Image)image.Duplicate();
+        rgba.Convert(Image.Format.Rgba8);
+        var (width, height) = (rgba.GetWidth(), rgba.GetHeight());
+        var data = rgba.GetData();
+
+        bool Blank(int x, int y)
+        {
+            var i = (y * width + x) * 4;
+            return data[i + 3] < 16 || (data[i] >= 243 && data[i + 1] >= 243 && data[i + 2] >= 243);
+        }
+
+        bool BlankColumn(int x)
+        {
+            var blank = 0;
+            for (var y = 0; y < height; y++)
+                blank += Blank(x, y) ? 1 : 0;
+            return blank >= height * 0.97;
+        }
+
+        bool BlankRow(int y)
+        {
+            var blank = 0;
+            for (var x = 0; x < width; x++)
+                blank += Blank(x, y) ? 1 : 0;
+            return blank >= width * 0.97;
+        }
+
+        int left = 0, right = width - 1, top = 0, bottom = height - 1;
+        while (left < width / 2 && BlankColumn(left)) left++;
+        while (right > width / 2 && BlankColumn(right)) right--;
+        while (top < height / 2 && BlankRow(top)) top++;
+        while (bottom > height / 2 && BlankRow(bottom)) bottom--;
+
+        // A few pixels more: JPG edges between the picture and the white are blurry.
+        if (left > 0) left = Math.Min(width / 2, left + 3);
+        if (right < width - 1) right = Math.Max(width / 2, right - 3);
+        if (top > 0) top = Math.Min(height / 2, top + 3);
+        if (bottom < height - 1) bottom = Math.Max(height / 2, bottom - 3);
+
+        return left == 0 && top == 0 && right == width - 1 && bottom == height - 1
+            ? image
+            : image.GetRegion(new Rect2I(left, top, right - left + 1, bottom - top + 1));
     }
 
     /// <summary>How many pictures are downloaded (for the menu).</summary>
@@ -254,7 +306,7 @@ public static class CardArt
                 var image = Image.LoadFromFile(file);
                 if (image is null || image.IsEmpty())
                     continue;
-                return ImageTexture.CreateFromImage(image);
+                return ImageTexture.CreateFromImage(TrimBlankEdges(image));
             }
         }
 

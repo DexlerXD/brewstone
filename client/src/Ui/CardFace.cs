@@ -11,6 +11,12 @@ namespace BrewStone.Client.Ui;
 /// </summary>
 public partial class CardFace : Control
 {
+    private enum ArtShape
+    {
+        Oval,
+        Rectangle,
+    }
+
     public static readonly Vector2 BaseSize = new(200, 280);
 
     private Panel? _glow;
@@ -62,15 +68,34 @@ public partial class CardFace : Control
         AddChild(Palette.Decor(Vector2.Zero, V(200, 280),
             Palette.Box(classColor.Darkened(0.35f), Colors.Black, Math.Max(1, F(3)), F(14))));
 
-        // Art area: the card's picture if there is one (see CardArt), else its type and race.
-        var artFrame = Palette.Decor(V(14, 24), V(172, 104), Palette.Box(classColor.Darkened(0.6f), radius: F(50)));
-        artFrame.ClipChildren = ClipChildrenMode.AndDraw;
+        // Art: an oval for minions and heroes, a circle for weapons and hero powers, a rectangle for
+        // spells, like in the game. The card's picture if there is one (see CardArt), else its type.
+        var (artPosition, artSize, shape) = card.Type switch
+        {
+            CardType.Minion or CardType.Hero => (V(38, 6), V(124, 156), ArtShape.Oval),
+            CardType.Weapon or CardType.HeroPower => (V(34, 10), V(132, 132), ArtShape.Oval),
+            _ => (V(20, 16), V(160, 118), ArtShape.Rectangle),
+        };
+        var artBorder = classColor.Lightened(0.25f);
+        Control artFrame;
+        if (shape == ArtShape.Oval)
+        {
+            AddChild(Palette.Stretched(Palette.Ellipse, artPosition, artSize, classColor.Darkened(0.6f)));
+            // The ellipse's shape cuts the picture out ("Only": the ellipse itself isn't drawn).
+            artFrame = Palette.Decor(artPosition, artSize, new StyleBoxTexture { Texture = Palette.Ellipse });
+            artFrame.ClipChildren = ClipChildrenMode.Only;
+        }
+        else
+        {
+            artFrame = Palette.Decor(artPosition, artSize, Palette.Box(classColor.Darkened(0.6f), radius: F(10)));
+            artFrame.ClipChildren = ClipChildrenMode.AndDraw;
+        }
+
         AddChild(artFrame);
-        var kind = Texts.TypeName(card.Type);
-        if (card.Race != Race.None)
-            kind = Texts.RaceName(card.Race);
-        var kindLabel = Palette.Placed(kind, F(13), V(14, 60), V(172, 30), Palette.TextDim, Palette.Condensed);
-        var idLabel = Palette.Placed(card.Id, F(9), V(14, 96), V(172, 18), new Color(1, 1, 1, 0.35f), Palette.Condensed);
+        var kindLabel = Palette.Placed(Texts.TypeName(card.Type), F(13), artPosition + new Vector2(0, artSize.Y / 2 - F(22)),
+            new Vector2(artSize.X, F(26)), Palette.TextDim, Palette.Condensed);
+        var idLabel = Palette.Placed(card.Id, F(9), artPosition + new Vector2(0, artSize.Y / 2 + F(4)),
+            new Vector2(artSize.X, F(16)), new Color(1, 1, 1, 0.35f), Palette.Condensed);
         AddChild(kindLabel);
         AddChild(idLabel);
         CardArt.Show(artFrame, card.Id, ArtKind.Art, () =>
@@ -78,22 +103,15 @@ public partial class CardFace : Control
             kindLabel.Visible = false;
             idLabel.Visible = false;
         });
-        AddChild(Palette.Decor(V(14, 24), V(172, 104),
-            new StyleBoxFlat { DrawCenter = false, BorderColor = classColor.Lightened(0.2f), BorderWidthLeft = Math.Max(1, F(2)),
-                BorderWidthRight = Math.Max(1, F(2)), BorderWidthTop = Math.Max(1, F(2)), BorderWidthBottom = Math.Max(1, F(2)),
-                CornerRadiusTopLeft = F(50), CornerRadiusTopRight = F(50), CornerRadiusBottomLeft = F(50), CornerRadiusBottomRight = F(50),
-                AntiAliasing = true }));
-        if (card.Race != Race.None && card.Type == CardType.Minion)
+        if (shape == ArtShape.Oval)
         {
-            // The race stays readable on top of the picture, like the banner under the art in the game.
-            var race = Palette.Placed(Texts.RaceName(card.Race), F(10), V(60, 112), V(80, 16), Palette.Text, Palette.CondensedBold, outline: F(3));
-            race.Visible = false;
-            AddChild(race);
-            CardArt.Request(card.Id, ArtKind.Art, texture =>
-            {
-                if (texture is not null && IsInstanceValid(race))
-                    race.Visible = true;
-            });
+            AddChild(Palette.Stretched(Palette.EllipseRing(artBorder, 0.035f), artPosition, artSize));
+        }
+        else
+        {
+            var border = Palette.Box(new Color(0, 0, 0, 0), artBorder, Math.Max(1, F(3)), F(10));
+            border.DrawCenter = false;
+            AddChild(Palette.Decor(artPosition, artSize, border));
         }
 
         // Name banner.
@@ -133,6 +151,13 @@ public partial class CardFace : Control
 
         AddChild(Palette.Badge(cost.ToString(), Palette.Mana, V(24, 24), 46 * s, F(26),
             cost < card.Cost ? Palette.Buffed : cost > card.Cost ? Palette.Damaged : null));
+
+        if (card.Race != Race.None && card.Type == CardType.Minion)
+        {
+            // The race on a plaque at the bottom, between attack and health, like in the game.
+            AddChild(Palette.Decor(V(58, 250), V(84, 18), Palette.Box(new Color("1b1814"), classColor.Lightened(0.25f), 1, F(6))));
+            AddChild(Palette.Placed(Texts.RaceName(card.Race), F(11), V(58, 250), V(84, 18), Palette.Text, Palette.CondensedBold, outline: F(2)));
+        }
 
         if (card.Type is CardType.Minion or CardType.Weapon)
         {

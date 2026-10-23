@@ -298,7 +298,7 @@ public partial class MainMenu : Control
     }
 
     private void UpdateArtStatus() =>
-        _artStatus.Text = $"скачано артов: {CardArt.CachedCount}; свои картинки — в {CardArt.CustomDirectory}";
+        _artStatus.Text = $"Скачано картинок карт: {CardArt.CachedCount}. Свои картинки — в {CardArt.CustomDirectory}";
 
     /// <summary>Downloads the pictures of every card of the chosen format (with tokens and heroes) in one go.</summary>
     private async void OnDownloadArt()
@@ -317,15 +317,20 @@ public partial class MainMenu : Control
 
         _downloadArt.Disabled = true;
         _artStatus.Text = $"Скачиваю арты: 0 из {2 * ids.Count}…";
+        var finished = false;
         try
         {
             var missing = await CardArt.DownloadAllAsync(ids, (done, total) =>
             {
-                if (IsInstanceValid(_artStatus))
+                if (!finished && IsInstanceValid(_artStatus))
                     _artStatus.Text = $"Скачиваю арты: {done} из {total}…";
             });
+            finished = true;
             if (IsInstanceValid(_artStatus))
-                _artStatus.Text = $"Готово. Скачано артов: {CardArt.CachedCount}; не нашлось на сервере: {missing} (обычно у служебных карт).";
+            {
+                _artStatus.Text = $"Готово: картинки есть у {CardArt.CachedCount} карт из {ids.Count} карт формата (вместе с токенами и силами героя). "
+                                  + (missing.Art > 0 ? $"Для {missing.Art} служебных карт на сервере картинок нет — у них остаётся заглушка." : "");
+            }
         }
         finally
         {
