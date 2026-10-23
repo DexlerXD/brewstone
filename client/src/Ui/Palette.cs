@@ -145,6 +145,44 @@ public static class Palette
         return button;
     }
 
+    private static GradientTexture2D? _ellipse;
+
+    /// <summary>A white filled ellipse (a circle stretched to whatever rectangle shows it).</summary>
+    public static GradientTexture2D Ellipse => _ellipse ??= RadialTexture(new[] { 0f, 0.985f, 1f },
+        new[] { Colors.White, Colors.White, new Color(1, 1, 1, 0) });
+
+    /// <summary>An elliptic ring: the outer <paramref name="thickness"/> (0..1 of the radius) in the color.</summary>
+    public static GradientTexture2D EllipseRing(Color color, float thickness) =>
+        RadialTexture(new[] { 0f, 1 - thickness - 0.015f, 1 - thickness, 0.985f, 1f },
+            new[] { new Color(color, 0), new Color(color, 0), color, color, new Color(color, 0) });
+
+    private static GradientTexture2D RadialTexture(float[] offsets, Color[] colors) => new()
+    {
+        Fill = GradientTexture2D.FillEnum.Radial,
+        FillFrom = new Vector2(0.5f, 0.5f),
+        FillTo = new Vector2(1f, 0.5f),
+        Width = 256,
+        Height = 256,
+        Gradient = new Gradient { Offsets = offsets, Colors = colors },
+    };
+
+    /// <summary>A texture stretched over a rectangle (an ellipse, a ring).</summary>
+    public static TextureRect Stretched(Texture2D texture, Vector2 position, Vector2 size, Color? modulate = null)
+    {
+        // Expand mode first: with the default mode the texture's own size would become the minimum size.
+        var rect = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+            SelfModulate = modulate ?? Colors.White,
+        };
+        rect.Texture = texture;
+        rect.Position = position;
+        rect.Size = size;
+        return rect;
+    }
+
     public static void SetBorder(StyleBoxFlat box, Color color, int width)
     {
         box.BorderColor = color;
