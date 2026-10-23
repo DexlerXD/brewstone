@@ -119,6 +119,8 @@ public sealed partial class Game
             card.BuffHealth += health;
             if (taunt)
                 card.ExtraKeywords |= Keyword.Taunt;
+            if (player.Hand.Contains(card))
+                Enchant(card.Enchantments, attack, health, taunt ? Keyword.Taunt : Keyword.None);
         }
 
         foreach (var minion in player.Board.Where(m => m.Definition.Id == CthunId))

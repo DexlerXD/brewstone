@@ -1634,7 +1634,7 @@ public sealed class GiveWeaponKeywordsEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Controller.Weapon is { } weapon)
-            weapon.ExtraKeywords |= Keywords;
+            ctx.Game.GiveWeaponKeywords(weapon, Keywords);
     }
 }
 

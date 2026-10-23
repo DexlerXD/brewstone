@@ -29,6 +29,9 @@ public sealed partial class Game
     private int _nextEntityId = 1;
     private int _nextPlayOrder;
 
+    /// <summary>The effects running right now, innermost on top: where enchantments come from.</summary>
+    internal Stack<EffectContext> EffectSources { get; } = new();
+
     /// <summary>Starting hands are being drawn and mulliganed: cards don't change in hand yet.</summary>
     private bool _choosingStartingHands;
 
@@ -358,6 +361,8 @@ public sealed partial class Game
         // "This turn" bonuses wear off for everyone.
         foreach (var character in AllCharacters.Where(c => c.TemporaryAttack != 0))
             character.TemporaryAttack = 0;
+        foreach (var character in AllCharacters)
+            character.Enchantments.RemoveAll(e => e.ThisTurn);
         foreach (var character in AllCharacters.Where(c => c.IsImmune))
             character.IsImmune = false;
         foreach (var minion in AllMinions)

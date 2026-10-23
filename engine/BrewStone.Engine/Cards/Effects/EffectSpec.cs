@@ -13,8 +13,19 @@ public abstract class EffectSpec
 
     public void Execute(EffectContext context)
     {
-        if (If is null || If.IsMet(context))
+        if (If is not null && !If.IsMet(context))
+            return;
+
+        // Changes made while this runs are remembered as coming from this card (enchantments).
+        context.Game.EffectSources.Push(context);
+        try
+        {
             Run(context);
+        }
+        finally
+        {
+            context.Game.EffectSources.Pop();
+        }
     }
 
     protected abstract void Run(EffectContext context);
@@ -610,6 +621,7 @@ internal static partial class BuiltInScripts
             return;
         card.BuffAttack = weapon.BaseAttack - weapon.Definition.Attack;
         card.ExtraKeywords = weapon.ExtraKeywords;
+        card.Enchantments.AddRange(weapon.Enchantments.Select(e => e.Copy()));
     }
 
     /// <summary>Doomerang: your weapon hits a minion, then returns to your hand.</summary>

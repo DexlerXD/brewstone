@@ -89,7 +89,7 @@ public partial class HandCardWidget : Widget
             {
                 var preview = CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
                 AddUpgradeProgress(preview, card, 1.3f);
-                return preview;
+                return EnchantmentPanels.Attach(preview, card.Enchantments, info.Type == CardType.Weapon);
             };
         }
         else
@@ -208,7 +208,8 @@ public partial class MinionWidget : Widget
         var card = m.Card;
         var attack = m.Attack;
         var health = m.Health;
-        Preview = () => CardFace.Create(card, 1.3f, null, attack, health, owner);
+        var enchantments = m.Enchantments;
+        Preview = () => EnchantmentPanels.Attach(CardFace.Create(card, 1.3f, null, attack, health, owner), enchantments);
     }
 }
 
@@ -266,7 +267,7 @@ public partial class HeroWidget : Widget
 
         TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : h.Stealth ? "Маскировка" : "";
         var card = h.Card;
-        Preview = () => CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner);
+        Preview = () => EnchantmentPanels.Attach(CardFace.Create(card, 1.3f, null, h.Attack, h.Health, owner), h.Enchantments);
     }
 }
 
@@ -318,7 +319,8 @@ public partial class WeaponWidget : Widget
         widget.AddChild(Palette.Badge(weapon.Durability.ToString(), Palette.ArmorColor, new Vector2(84, 84), 38, 20,
             weapon.Durability < weapon.Card.Durability ? Palette.Damaged : weapon.Durability > weapon.Card.Durability ? Palette.Buffed : null));
         widget.TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
-        widget.Preview = () => CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner);
+        widget.Preview = () => EnchantmentPanels.Attach(
+            CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner), weapon.Enchantments, weapon: true);
         return widget;
     }
 }

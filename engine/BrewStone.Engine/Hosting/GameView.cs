@@ -156,6 +156,9 @@ public sealed record PlayerView
             Fatigue = player.Fatigue,
             Weapon = player.Weapon is { } weapon
                 ? new WeaponView(weapon.Id, CardInfo.From(weapon.Definition), weapon.Attack, weapon.Durability, weapon.Keywords)
+                {
+                    Enchantments = EnchantmentView.From(game, weapon.Enchantments),
+                }
                 : null,
             Secrets = player.Secrets
                 .Select(s => new SecretView(s.Id, s.Definition.Class, visible ? CardInfo.From(s.Definition) : null))
@@ -199,6 +202,9 @@ public abstract record CharacterView
 
     /// <summary>What it may attack right now (empty unless <see cref="CanAttack"/>).</summary>
     public required IReadOnlyList<int> AttackTargets { get; init; }
+
+    /// <summary>What effects and auras changed on it, by card.</summary>
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
 }
 
 public sealed record HeroView : CharacterView
@@ -224,6 +230,7 @@ public sealed record HeroView : CharacterView
             AttackTargets = canAttack ? game.GetValidAttackTargets(hero).Select(t => t.Id).ToList() : Array.Empty<int>(),
             Armor = hero.Armor,
             Stealth = hero.IsStealthed,
+            Enchantments = EnchantmentView.From(game, hero.Enchantments),
         };
     }
 }
@@ -269,6 +276,7 @@ public sealed record MinionView : CharacterView
             HasTrigger = minion.Triggers.Count > 0 || minion.Auras.Count > 0,
             SpellDamage = minion.SpellDamage,
             Dormant = minion.IsDormant,
+            Enchantments = EnchantmentView.From(game, minion.Enchantments.Concat(minion.AuraEnchantments)),
         };
     }
 }
@@ -299,6 +307,9 @@ public sealed record HandCardView
 
     /// <summary>Target choice for a card without options.</summary>
     public Targeting Targeting { get; init; } = Targeting.None;
+
+    /// <summary>What effects changed on the card in hand, by card (Grimestreet Outfitter's +1/+1).</summary>
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
 
     /// <summary>Progress towards the card's next upgrade in hand (Spellstones: 1 of 3 Armor); null if it has none.</summary>
     public int? UpgradeProgress { get; init; }
@@ -335,13 +346,42 @@ public sealed record HandCardView
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
+            Enchantments = EnchantmentView.From(game, card.Enchantments),
             UpgradeProgress = upgrade is null ? null : card.Progress,
             UpgradeGoal = upgrade?.After,
         };
     }
 }
 
-public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durability, Keyword Keywords);
+public sealed record WeaponView(int Id, CardInfo Card, int Attack, int Durability, Keyword Keywords)
+{
+    public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
+}
+
+/// <summary>
+/// A change on a minion, hero, weapon or card in hand and the card that made it, shown next to the
+/// card like Hearthstone's enchantments ("Murloc Warleader: +2 Attack").
+/// </summary>
+/// <param name="Health">Health, or Durability for a weapon.</param>
+/// <param name="Count">How many of the same card (two auras of the same minion).</param>
+public sealed record EnchantmentView(
+    CardInfo Source,
+    int Attack,
+    int Health,
+    Keyword Keywords,
+    int? SetAttack,
+    int? SetHealth,
+    bool ThisTurn,
+    bool FromAura,
+    int Count)
+{
+    internal static IReadOnlyList<EnchantmentView> From(Game game, IEnumerable<Enchantment> enchantments) =>
+        enchantments
+            .Where(e => !e.IsEmpty && game.Cards.TryGet(e.SourceCardId, out _))
+            .Select(e => new EnchantmentView(CardInfo.From(game.Cards.Get(e.SourceCardId)), e.Attack, e.Health, e.Keywords,
+                e.SetAttack, e.SetHealth, e.ThisTurn, e.FromAura, e.Count))
+            .ToList();
+}
 
 /// <summary>A Quest in play and how far it got.</summary>
 public sealed record QuestView(int Id, CardInfo Card, int Progress, int Goal);
