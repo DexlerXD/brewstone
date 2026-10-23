@@ -241,7 +241,16 @@ public sealed partial class Game
         }
         else
         {
-            RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+            // Its Discovers and other choices are made at random; the player isn't asked.
+            _randomChoices++;
+            try
+            {
+                RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+            }
+            finally
+            {
+                _randomChoices--;
+            }
         }
 
         Fire(TriggerEvent.AfterSpellCast, card);

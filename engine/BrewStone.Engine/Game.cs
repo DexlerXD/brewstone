@@ -32,6 +32,9 @@ public sealed partial class Game
     /// <summary>The effects running right now, innermost on top: where enchantments come from.</summary>
     internal Stack<EffectContext> EffectSources { get; } = new();
 
+    /// <summary>Above 0 while a spell cast by an effect resolves (Yogg-Saron): choices are random.</summary>
+    private int _randomChoices;
+
     /// <summary>Starting hands are being drawn and mulliganed: cards don't change in hand yet.</summary>
     private bool _choosingStartingHands;
 
@@ -212,7 +215,7 @@ public sealed partial class Game
         if (request.Options.Count == 1)
             return request.Options[0];
 
-        var chosen = Choices.Choose(this, player, request);
+        var chosen = _randomChoices > 0 ? Rng.Next(request.Options.Count) : Choices.Choose(this, player, request);
         if (chosen < 0 || chosen >= request.Options.Count)
             chosen = 0;
 
