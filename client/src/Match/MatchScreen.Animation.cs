@@ -158,7 +158,9 @@ public partial class MatchScreen
                         await TransformStep(transformed, views);
                         break;
                     case SpellCastByEffect cast:
-                        await ShowCardStep(cast.CardDefinitionId, 0.7);
+                        await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4);
+                        if (cast.TargetId is { } castAt && HeroCenter(cast.PlayerIndex) is { } caster)
+                            await Projectile(caster, castAt, _config.Cards?.TryGet(cast.CardDefinitionId, out var cast2) == true ? cast2 : null);
                         break;
                     case AttackDeclared attack:
                         await AttackStep(attack);
@@ -268,7 +270,7 @@ public partial class MatchScreen
             await Wait(0.4);
 
             if (played.TargetId is { } aimed)
-                await Projectile(target + fromHand.Size / 2, aimed, definition);
+                await Projectile(HeroCenter(played.PlayerIndex) ?? target + fromHand.Size / 2, aimed, definition);
             else
                 await Wait(0.2);
             return;
@@ -281,7 +283,7 @@ public partial class MatchScreen
         var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3));
         await Wait(shown - 0.3);
         if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
-            await Projectile(BigCardCenter, aimedAt, definition);
+            await Projectile(HeroCenter(played.PlayerIndex) ?? BigCardCenter, aimedAt, definition);
         else
             await Wait(0.3);
     }
@@ -453,6 +455,12 @@ public partial class MatchScreen
 
     #endregion
 
+    /// <summary>Spells and Hero Powers are cast by the hero: their shots start there.</summary>
+    private Vector2? HeroCenter(int player) =>
+        View?.Players[player].Hero.Id is { } id && _characterWidgets.TryGetValue(id, out var hero)
+            ? hero.GetGlobalRect().GetCenter()
+            : null;
+
     private static Vector2 BigCardCenter => new(230 + CardFace.BaseSize.X * 1.25f / 2, MiddleY - 20);
 
     /// <summary>A glowing ball from a card or Hero Power to its target, bursting on arrival.</summary>
@@ -615,7 +623,7 @@ public partial class MatchScreen
         if (power.TargetId is { } target)
         {
             var definition = _config.Cards?.TryGet(power.CardDefinitionId, out var card) == true ? card : null;
-            await Projectile(widget.GetGlobalRect().GetCenter(), target, definition);
+            await Projectile(HeroCenter(power.PlayerIndex) ?? widget.GetGlobalRect().GetCenter(), target, definition);
         }
     }
 
