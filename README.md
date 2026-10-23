@@ -105,6 +105,18 @@ Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в
   dotnet run --project server/BrewStone.Server -- --data cards-cache/hsjson-22611-ruRU.json
   #   --port 7777  --format standard-2017-12 (none — без проверки колод)  --cheats  --show-decks
   ```
+
+  Чтобы не ставить на VPS репозиторий и .NET, соберите сервер у себя одним файлом и перешлите:
+
+  ```bash
+  tools/publish-server.sh              # linux-x64; ещё linux-arm64, win-x64
+  scp dist/brewstone-server-linux-x64.tar.gz user@vps:
+  ssh user@vps 'tar xzf brewstone-server-linux-x64.tar.gz && cd brewstone-server-linux-x64 && ./start.sh'
+  ```
+
+  Внутри архива — сам сервер (с .NET внутри), `start.sh` и README с опциями и примером службы
+  systemd. Данные карт сервер при первом запуске скачивает сам в `cards-cache/` рядом с собой
+  (или положите туда свой `hsjson-22611-ruRU.json`, или укажите `--data`).
 - Если связь оборвалась, кнопка «Переподключиться» возвращает на то же место, партия ждёт.
   Даже после перезапуска игры можно зайти с тем же именем и вернуться в партию.
 - «Ещё партию» начинает новую игру с теми же колодами, когда согласны оба.

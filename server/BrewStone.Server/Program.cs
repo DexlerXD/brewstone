@@ -1,9 +1,13 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Import;
 using BrewStone.Engine.Decks;
 using BrewStone.Net;
 
 // Dedicated match server for two players.
-//   dotnet run --project server/BrewStone.Server -- --data cards-cache/hsjson-22611-ruRU.json
+//   dotnet run --project server/BrewStone.Server            (or the published ./BrewStone.Server)
+// Card data: --data FILE or DIR. Without it the server looks for cards-cache/hsjson-<build>-<lang>.json
+// next to itself and in the current folder, and downloads it from HearthstoneJSON if it's not there
+// (--build 22611, --lang ruRU; --no-download to forbid that).
 // Options: --port N (7777), --format ID (standard-2017-12; "none" turns deck checks off),
 //          --cheats (debug panel for both players), --show-decks (players see each other's decks
 //          in the lobby), --name TEXT.
@@ -11,12 +15,45 @@ using BrewStone.Net;
 var options = ParseOptions(args);
 if (!options.TryGetValue("data", out var data))
 {
-    Console.WriteLine("Card data is needed. Import it once and pass it with --data:");
-    Console.WriteLine("  dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU");
-    Console.WriteLine("  dotnet run --project server/BrewStone.Server -- --data cards-cache/hsjson-22611-ruRU.json");
+    var build = options.GetValueOrDefault("build", "22611");
+    var lang = options.GetValueOrDefault("lang", "ruRU");
+    var fileName = CardDataDownloader.FileName(build, lang);
+    var candidates = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }
+        .Select(dir => Path.Combine(dir, "cards-cache", fileName))
+        .ToList();
+    data = candidates.FirstOrDefault(File.Exists);
+
+    if (data is null)
+    {
+        if (options.ContainsKey("no-download"))
+        {
+            Console.WriteLine($"No card data: {candidates[0]} is missing. Pass --data FILE or allow the download.");
+            return 1;
+        }
+
+        var cacheDir = Path.Combine(AppContext.BaseDirectory, "cards-cache");
+        Console.WriteLine($"No card data yet: downloading build {build} ({lang}) from HearthstoneJSON into {cacheDir}.");
+        Console.WriteLine("Card data is (c) Blizzard Entertainment; it stays on this machine.");
+        try
+        {
+            (_, data) = await CardDataDownloader.DownloadAsync(build, lang, cacheDir, Console.WriteLine);
+        }
+        catch (IOException e)
+        {
+            Console.WriteLine($"Download failed: {e.Message}");
+            Console.WriteLine("Copy the file from a computer that has it (cards-cache/ next to the game) and pass --data FILE.");
+            return 1;
+        }
+    }
+}
+
+if (!File.Exists(data) && !Directory.Exists(data))
+{
+    Console.WriteLine($"Card data not found: {data}");
     return 1;
 }
 
+Console.WriteLine($"Card data: {data}");
 var (cards, report) = Directory.Exists(data)
     ? CardDatabase.Default.WithCardDataDirectory(data)
     : CardDatabase.Default.WithCardData((Path.GetFileName(data), File.ReadAllText(data)));
