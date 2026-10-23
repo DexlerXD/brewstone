@@ -91,7 +91,7 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or MinionSummoned or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or MinionSummoned or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -154,16 +154,9 @@ public partial class MatchScreen
                         if (_characterWidgets.TryGetValue(removed.MinionId, out var removedWidget))
                             removedWidget.Visible = false;
                         break;
-                    case MinionTransformed transformed when _characterWidgets.Remove(transformed.OldMinionId, out var changing):
-                    {
-                        // Stays where it was until the table is drawn again, under its new id.
-                        _characterWidgets[transformed.NewMinionId] = changing;
-                        if (_liveBoard.TryGetValue(transformed.PlayerIndex, out var ids) && ids.IndexOf(transformed.OldMinionId) is var at and >= 0)
-                            ids[at] = transformed.NewMinionId;
-                        if (_lastBoard.Remove(transformed.OldMinionId, out var stood))
-                            _lastBoard[transformed.NewMinionId] = stood;
+                    case MinionTransformed transformed:
+                        await TransformStep(transformed, views);
                         break;
-                    }
                     case SpellCastByEffect cast:
                         await ShowCardStep(cast.CardDefinitionId, 0.7);
                         break;
@@ -345,7 +338,8 @@ public partial class MatchScreen
             return;
 
         var owner = views[_viewer].Players[player];
-        var minion = owner.Board.FirstOrDefault(m => m.Id == summoned.MinionId) ?? Imagine(summoned, player);
+        var minion = owner.Board.FirstOrDefault(m => m.Id == summoned.MinionId)
+                     ?? Imagine(summoned.MinionId, summoned.CardDefinitionId, player);
         if (minion is null)
             return;
 
@@ -385,14 +379,14 @@ public partial class MatchScreen
     }
 
     /// <summary>A minion that's gone again by the end of the update: drawn from its card.</summary>
-    private MinionView? Imagine(MinionSummoned summoned, int player)
+    private MinionView? Imagine(int id, string cardId, int player)
     {
-        if (_config.Cards?.TryGet(summoned.CardDefinitionId, out var card) != true || card is null)
+        if (_config.Cards?.TryGet(cardId, out var card) != true || card is null)
             return null;
 
         return new MinionView
         {
-            Id = summoned.MinionId,
+            Id = id,
             Owner = player,
             Card = CardInfo.From(card),
             Attack = card.Attack,
@@ -409,6 +403,37 @@ public partial class MatchScreen
             HasTrigger = card.Triggers.Count > 0 || card.Auras.Count > 0,
             SpellDamage = 0,
         };
+    }
+
+    /// <summary>A minion turns into another one (Hex, Polymorph, Evolve) in its place, with a flash.</summary>
+    private async Task TransformStep(MinionTransformed transformed, IReadOnlyList<GameView> views)
+    {
+        var player = transformed.PlayerIndex;
+        if (_liveBoard.TryGetValue(player, out var ids) && ids.IndexOf(transformed.OldMinionId) is var at and >= 0)
+            ids[at] = transformed.NewMinionId;
+        if (_lastBoard.Remove(transformed.OldMinionId, out var stood))
+            _lastBoard[transformed.NewMinionId] = stood;
+        if (!_characterWidgets.Remove(transformed.OldMinionId, out var old))
+            return;
+
+        var owner = views[_viewer].Players[player];
+        var minion = owner.Board.FirstOrDefault(m => m.Id == transformed.NewMinionId)
+                     ?? Imagine(transformed.NewMinionId, transformed.CardDefinitionId, player);
+        if (minion is null)
+        {
+            _characterWidgets[transformed.NewMinionId] = old;
+            return;
+        }
+
+        var widget = MinionWidget.Create(minion, owner);
+        widget.Position = old.Position;
+        _dynamic.AddChild(widget);
+        _characterWidgets[transformed.NewMinionId] = widget;
+        Burst(old.GetGlobalRect().GetCenter(), new Color(0.75f, 0.6f, 1f), 22, 0.8f);
+        old.QueueFree();
+        Flash(widget, new Color(1, 1, 1, 0.7f));
+        Pop(widget, from: 0.6f);
+        await Wait(0.35);
     }
 
     /// <summary>The dead leave the board; the others close up.</summary>
