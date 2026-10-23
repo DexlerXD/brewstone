@@ -333,8 +333,9 @@ internal static partial class BuiltInScripts
     {
         foreach (var player in ctx.Game.Players)
         {
-            player.Hand.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
-            player.Deck.RemoveAll(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1);
+            foreach (var card in player.Hand.Concat(player.Deck)
+                         .Where(c => c.Definition.Type == CardType.Spell && c.Definition.Cost == 1).ToList())
+                ctx.Game.DestroyCardInHandOrDeck(card);
         }
     }
 
@@ -345,7 +346,9 @@ internal static partial class BuiltInScripts
         if (spells.Count == 0)
             return;
 
-        var cost = ctx.Game.Rng.Pick(spells).Definition.Cost;
+        var revealed = ctx.Game.Rng.Pick(spells);
+        ctx.Game.RevealCard(revealed);
+        var cost = revealed.Definition.Cost;
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));

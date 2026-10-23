@@ -103,6 +103,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `onDiscard` | существа, заклинания, оружие | список действий, когда карту сбрасывают из руки (Silverware Golem) |
 | `costModifiers` | карты в руке | изменение своей стоимости, см. «Стоимость» |
 | `costAuras` | существа | изменение стоимости карт в руке, пока существо на столе |
+| `requires` | заклинания | без этого карту нельзя разыграть: `{ "enemyMinions": 2 }` (Forked Lightning), `{ "minions": 2 }` (Brawl), `{ "weapon": true }` (Deadly Poison) |
 | `quest` | заклинания | Задание: `{ "goal": 5, "reward": "UNG_116t" }`, см. «Задания, К'Тун, спящие существа» |
 | `startsDormant` | существа | входит в игру спящим (The Darkness, Nether Portal) |
 | `playerAuras` | существа | правила для игрока, пока существо на столе: см. ниже |

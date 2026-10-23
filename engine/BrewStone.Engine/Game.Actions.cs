@@ -353,6 +353,17 @@ public sealed partial class Game
                 return ActionResult.Fail("You can't have more Secrets.");
         }
 
+        if (definition.Requires is { } requires)
+        {
+            int Minions(Player p) => p.Board.Count(m => !m.IsDormant && !m.IsMortallyWounded);
+            if (Minions(player.Opponent) < requires.EnemyMinions)
+                return ActionResult.Fail(requires.EnemyMinions == 1 ? "There are no enemy minions." : "Not enough enemy minions.");
+            if (Minions(player) + Minions(player.Opponent) < requires.Minions)
+                return ActionResult.Fail("Not enough minions.");
+            if (requires.Weapon && player.Weapon is null)
+                return ActionResult.Fail("You need a weapon.");
+        }
+
         // Targeted spells need a target to exist; battlecries just fizzle without one.
         if (definition.Type == CardType.Spell
             && definition.Target != TargetType.None

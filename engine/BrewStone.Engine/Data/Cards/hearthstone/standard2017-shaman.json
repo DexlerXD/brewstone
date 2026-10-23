@@ -25,7 +25,7 @@
       "effects": [ { "do": "damage", "amount": 1, "to": "target" }, { "do": "freeze", "to": "target" } ] },
     { "id": "EX1_238", "name": "Lightning Bolt", "type": "spell", "target": "anyCharacter",
       "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
-    { "id": "EX1_251", "name": "Forked Lightning", "type": "spell",
+    { "id": "EX1_251", "name": "Forked Lightning", "type": "spell", "requires": { "enemyMinions": 2 },
       "effects": [ { "do": "damage", "amount": 2, "to": { "from": "enemyMinions", "random": 2 } } ] },
     { "id": "OG_023", "name": "Primal Fusion", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "buff", "attack": 1, "health": 1, "per": "friendlyMinions", "perWhere": { "race": "totem" }, "to": "target" } ] },

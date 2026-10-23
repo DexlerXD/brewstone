@@ -137,6 +137,9 @@ public sealed record CardDefinition
     /// <summary>Quest: progress towards a goal, then the reward goes to your hand (Un'Goro quests).</summary>
     public QuestSpec? Quest { get; init; }
 
+    /// <summary>What must be on the board to play the card at all (Forked Lightning: two enemy minions).</summary>
+    public PlayRequirements? Requires { get; init; }
+
     /// <summary>The minion enters play dormant (The Darkness).</summary>
     public bool StartsDormant { get; init; }
 
@@ -227,6 +230,22 @@ public sealed class TriggerSpec
     public bool WhileDormant { get; init; }
 
     public required IReadOnlyList<EffectSpec> Effects { get; init; }
+}
+
+/// <summary>
+/// What a card needs to be played, like Hearthstone's play requirements: without it the card
+/// isn't playable (it doesn't just fizzle).
+/// </summary>
+public sealed class PlayRequirements
+{
+    /// <summary>At least this many enemy minions (Forked Lightning, Cleave, Multi-Shot: 2; Deadly Shot: 1).</summary>
+    public int EnemyMinions { get; init; }
+
+    /// <summary>At least this many minions on both sides together (Brawl: 2).</summary>
+    public int Minions { get; init; }
+
+    /// <summary>You have a weapon equipped (Deadly Poison, Blade Flurry).</summary>
+    public bool Weapon { get; init; }
 }
 
 /// <summary>A quest's goal and reward ("Summon 7 Deathrattle minions. Reward: Amara").</summary>

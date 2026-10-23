@@ -628,6 +628,8 @@ internal static partial class BuiltInScripts
 
         var mine = Reveal(ctx.Controller);
         var theirs = Reveal(ctx.Controller.Opponent);
+        foreach (var shown in new[] { mine, theirs }.OfType<Card>())
+            ctx.Game.RevealCard(shown);
         if (mine is null)
             return;
         if (theirs is null || mine.Definition.Cost > theirs.Definition.Cost)

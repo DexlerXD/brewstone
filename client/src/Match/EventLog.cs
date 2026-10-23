@@ -76,6 +76,8 @@ public sealed class EventLog
             ChoiceMade c => $"{P(c.PlayerIndex)} делает выбор.",
             CardExpired x when Sees(x.PlayerIndex) && x.CardDefinitionId.Length > 0 => $"{C(x.CardDefinitionId)} исчезает из руки ({P(x.PlayerIndex)}).",
             CardExpired x => $"Карта исчезает из руки {P(x.PlayerIndex)}.",
+            CardRevealed r => $"[color=#ffe14d]{P(r.PlayerIndex)} показывает карту из колоды: {C(r.CardDefinitionId)}.[/color]",
+            CardDestroyed d => $"[color=#b5a98f]{C(d.CardDefinitionId)} уничтожена ({(d.FromHand ? "рука" : "колода")} {P(d.PlayerIndex)}).[/color]",
             DormancyChanged d => d.Dormant ? $"{N(d.MinionId)} погружается в сон." : $"[color=#ffe14d]{N(d.MinionId)} пробуждается![/color]",
             QuestStarted q => $"{P(q.PlayerIndex)} начинает задание {C(q.CardDefinitionId)} (0/{q.Goal}).",
             QuestProgress q => $"Задание {P(q.PlayerIndex)}: {q.Progress}/{q.Goal}.",

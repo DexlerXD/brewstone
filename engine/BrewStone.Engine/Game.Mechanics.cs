@@ -621,6 +621,7 @@ public sealed partial class Game
         Cards.All
             .Where(Decks.DeckRules.IsDeckable)
             .Where(c => c.IsImplemented)
+            .Where(c => c.Quest is null) // Quests are never Discovered or generated, like in the game
             .Where(c => Format is null || Format.Allows(c))
             .Where(c => filter is null || filter.Matches(c))
             .OrderBy(c => c.Id, StringComparer.Ordinal)

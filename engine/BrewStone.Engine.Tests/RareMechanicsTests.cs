@@ -93,6 +93,10 @@ public class RareMechanicsTests
           "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
         { "id": "T_DOUBLE_ARMOR", "name": "Double Armor", "type": "spell", "cost": 1,
           "effects": [ { "do": "gainArmor", "amount": 2 }, { "do": "gainArmor", "amount": 2 } ] },
+        { "id": "T_FORK", "name": "Fork", "type": "spell", "cost": 1, "requires": { "enemyMinions": 2 },
+          "effects": [ { "do": "damage", "amount": 2, "to": { "from": "enemyMinions", "random": 2 } } ] },
+        { "id": "T_OIL", "name": "Oil", "type": "spell", "cost": 1, "requires": { "weapon": true },
+          "effects": [ { "do": "buffWeapon", "attack": 2 } ] },
         { "id": "T_FLAME", "name": "Flame", "type": "spell", "cost": 4, "target": "anyCharacter",
           "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
         { "id": "T_TWIN_SOUL", "name": "Twin Soul", "type": "minion", "cost": 7, "attack": 1, "health": 1,
@@ -606,6 +610,28 @@ public class RareMechanicsTests
     #endregion
 
     #region Fixes found in play
+
+    [Fact]
+    public void PlayRequirements_MakeTheCardUnplayable()
+    {
+        var game = Start();
+        game.Play(Card("T_FORK")).AssertFails("enemy minions");
+        game.PutOnBoard(game.P2(), TestCards.Turtle);
+        game.Play(Card("T_FORK")).AssertFails("enemy minions");
+        game.PutOnBoard(game.P2(), TestCards.Turtle);
+        game.Play(Card("T_FORK")).AssertOk();
+
+        game.Play(Card("T_OIL")).AssertFails("weapon");
+        game.Play(TestCards.Dagger).AssertOk();
+        game.Play(Card("T_OIL")).AssertOk();
+    }
+
+    [Fact]
+    public void Quests_AreNeverInRandomPools()
+    {
+        var game = Start();
+        Assert.DoesNotContain(game.RandomCardPool(new Cards.Effects.Filter { Type = CardType.Spell }), c => c.Quest is not null);
+    }
 
     [Fact]
     public void Spellstone_UpgradesThroughEveryStage()
