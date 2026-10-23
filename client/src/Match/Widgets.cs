@@ -144,7 +144,7 @@ public partial class MinionWidget : Widget
                 Palette.Box(new Color("7d7d7d"), new Color("2b2b2b"), 4, 18)));
         }
 
-        var body = Palette.Box(Palette.ClassColor(m.Card.Class).Darkened(0.35f), Colors.Black, 3, 58);
+        var body = Palette.WithShadow(Palette.Box(Palette.ClassColor(m.Card.Class).Darkened(0.35f), Colors.Black, 3, 58));
         if (m.Keywords.HasFlag(Keyword.DivineShield))
             Palette.SetBorder(body, Palette.Shield, 6);
         var bodyPanel = Palette.Decor(Vector2.Zero, size, body);
@@ -232,7 +232,7 @@ public partial class HeroWidget : Widget
         var h = Hero;
         AddGlow(7, 30);
 
-        var style = Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26);
+        var style = Palette.WithShadow(Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26));
         if (h.Immune)
             Palette.SetBorder(style, Colors.White, 6);
         var portrait = Palette.Decor(Vector2.Zero, Size, style);

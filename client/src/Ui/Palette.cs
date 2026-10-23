@@ -76,6 +76,15 @@ public static class Palette
     }
 
     /// <summary>A plain panel that doesn't take mouse input (decoration).</summary>
+    /// <summary>A soft shadow under the box (cards and minions lying on the table).</summary>
+    public static StyleBoxFlat WithShadow(StyleBoxFlat box, int size = 10, float offset = 5, float alpha = 0.45f)
+    {
+        box.ShadowColor = new Color(0, 0, 0, alpha);
+        box.ShadowSize = size;
+        box.ShadowOffset = new Vector2(0, offset);
+        return box;
+    }
+
     public static Panel Decor(Vector2 position, Vector2 size, StyleBox style)
     {
         var panel = new Panel { Position = position, Size = size, MouseFilter = Control.MouseFilterEnum.Ignore };

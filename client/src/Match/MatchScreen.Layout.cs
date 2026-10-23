@@ -103,10 +103,16 @@ public partial class MatchScreen
 
     private void Render()
     {
+        // While events play, the table stays as it was; it's drawn again when they're done.
+        if (_animating)
+            return;
+
         ClearChildren(_dynamic);
         ClearChildren(_modal);
         ClearChildren(_previewLayer);
         _characterWidgets.Clear();
+        _handWidgets.Clear();
+        _powerWidgets.Clear();
 
         if (_views is null)
         {
@@ -133,6 +139,7 @@ public partial class MatchScreen
         RenderHands(view);
         RenderControls(view);
         RenderModals(view);
+        AnimateLayout();
         SpawnFloats();
     }
 
@@ -159,6 +166,7 @@ public partial class MatchScreen
         }
 
         AddWidget(power);
+        _powerWidgets[player.Index] = power;
 
         if (player.Weapon is { } weapon)
         {
@@ -283,6 +291,7 @@ public partial class MatchScreen
             var widget = HandCardWidget.Create(card, OpponentHandScale, opponent);
             widget.Position = new Vector2(smallLeft + i * smallSpacing, 6);
             AddWidget(widget);
+            _handWidgets[card.Id] = widget;
         }
 
         // Own hand along the bottom.
@@ -301,6 +310,19 @@ public partial class MatchScreen
             if (_pending is { Kind: ActionKind.PlayCard } p && p.SourceId == card.Id)
                 widget.Position -= new Vector2(0, 26);
             AddWidget(widget);
+            // A card under the mouse rises a little.
+            var resting = widget.Position;
+            widget.MouseEntered += () =>
+            {
+                if (!_animating && IsInstanceValid(widget))
+                    widget.Position = resting - new Vector2(0, 16);
+            };
+            widget.MouseExited += () =>
+            {
+                if (!_animating && IsInstanceValid(widget))
+                    widget.Position = resting;
+            };
+            _handWidgets[card.Id] = widget;
         }
     }
 

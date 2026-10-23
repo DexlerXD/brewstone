@@ -100,6 +100,7 @@ public partial class MatchScreen : Control
         _handoffShownFor = null;
         _handoffPending = false;
         _newEvents.Clear();
+        ResetAnimations();
         CancelAction();
         ClearLog();
     }
@@ -141,10 +142,8 @@ public partial class MatchScreen : Control
         }
 
         while (_connection.TryGetUpdate(out var update))
-        {
-            Handle(update);
-            changed = true;
-        }
+            Enqueue(update);
+        changed |= PumpQueue();
 
         if (changed)
             Render();
@@ -152,7 +151,9 @@ public partial class MatchScreen : Control
 
     private string? _connectionLost;
 
-    private void Handle(SessionUpdate update)
+    /// <summary>Takes in an update: the new state, the log, prompts and errors.</summary>
+    /// <param name="log">False when the animation already wrote the update's log lines.</param>
+    private void Handle(SessionUpdate update, bool log = true)
     {
         _views = update.Views.Count == 1 ? new[] { update.Views[0], update.Views[0] } : update.Views;
         if (_eventLog is null)
@@ -162,13 +163,11 @@ public partial class MatchScreen : Control
         {
             case EventsUpdate events:
                 _prompts = Array.Empty<Prompt>();
-                foreach (var e in events.Events)
-                {
-                    _newEvents.Add(e);
-                    if (_eventLog!.Describe(e, events, ViewerFor(_views[0]), _connection.RevealAll) is { } line)
-                        AppendLog(line);
-                }
-
+                if (!log)
+                    break;
+                _newEvents.AddRange(events.Events);
+                foreach (var line in LogLines(events, _views))
+                    AppendLog(line);
                 break;
             case PromptUpdate prompt:
                 _prompts = prompt.All.ToList();
@@ -183,6 +182,17 @@ public partial class MatchScreen : Control
                 _crash = crash.Error;
                 AppendLog($"[color=#ff7b6b]Движок упал:\n{Texts.Escape(crash.Error)}[/color]");
                 break;
+        }
+    }
+
+    private IEnumerable<string> LogLines(EventsUpdate events, IReadOnlyList<GameView> views)
+    {
+        if (_eventLog is null)
+            StartLog(views[0]);
+        foreach (var e in events.Events)
+        {
+            if (_eventLog!.Describe(e, events, ViewerFor(views[0]), _connection.RevealAll) is { } line)
+                yield return line;
         }
     }
 
@@ -216,7 +226,7 @@ public partial class MatchScreen : Control
     #region Interaction
 
     private bool CanAct =>
-        View is { IsMyTurn: true } && _prompt is null && _crash is null && _connectionLost is null && !_handoffPending
+        View is { IsMyTurn: true } && !_queueBusy && _queue.Count == 0 && _prompt is null && _crash is null && _connectionLost is null && !_handoffPending
         && _config.IsHuman(_viewer);
 
     private void OnHandCardClicked(HandCardView card, MouseButton button)
@@ -412,6 +422,14 @@ public partial class MatchScreen : Control
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Space } && _animating)
+        {
+            // Skip what's playing (the rest of the queue plays fast too).
+            _skipping = true;
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
         if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pending is not null)
         {
             CancelAction();
