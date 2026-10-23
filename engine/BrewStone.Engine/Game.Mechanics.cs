@@ -421,6 +421,23 @@ public sealed partial class Game
 
     private readonly Dictionary<Minion, Minion> _transformedInto = new();
 
+    private readonly Dictionary<Card, Card> _handTransformedInto = new();
+
+    /// <summary>The card in hand that this card became, if it transformed while in hand; null if it left the hand.</summary>
+    internal Card? CurrentInHand(Card card)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            if (card.Owner.Hand.Contains(card))
+                return card;
+            if (!_handTransformedInto.TryGetValue(card, out var next))
+                return null;
+            card = next;
+        }
+
+        return null;
+    }
+
     /// <summary>The minion summoned most recently, for the "lastSummoned" selector.</summary>
     internal Minion? LastSummoned { get; private set; }
 
@@ -538,6 +555,7 @@ public sealed partial class Game
 
         var replacement = Register(new Card(NextId(), into, player));
         player.Hand[index] = replacement;
+        _handTransformedInto[card] = replacement;
         Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
         return replacement;
     }
@@ -626,7 +644,7 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
-        return card;
+        return Identify(card);
     }
 
     /// <summary>Summons a random minion matching the filter from the player's deck (Recruit).</summary>

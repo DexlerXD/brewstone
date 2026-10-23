@@ -365,7 +365,8 @@ public sealed record HeroPowerView
         var power = player.HeroPower;
         var cost = game.GetHeroPowerCost(player);
         var canUse = isCurrent && !player.HeroPowerUsedThisTurn && cost <= player.Mana
-                     && !Game.IsPassive(power) && !game.HasFlag(player, PlayerFlag.HeroPowersDisabled);
+                     && !Game.IsPassive(power) && !game.HasFlag(player, PlayerFlag.HeroPowersDisabled)
+                     && !(Game.NeedsBoardSpace(power) && player.IsBoardFull);
         var options = game.GetOptions(power)
             .Select((option, index) =>
             {

@@ -1,32 +1,42 @@
+using BrewStone.Client.Decks;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Decks;
 using Godot;
 
 namespace BrewStone.Client.Ui;
 
-/// <summary>Picks a <see cref="DeckSource"/>: a deck code, a random class deck or a starter deck.</summary>
+/// <summary>
+/// Picks a <see cref="DeckSource"/>: a saved deck, a deck code, a random class deck or a starter deck.
+/// A saved deck is a deck code underneath, so it works everywhere a code does (also over the network).
+/// </summary>
 public partial class DeckPicker : VBoxContainer
 {
     private readonly OptionButton _choice = new();
     private readonly TextEdit _code = new()
     {
-        PlaceholderText = "Вставьте код колоды (можно весь список из игры с ### и #)",
+        PlaceholderText = "Вставьте код колоды (можно весь список из игры с ### и #). Подходят и коды из нынешнего Hearthstone.",
         WrapMode = TextEdit.LineWrappingMode.Boundary,
         CustomMinimumSize = new Vector2(0, 150),
         SizeFlagsVertical = SizeFlags.ExpandFill,
     };
     private readonly Label _about = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
 
+    /// <summary>Menu entries: the fixed deck keys, then the saved decks.</summary>
+    private List<SavedDeck> _saved = new();
+
+    private int _checkVersion;
+
     /// <summary>Raised when the choice or the code changes.</summary>
     public event Action? Changed;
+
+    /// <summary>The card data to check pasted codes against (null: no check).</summary>
+    public Func<CardDatabase?>? Cards { get; set; }
 
     public DeckPicker()
     {
         AddThemeConstantOverride("separation", 8);
         SizeFlagsVertical = SizeFlags.ExpandFill;
 
-        foreach (var key in DeckSource.Keys)
-            _choice.AddItem(Label(key));
         _choice.ItemSelected += _ =>
         {
             UpdateControls();
@@ -34,22 +44,60 @@ public partial class DeckPicker : VBoxContainer
         };
         AddChild(_choice);
 
-        _code.TextChanged += () => Changed?.Invoke();
+        _code.TextChanged += () =>
+        {
+            CheckCode();
+            Changed?.Invoke();
+        };
         AddChild(_code);
 
         _about.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         AddChild(_about);
-        UpdateControls();
+        ReloadSavedDecks();
     }
+
+    /// <summary>Reads the saved decks again (after the deck editor), keeping the current choice.</summary>
+    public void ReloadSavedDecks()
+    {
+        var current = _choice.ItemCount > 0 ? Value : null;
+        _saved = DeckStore.Load();
+        _choice.Clear();
+        foreach (var key in DeckSource.Keys)
+            _choice.AddItem(Label(key));
+        foreach (var deck in _saved)
+            _choice.AddItem($"Моя колода: {deck.Name}");
+        if (current is not null)
+            Value = current;
+        else
+            UpdateControls();
+    }
+
+    private bool IsSavedSelected => _choice.Selected >= DeckSource.Keys.Count;
 
     public DeckSource Value
     {
-        get => new(DeckSource.Keys[Math.Max(0, _choice.Selected)], _code.Text);
+        get
+        {
+            if (IsSavedSelected)
+                return new DeckSource(DeckSource.CodeKey, _saved[_choice.Selected - DeckSource.Keys.Count].Code);
+            return new DeckSource(DeckSource.Keys[Math.Max(0, _choice.Selected)], _code.Text);
+        }
         set
         {
-            var index = DeckSource.Keys.ToList().FindIndex(k => k.Equals(value.Key, StringComparison.OrdinalIgnoreCase));
-            _choice.Select(Math.Max(0, index));
-            _code.Text = value.Code;
+            var saved = value.Key == DeckSource.CodeKey
+                ? _saved.FindIndex(d => d.Code.Trim() == value.Code.Trim())
+                : -1;
+            if (saved >= 0)
+            {
+                _choice.Select(DeckSource.Keys.Count + saved);
+            }
+            else
+            {
+                var index = DeckSource.Keys.ToList().FindIndex(k => k.Equals(value.Key, StringComparison.OrdinalIgnoreCase));
+                _choice.Select(Math.Max(0, index));
+                _code.Text = value.Code;
+            }
+
             UpdateControls();
         }
     }
@@ -88,16 +136,65 @@ public partial class DeckPicker : VBoxContainer
         return Label(deck.Key);
     }
 
+    /// <summary>What a deck code import found, in Russian ("" if nothing special).</summary>
+    public static string DescribeImport(DeckImport import)
+    {
+        var notes = new List<string> { $"{Texts.ClassName(import.Setup.Hero.Class)}, {import.Setup.Deck.Count} карт." };
+        if (import.Remapped > 0)
+            notes.Add($"Карт из нынешнего Hearthstone заменено на версии 2017 года: {import.Remapped}.");
+        if (import.HeroSkinReplaced)
+            notes.Add("Облик героя заменён на обычного героя класса.");
+        if (import.RepairedCode is not null)
+            notes.Add($"Код был повреждён (исправлено символов: {import.RepairedCharacters}) — проверьте колоду в редакторе.");
+        return string.Join(" ", notes);
+    }
+
     private void UpdateControls()
     {
-        var key = DeckSource.Keys[Math.Max(0, _choice.Selected)];
-        _code.Visible = key == DeckSource.CodeKey;
+        var saved = IsSavedSelected;
+        var key = saved ? DeckSource.CodeKey : DeckSource.Keys[Math.Max(0, _choice.Selected)];
+        _code.Visible = key == DeckSource.CodeKey && !saved;
         _about.Text = key switch
         {
+            _ when saved => "Колода из редактора колод.",
             DeckSource.CodeKey => "",
             _ when key.StartsWith("random-", StringComparison.Ordinal) =>
                 "30 случайных карт класса из уже реализованных (с учётом формата). Новая колода при каждом выборе; «Заново» оставляет ту же.",
             _ => "Простая колода из базовых карт.",
         };
+        if (_code.Visible)
+            CheckCode();
+    }
+
+    /// <summary>Reads the pasted code in the background (repairing a damaged code can take a few seconds).</summary>
+    private void CheckCode()
+    {
+        var version = ++_checkVersion;
+        var text = _code.Text;
+        if (text.Trim().Length == 0 || Cards?.Invoke() is not { } cards)
+        {
+            _about.Text = "";
+            return;
+        }
+
+        _about.Text = "Проверяю код…";
+        Task.Run(() =>
+        {
+            string message;
+            try
+            {
+                message = DescribeImport(DeckImport.Read(text, cards, "?"));
+            }
+            catch (Exception e) when (e is ArgumentException or FormatException)
+            {
+                message = Texts.Error(e.Message);
+            }
+
+            Callable.From(() =>
+            {
+                if (version == _checkVersion && IsInstanceValid(this))
+                    _about.Text = message;
+            }).CallDeferred();
+        });
     }
 }

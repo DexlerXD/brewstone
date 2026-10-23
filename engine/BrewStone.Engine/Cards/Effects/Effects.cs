@@ -913,15 +913,36 @@ public sealed class TransformInHandEffect : CardReferenceEffect
 
     protected override void Run(EffectContext ctx)
     {
-        if (ctx.Source is not Card card || !card.Owner.Hand.Contains(card))
+        // The card may have upgraded already while this was queued (two armor gains in one action):
+        // then the progress counts for the stage it is now.
+        if (ctx.Source is not Card source || ctx.Game.CurrentInHand(source) is not { } card)
+            return;
+
+        var stage = card == source ? this : NextStage(card.Definition);
+        if (stage is null)
             return;
 
         card.Progress += ByOverload ? (ctx.EventSubject as Card)?.Definition.Overload ?? 0
             : ByAmount ? ctx.EventAmount ?? 0
             : 1;
-        if (card.Progress >= After)
-            ctx.Game.TransformInHand(card, Card(ctx));
+
+        // Lesser Jasper Spellstone gaining 6 Armor at once goes straight to the Greater one.
+        while (stage is not null && card.Progress >= stage.After)
+        {
+            var leftover = card.Progress - stage.After;
+            if (ctx.Game.TransformInHand(card, stage.Card(ctx)) is not { } upgraded)
+                return;
+
+            upgraded.Progress = leftover;
+            card = upgraded;
+            stage = NextStage(card.Definition);
+        }
     }
+
+    /// <summary>The same kind of upgrade on the card it turned into (Jasper → Greater Jasper).</summary>
+    private TransformInHandEffect? NextStage(CardDefinition definition) =>
+        definition.HandTriggers.SelectMany(t => t.Effects).OfType<TransformInHandEffect>()
+            .FirstOrDefault(e => e.ByAmount == ByAmount && e.ByOverload == ByOverload);
 }
 
 // ---- Choices and K&C-era mechanics ----

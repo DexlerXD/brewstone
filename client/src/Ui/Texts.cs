@@ -128,6 +128,13 @@ public static partial class Texts
             return message.Replace(" isn't implemented yet.", " ещё не реализована.");
         if (message.StartsWith("A deck needs 30 cards", StringComparison.Ordinal))
             return message.Replace("A deck needs 30 cards, this one has", "В колоде должно быть 30 карт, а здесь");
+        if (CopiesLimit().Match(message) is { Success: true } copies)
+            return $"{copies.Groups[1].Value}: {copies.Groups[2].Value} копии, можно не больше {copies.Groups[3].Value}.";
+        if (message.EndsWith(" can't be put in a deck.", StringComparison.Ordinal))
+            return message.Replace(" can't be put in a deck.", " нельзя положить в колоду.");
+        if (OtherClass().Match(message) is { Success: true } other
+            && Enum.TryParse<CardClass>(other.Groups[2].Value, out var otherClass))
+            return $"{other.Groups[1].Value} — карта класса «{ClassName(otherClass)}».";
         if (message.Contains("is not allowed in"))
             return message.Replace(" is not allowed in ", " не разрешена в формате ");
         if (message.StartsWith("Unknown cards in the deck code", StringComparison.Ordinal))
@@ -165,7 +172,19 @@ public static partial class Texts
         ["That player is controlled by a bot."] = "Этим игроком управляет бот.",
         ["Hero powers can't be put into a hand."] = "Силу героя нельзя взять в руку.",
         ["Paste a deck code or pick another deck."] = "Вставьте код колоды или выберите другую колоду.",
+        ["That doesn't look like a deck code."] = "Это не похоже на код колоды.",
+        ["The deck code is cut off."] = "Код колоды обрезан.",
+        ["The deck code is broken."] = "Код колоды повреждён.",
+        ["The deck code is damaged and couldn't be repaired."] = "Код колоды повреждён, и исправить его не получилось.",
+        ["The deck code has no hero."] = "В коде колоды нет героя.",
+        ["Unsupported deck code version."] = "Неизвестная версия кода колоды.",
     };
+
+    [GeneratedRegex(@"^(.+): (\d+) copies, at most (\d+) allowed\.$")]
+    private static partial Regex CopiesLimit();
+
+    [GeneratedRegex(@"^(.+) is a (\w+) card\.$")]
+    private static partial Regex OtherClass();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

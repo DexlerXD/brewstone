@@ -20,6 +20,8 @@
     <EmbeddedResource Include="Data\Cards\**\*.json" />
     <!-- Built-in formats, loaded by GameFormat.BuiltIn -->
     <EmbeddedResource Include="Data\Formats\*.json" />
+    <!-- Ids of cards reprinted after 2017, for importing deck codes from today's Hearthstone -->
+    <EmbeddedResource Include="Data\DeckCodes\*.json" />
   </ItemGroup>
 
 </Project>

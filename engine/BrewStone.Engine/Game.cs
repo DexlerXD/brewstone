@@ -169,6 +169,7 @@ public sealed partial class Game
             player.Deck.RemoveAt(0);
             player.Hand[index] = replacement;
             Raise(new CardDrawn(player.Index, replacement.Id, replacement.Definition.Id));
+            Identify(replacement); // Unidentified Maul drawn in the mulligan
         }
 
         var putBack = replaced.Where(c => !player.Hand.Contains(c)).ToList();

@@ -258,6 +258,8 @@ public sealed partial class Game
         var cost = GetHeroPowerCost(player);
         if (cost > player.Mana)
             return ActionResult.Fail("Not enough mana.");
+        if (NeedsBoardSpace(heroPower) && player.IsBoardFull)
+            return ActionResult.Fail("Your board is full.");
 
         var optionCheck = ResolveOption(heroPower, ChoosesBoth(player) ? null : option, out var power, player);
         if (!optionCheck.Success)
@@ -341,7 +343,7 @@ public sealed partial class Game
             return ActionResult.Fail("Not enough mana.");
         if (definition.Quest is not null && player.Quest is not null)
             return ActionResult.Fail("You already have a Quest.");
-        if (definition.Type == CardType.Minion && player.IsBoardFull)
+        if ((definition.Type == CardType.Minion || NeedsBoardSpace(definition)) && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
         if (definition.HasKeyword(Keyword.Secret))
         {
@@ -400,6 +402,24 @@ public sealed partial class Game
     }
 
     /// <summary>A Hero Power that works by itself and can't be used (Valeera the Hollow's).</summary>
+    /// <summary>
+    /// Spells and Hero Powers that only summon minions for you (Reinforce, Totemic Call,
+    /// Mirror Image) can't be used with a full board, like in Hearthstone.
+    /// </summary>
+    public static bool NeedsBoardSpace(CardDefinition card) =>
+        card.Type is CardType.Spell or CardType.HeroPower
+        && card.ChooseOne.Count == 0
+        && card.OnPlay.Count > 0
+        && card.OnPlay.All(e => e switch
+        {
+            SummonEffect s => s.Player == PlayerSelector.Friendly,
+            SummonRandomEffect s => s.Player == PlayerSelector.Friendly,
+            SummonJadeEffect s => s.Player == PlayerSelector.Friendly,
+            SummonOneOfEffect => true,
+            ScriptEffect { Name: "totemicCall" } => true,
+            _ => false,
+        });
+
     public static bool IsPassive(CardDefinition heroPower) =>
         heroPower.OnPlay.Count == 0 && heroPower.ChooseOne.Count == 0 && heroPower.Target == TargetType.None;
 
