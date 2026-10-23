@@ -5,7 +5,8 @@ using BrewStone.Net;
 // Dedicated match server for two players.
 //   dotnet run --project server/BrewStone.Server -- --data cards-cache/hsjson-22611-ruRU.json
 // Options: --port N (7777), --format ID (standard-2017-12; "none" turns deck checks off),
-//          --cheats (debug panel for both players), --name TEXT.
+//          --cheats (debug panel for both players), --show-decks (players see each other's decks
+//          in the lobby), --name TEXT.
 
 var options = ParseOptions(args);
 if (!options.TryGetValue("data", out var data))
@@ -29,13 +30,15 @@ using var server = new MatchServer(new MatchServerOptions
     Cards = cards,
     Format = format,
     AllowCheats = options.ContainsKey("cheats"),
+    ShowDecks = options.ContainsKey("show-decks"),
     Port = int.Parse(options.GetValueOrDefault("port", MatchServer.DefaultPort.ToString())),
     Name = options.GetValueOrDefault("name", "BrewStone"),
     Log = line => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {line}"),
 });
 server.Start();
 
-Console.WriteLine($"Format: {format?.Name ?? "any cards"}. Cheats: {(options.ContainsKey("cheats") ? "on" : "off")}.");
+Console.WriteLine($"Format: {format?.Name ?? "any cards"}. Cheats: {(options.ContainsKey("cheats") ? "on" : "off")}. "
+                  + $"Decks in the lobby: {(options.ContainsKey("show-decks") ? "shown" : "hidden")}.");
 Console.WriteLine($"Players connect to this computer's address, port {server.Port}. Ctrl+C stops the server.");
 
 var stopped = new TaskCompletionSource();

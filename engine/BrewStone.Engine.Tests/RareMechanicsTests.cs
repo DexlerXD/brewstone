@@ -150,6 +150,23 @@ public class RareMechanicsTests
     }
 
     [Fact]
+    public void Quest_StartsInTheOpeningHand()
+    {
+        var deck = TestGame.Motes(29).Append(Card("T_GIANT_QUEST"));
+        var game = new Game(new GameSetup
+        {
+            First = new PlayerSetup { Name = "P1", Hero = TestCards.MageHero, Deck = deck.ToList() },
+            Second = new PlayerSetup { Name = "P2", Hero = TestCards.WarlockHero, Deck = TestGame.Motes(30).ToList() },
+            Seed = 3,
+            Cards = Cards,
+            CoinId = TestCards.CoinId,
+        });
+        game.Start();
+
+        Assert.Contains(game.P1().Hand, c => c.Definition.Id == "T_GIANT_QUEST");
+    }
+
+    [Fact]
     public void Quest_OnlyOneAtATime()
     {
         var game = Start();

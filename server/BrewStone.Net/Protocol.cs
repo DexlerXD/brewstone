@@ -43,19 +43,24 @@ public sealed record AskRematch : NetMessage;
 public sealed record Welcome(int Seat, string Name, string Token, string ServerName) : NetMessage;
 
 /// <summary>Who is in the lobby and how the match is set up.</summary>
-public sealed record LobbyState(IReadOnlyList<SeatInfo> Seats, string FormatName, bool Cheats, bool InMatch) : NetMessage;
+/// <param name="ShowDecks">Players see each other's decks in the lobby (a host option; off by default).</param>
+public sealed record LobbyState(IReadOnlyList<SeatInfo> Seats, string FormatName, bool Cheats, bool InMatch, bool ShowDecks = false) : NetMessage;
 
 /// <param name="Name">Null for an empty seat.</param>
 /// <param name="Deck">The chosen deck, if any.</param>
 /// <param name="HeroClass">The deck's class once it's built.</param>
 /// <param name="DeckProblems">Why the deck can't be used (empty when it's fine).</param>
+/// <param name="DeckChosen">The player has a deck; with hidden decks this is all you learn about the other one.</param>
+/// <param name="DeckCardIds">The deck's cards when you may see them (your own, or anyone's with "show decks").</param>
 public sealed record SeatInfo(
     string? Name,
     bool Connected,
     bool Ready,
     DeckSource? Deck,
     CardClass? HeroClass,
-    IReadOnlyList<string> DeckProblems);
+    IReadOnlyList<string> DeckProblems,
+    bool DeckChosen = false,
+    IReadOnlyList<string>? DeckCardIds = null);
 
 /// <param name="Match">Counts games on this server; a new number means a new game (rematch).</param>
 /// <param name="You">Your player index in this game (0 goes first).</param>

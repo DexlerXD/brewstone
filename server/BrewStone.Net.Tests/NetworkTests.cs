@@ -87,7 +87,7 @@ public sealed class NetworkTests : IDisposable
 
         alice.ChooseDeck(new DeckSource("random-Mage"));
         bob.ChooseDeck(new DeckSource("random-Warlock"));
-        WaitUntil(() => alice.Lobby?.Seats.All(s => s.HeroClass is not null) == true, "decks");
+        WaitUntil(() => alice.Lobby?.Seats[0].HeroClass is not null && bob.Lobby?.Seats[1].HeroClass is not null, "decks");
         alice.SetReady(true);
         bob.SetReady(true);
         WaitUntil(() => alice.Match is not null && bob.Match is not null, "match start");
@@ -119,6 +119,49 @@ public sealed class NetworkTests : IDisposable
         Assert.Equal("Alice (2)", bob.Name);
         Assert.Equal(new[] { "Alice", "Alice (2)" }, bob.Lobby!.Seats.Select(s => s.Name));
         Assert.False(bob.Lobby.InMatch);
+    }
+
+    [Fact]
+    public void The_other_players_deck_is_hidden_by_default()
+    {
+        var alice = Connect("Alice");
+        var bob = Connect("Bob");
+        alice.ChooseDeck(new DeckSource("random-Mage"));
+        bob.ChooseDeck(new DeckSource("random-Warlock"));
+        WaitUntil(() => alice.Lobby?.Seats[1].DeckChosen == true && alice.Lobby.Seats[0].HeroClass is not null, "decks chosen");
+
+        var lobby = alice.Lobby!;
+        Assert.False(lobby.ShowDecks);
+        Assert.Equal(CardClass.Mage, lobby.Seats[0].HeroClass);
+        Assert.Equal(30, lobby.Seats[0].DeckCardIds!.Count);
+        Assert.Null(lobby.Seats[1].Deck);
+        Assert.Null(lobby.Seats[1].HeroClass);
+        Assert.Null(lobby.Seats[1].DeckCardIds);
+    }
+
+    [Fact]
+    public void With_open_decks_both_players_see_both_decks()
+    {
+        using var server = new MatchServer(new MatchServerOptions
+        {
+            Cards = TestCards.Database,
+            Port = 0,
+            ShowDecks = true,
+        });
+        server.Start();
+        var alice = MatchClient.ConnectAsync("127.0.0.1", server.Port, "Alice").GetAwaiter().GetResult();
+        _clients.Add(alice);
+        WaitUntil(() => alice.Seat is not null, "alice welcomed");
+        var bob = MatchClient.ConnectAsync("127.0.0.1", server.Port, "Bob").GetAwaiter().GetResult();
+        _clients.Add(bob);
+        WaitUntil(() => bob.Seat is not null, "bob welcomed");
+
+        bob.ChooseDeck(new DeckSource("random-Warlock"));
+        WaitUntil(() => alice.Lobby?.Seats[1].HeroClass is not null, "bob's deck visible");
+
+        Assert.True(alice.Lobby!.ShowDecks);
+        Assert.Equal(CardClass.Warlock, alice.Lobby.Seats[1].HeroClass);
+        Assert.Equal(30, alice.Lobby.Seats[1].DeckCardIds!.Count);
     }
 
     [Fact]

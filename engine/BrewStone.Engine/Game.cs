@@ -138,6 +138,16 @@ public sealed partial class Game
                 RunEffects(card.Definition.StartOfGame, new EffectContext(this, player, card, Target: null));
         }
 
+        // Quests always start in the opening hand (they can still be mulliganed away).
+        foreach (var player in Players)
+        {
+            foreach (var quest in player.Deck.Where(c => c.Definition.Quest is not null).Reverse().ToList())
+            {
+                player.Deck.Remove(quest);
+                player.Deck.Insert(0, quest);
+            }
+        }
+
         for (var i = 0; i < StartingHandFirst; i++)
             DrawCard(first);
         for (var i = 0; i < StartingHandSecond; i++)
