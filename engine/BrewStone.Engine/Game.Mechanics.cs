@@ -308,6 +308,15 @@ public sealed partial class Game
         if (lostHealth > 0)
             minion.Damage = Math.Max(0, minion.Damage - lostHealth);
 
+        // Stats set by an effect (Barnes' 1/1 copy, Humility, Crystal Core) go back to the printed ones.
+        minion.BaseAttack = minion.Definition.Attack;
+        if (minion.BaseMaxHealth != minion.Definition.Health)
+        {
+            minion.BaseMaxHealth = minion.Definition.Health;
+            if (minion.Health <= 0 && !minion.IsPendingDestroy)
+                minion.Damage = Math.Max(0, minion.MaxHealth - 1);
+        }
+
         minion.Keywords = Keyword.None;
         minion.Enchantments.Clear();
         minion.IsFrozen = false;
@@ -374,7 +383,7 @@ public sealed partial class Game
     /// <summary>Creates a new card in hand (The Coin, generated cards). Lost if the hand is full.</summary>
     public Card? AddToHand(Player player, CardDefinition definition)
     {
-        var card = Register(new Card(NextId(), definition, player));
+        var card = Register(new Card(NextId(), definition, player) { CreatedBy = CurrentEffectCardId() });
 
         if (player.IsHandFull)
         {
@@ -635,7 +644,7 @@ public sealed partial class Game
         if (index < 0)
             return null;
 
-        var replacement = Register(new Card(NextId(), into, player));
+        var replacement = Register(new Card(NextId(), into, player) { CreatedBy = card.CreatedBy });
         player.Hand[index] = replacement;
         _handTransformedInto[card] = replacement;
         Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
@@ -754,7 +763,7 @@ public sealed partial class Game
     /// <summary>Shuffles a new card into the deck and returns it (to give it bonuses, like Kingsbane).</summary>
     public Card ShuffleCardIntoDeck(Player player, CardDefinition definition)
     {
-        var card = Register(new Card(NextId(), definition, player));
+        var card = Register(new Card(NextId(), definition, player) { CreatedBy = CurrentEffectCardId() });
         player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
         Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
         return card;

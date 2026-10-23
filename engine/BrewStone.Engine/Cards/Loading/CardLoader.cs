@@ -34,8 +34,8 @@ internal sealed class CardLoader
     private static readonly string[] BehaviourFields =
         { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
-          "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "attackFromArmor", "shiftsInHand",
-          "identifyInHand", "startOfGame", "requires" };
+          "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
+          "identifyInHand", "startOfGame", "requires", "unplayable" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -219,6 +219,7 @@ internal sealed class CardLoader
             IsImplemented = !behaviourOnly,
             Quest = quest,
             Requires = requires,
+            Unplayable = f.Bool("unplayable"),
             StartsDormant = f.Bool("startsDormant"),
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
@@ -228,6 +229,7 @@ internal sealed class CardLoader
             CantAttackHeroes = f.Bool("cantAttackHeroes"),
             LoseAttackVsMinions = f.Bool("loseAttackVsMinions"),
             KeepsEnchantments = f.Bool("keepsEnchantments"),
+            RemembersKills = f.Bool("remembersKills"),
             AttackFromArmor = f.Bool("attackFromArmor"),
             ShiftsInHand = f.Has("shiftsInHand") ? ParseFilter(f.Child("shiftsInHand")) : null,
             IdentifyInHand = f.StringList("identifyInHand"),
@@ -347,6 +349,7 @@ internal sealed class CardLoader
         if (effects.Count == 0 && !f.Has("effects"))
             f.Error("missing required field 'effects'");
         var byThis = f.Bool("byThis");
+        var byCard = f.Bool("byCard");
         var causeWhere = f.Has("causeWhere") ? ParseFilter(f.Child("causeWhere")) : null;
         var whileDormant = f.Bool("whileDormant");
         var condition = f.Has("if") ? ParseConditionValue(f, "if") : null;
@@ -361,6 +364,7 @@ internal sealed class CardLoader
                 Where = where,
                 By = by,
                 ByThis = byThis,
+                ByCard = byCard,
                 CauseWhere = causeWhere,
                 WhileDormant = whileDormant,
                 If = condition,

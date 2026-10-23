@@ -749,8 +749,7 @@
     { "id": "LOOT_998l", "name": "Wondrous Wand", "type": "spell", "effects": [ { "do": "script", "name": "wondrousWand" } ] },
 
     // ---------- The Lich King's cards ----------
-    { "id": "ICC_314t1", "name": "Frostmourne", "type": "weapon",
-      "triggers": [ { "on": "afterAttack", "scope": "friendlyHero", "effects": [ { "do": "script", "name": "frostmourneRemember" } ] } ],
+    { "id": "ICC_314t1", "name": "Frostmourne", "type": "weapon", "remembersKills": true,
       "deathrattle": [ { "do": "script", "name": "frostmourne" } ] },
     { "id": "ICC_314t2", "name": "Army of the Dead", "type": "spell", "effects": [ { "do": "script", "name": "armyOfTheDead" } ] },
     { "id": "ICC_314t3", "name": "Doom Pact", "type": "spell", "effects": [ { "do": "script", "name": "doomPact" } ] },

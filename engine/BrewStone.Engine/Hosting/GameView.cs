@@ -308,6 +308,9 @@ public sealed record HandCardView
     /// <summary>Target choice for a card without options.</summary>
     public Targeting Targeting { get; init; } = Targeting.None;
 
+    /// <summary>The card that made this one, when it didn't come from the deck ("Created by Babbling Book").</summary>
+    public CardInfo? CreatedBy { get; init; }
+
     /// <summary>What effects changed on the card in hand, by card (Grimestreet Outfitter's +1/+1).</summary>
     public IReadOnlyList<EnchantmentView> Enchantments { get; init; } = Array.Empty<EnchantmentView>();
 
@@ -347,6 +350,7 @@ public sealed record HandCardView
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
             Enchantments = EnchantmentView.From(game, card.Enchantments),
+            CreatedBy = card.CreatedBy is { } maker && game.Cards.TryGet(maker, out var makerCard) ? CardInfo.From(makerCard) : null,
             UpgradeProgress = upgrade is null ? null : card.Progress,
             UpgradeGoal = upgrade?.After,
         };

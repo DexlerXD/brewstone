@@ -50,6 +50,69 @@ public partial class MatchScreen
 
     private Control? _bigCard;
 
+    /// <summary>The "who plays whom" intro was shown for this game.</summary>
+    private bool _introDone;
+
+    /// <summary>Both heroes, face to face, before the mulligan (like Hearthstone's intro).</summary>
+    private async Task IntroAsync(IReadOnlyList<GameView> views)
+    {
+        var epoch = _animationEpoch;
+        _queueBusy = true;
+        _animating = true;
+
+        var me = _config.FixedViewer ? _config.LocalPlayer : 0;
+        var layer = new Control { Size = new Vector2(1920, 1080), MouseFilter = MouseFilterEnum.Stop };
+        AddChild(layer);
+        layer.AddChild(new ColorRect { Color = new Color(0.05f, 0.04f, 0.03f, 0.92f), Size = layer.Size, MouseFilter = MouseFilterEnum.Ignore });
+
+        Control Side(PlayerView player, bool left)
+        {
+            const float scale = 1.6f;
+            var size = CardFace.BaseSize * scale;
+            var side = new Control { Size = new Vector2(size.X + 200, size.Y + 120), MouseFilter = MouseFilterEnum.Ignore };
+            var face = CardFace.Create(player.Hero.Card, scale);
+            face.Position = new Vector2(100, 0);
+            side.AddChild(face);
+            var color = player.Index == me ? new Color("9fd8ff") : new Color("ffb38a");
+            side.AddChild(Palette.Placed(player.Name, 34, new Vector2(0, size.Y + 10), new Vector2(side.Size.X, 46), color, Palette.Bold, 6));
+            side.AddChild(Palette.Placed(Texts.ClassName(player.Class), 24, new Vector2(0, size.Y + 58), new Vector2(side.Size.X, 34),
+                Palette.TextDim, Palette.Bold, 4));
+            var y = 540 - side.Size.Y / 2;
+            side.Position = new Vector2(left ? -side.Size.X : 1920, y);
+            layer.AddChild(side);
+            var tween = Animate(side);
+            tween.TweenProperty(side, "position", new Vector2(left ? 260 : 1920 - 260 - side.Size.X, y), 0.45)
+                .SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            return side;
+        }
+
+        var players = views[me].Players;
+        Side(players[me], left: true);
+        Side(players[1 - me], left: false);
+        var versus = Palette.Placed("VS", 110, new Vector2(760, 470), new Vector2(400, 140), Palette.Selected, Palette.Bold, 12);
+        versus.PivotOffset = versus.Size / 2;
+        versus.Scale = Vector2.Zero;
+        layer.AddChild(versus);
+        var pop = Animate(versus);
+        pop.TweenInterval(0.35);
+        pop.TweenProperty(versus, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        var first = views[me].CurrentPlayer == me ? "Вы ходите первым" : $"Первым ходит {players[1 - me].Name}";
+        if (!_config.FixedViewer)
+            first = $"Первым ходит {players[views[me].CurrentPlayer].Name}";
+        layer.AddChild(Palette.Placed(first, 26, new Vector2(0, 980), new Vector2(1920, 40), Palette.Text, Palette.Bold, 4));
+
+        await Wait(2.4);
+        var fade = layer.CreateTween();
+        fade.TweenProperty(layer, "modulate:a", 0.0, 0.35);
+        fade.TweenCallback(Callable.From(layer.QueueFree));
+
+        if (epoch != _animationEpoch)
+            return;
+        _animating = false;
+        _queueBusy = false;
+        _skipping = false;
+    }
+
     private static AnimationSpeed? _speedSetting;
 
     public static AnimationSpeed Speed
@@ -76,6 +139,14 @@ public partial class MatchScreen
         var changed = false;
         while (!_animating && _queue.Count > 0)
         {
+            // Before the first mulligan: who plays whom.
+            if (!_introDone && _queue.Peek() is PromptUpdate { Prompt: MulliganPrompt } first)
+            {
+                _introDone = true;
+                _ = IntroAsync(first.Views.Count == 1 ? new[] { first.Views[0], first.Views[0] } : first.Views);
+                return changed;
+            }
+
             var update = _queue.Dequeue();
             if (update is EventsUpdate events && _views is not null && Speed != AnimationSpeed.Off && HasAnimations(events))
             {
@@ -99,6 +170,7 @@ public partial class MatchScreen
     {
         _animationEpoch++;
         _queue.Clear();
+        _introDone = false;
         _animating = false;
         _queueBusy = false;
         _skipping = false;

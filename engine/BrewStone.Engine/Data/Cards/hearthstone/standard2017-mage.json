@@ -162,7 +162,7 @@
     { "id": "UNG_028", "name": "Open the Waygate", "type": "spell", "quest": { "goal": 6, "reward": "UNG_028t" },
       "triggers": [ { "on": "spellCast", "effects": [ { "do": "questProgress", "if": { "not": "eventStartedInDeck" } } ] } ] },
     { "id": "UNG_028t", "name": "Time Warp", "type": "spell", "effects": [ { "do": "extraTurn" } ] },
-    { "id": "LOOT_104", "name": "Shifting Scroll", "type": "spell", "shiftsInHand": { "type": "spell", "class": "mage" } },
+    { "id": "LOOT_104", "name": "Shifting Scroll", "type": "spell", "unplayable": true, "shiftsInHand": { "type": "spell", "class": "mage" } },
     { "id": "OG_303", "name": "Cult Sorcerer", "type": "minion",
       "triggers": [ { "on": "afterSpellCast", "effects": [ { "do": "buffCthun", "attack": 1, "health": 1 } ] } ] },
     { "id": "ICC_068", "name": "Ice Walker", "type": "minion", "playerAuras": ["heroPowerFreezes"] },

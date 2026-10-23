@@ -104,11 +104,11 @@
     // Spellstone: upgrades in hand when your own cards damage your hero.
     { "id": "LOOT_043", "name": "Lesser Amethyst Spellstone", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "damage", "amount": 3, "to": "target" } ],
-      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly", "byCard": true,
                           "effects": [ { "do": "transformInHand", "card": "LOOT_043t2" } ] } ] },
     { "id": "LOOT_043t2", "name": "Amethyst Spellstone", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "damage", "amount": 5, "to": "target" } ],
-      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly",
+      "handTriggers": [ { "on": "damageTaken", "scope": "friendlyHero", "by": "friendly", "byCard": true,
                           "effects": [ { "do": "transformInHand", "card": "LOOT_043t3" } ] } ] },
     { "id": "LOOT_043t3", "name": "Greater Amethyst Spellstone", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "damage", "amount": 7, "to": "target" } ] },

@@ -217,7 +217,12 @@ public sealed partial class Game
         DealDamage(defender, attacker, damageToAttacker);
 
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
+        {
+            // Before it can break: Frostmourne's last swing counts too.
+            if (weapon.Definition.RemembersKills && defender is Minion { IsMortallyWounded: true } victim)
+                weapon.Remembered.Add(victim.Definition);
             LoseDurability(weapon, defender);
+        }
 
         // "After this attacks a minion" (Knuckles) can still see who was attacked.
         CurrentAttack = (attacker, defender);
@@ -354,6 +359,9 @@ public sealed partial class Game
             if (player.Secrets.Count >= Player.MaxSecrets)
                 return ActionResult.Fail("You can't have more Secrets.");
         }
+
+        if (definition.Unplayable)
+            return ActionResult.Fail("This card can't be played.");
 
         if (definition.Requires is { } requires)
         {

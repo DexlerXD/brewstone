@@ -89,7 +89,7 @@ public partial class HandCardWidget : Widget
             {
                 var preview = CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
                 AddUpgradeProgress(preview, card, 1.3f);
-                return EnchantmentPanels.Attach(preview, card.Enchantments, info.Type == CardType.Weapon);
+                return EnchantmentPanels.Attach(WithCreator(preview, card.CreatedBy), card.Enchantments, info.Type == CardType.Weapon);
             };
         }
         else
@@ -101,6 +101,22 @@ public partial class HandCardWidget : Widget
     }
 
     public void Highlight(Color? color) => _face?.SetGlow(color);
+
+    /// <summary>"Создано: Болтливая книга" under a card that didn't come from the deck, like in Hearthstone.</summary>
+    private static Control WithCreator(Control preview, CardInfo? creator)
+    {
+        if (creator is null)
+            return preview;
+
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore, Size = preview.Size + new Vector2(0, 44) };
+        holder.AddChild(preview);
+        var box = Palette.Decor(new Vector2(10, preview.Size.Y + 6), new Vector2(preview.Size.X - 20, 36),
+            Palette.Box(new Color(0.1f, 0.09f, 0.08f, 0.95f), new Color("8a7a5c"), 2, 8));
+        holder.AddChild(box);
+        var label = Palette.Placed($"Создано: {creator.Name}", 15, Vector2.Zero, box.Size, Palette.Text, Palette.Condensed, 2);
+        box.AddChild(label);
+        return holder;
+    }
 
     /// <summary>"1/3" at the bottom of a card that upgrades in hand (Spellstones).</summary>
     private static void AddUpgradeProgress(Control face, HandCardView card, float scale)

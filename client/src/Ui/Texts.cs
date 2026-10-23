@@ -154,6 +154,7 @@ public static partial class Texts
         ["There are no enemy minions."] = "У противника нет существ.",
         ["Not enough enemy minions."] = "У противника слишком мало существ.",
         ["Not enough minions."] = "На столе слишком мало существ.",
+        ["This card can't be played."] = "Эту карту нельзя разыграть.",
         ["You need a weapon."] = "Нужно оружие.",
         ["Choose a target."] = "Выберите цель.",
         ["Invalid target."] = "Неподходящая цель.",
