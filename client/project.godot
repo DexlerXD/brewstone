@@ -19,6 +19,10 @@ run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://assets/icon.svg"
 
+[autoload]
+
+WindowControls="*res://src/Ui/WindowControls.cs"
+
 [display]
 
 window/size/viewport_width=1920
@@ -26,10 +30,6 @@ window/size/viewport_height=1080
 window/size/mode=2
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-
-[autoload]
-
-WindowControls="*res://src/Ui/WindowControls.cs"
 
 [dotnet]
 
