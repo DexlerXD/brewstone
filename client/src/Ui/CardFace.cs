@@ -156,7 +156,7 @@ public partial class CardFace : Control
         {
             // The race on a plaque at the bottom, between attack and health, like in the game.
             AddChild(Palette.Decor(V(58, 250), V(84, 18), Palette.Box(new Color("1b1814"), classColor.Lightened(0.25f), 1, F(6))));
-            AddChild(Palette.Placed(Texts.RaceName(card.Race), F(11), V(58, 250), V(84, 18), Palette.Text, Palette.CondensedBold, outline: F(2)));
+            AddChild(new CenteredText(Texts.RaceName(card.Race), Palette.CondensedBold, F(11), Palette.Text, F(2), V(58, 250), V(84, 18)));
         }
 
         if (card.Type is CardType.Minion or CardType.Weapon)
