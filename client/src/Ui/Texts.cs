@@ -174,6 +174,7 @@ public static partial class Texts
         ["It's not your turn."] = "Сейчас не ваш ход.",
         ["The game is over."] = "Игра окончена.",
         ["Make your choice first."] = "Сначала сделайте выбор.",
+        ["Nothing to answer right now."] = "Сейчас нечего выбирать.",
         ["Finish the choice first."] = "Сначала нужно закончить выбор.",
         ["Waiting for the other player's choice."] = "Ждём выбора другого игрока.",
         ["Cheats are off in this game."] = "Читы в этой партии выключены.",

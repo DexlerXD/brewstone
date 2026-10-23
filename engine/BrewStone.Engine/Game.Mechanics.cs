@@ -348,7 +348,8 @@ public sealed partial class Game
         var card = player.Deck[0];
         player.Deck.RemoveAt(0);
 
-        if (player.IsHandFull)
+        // "Casts When Drawn" cards are cast even with a full hand (bombs explode).
+        if (player.IsHandFull && !(card.Definition.CastWhenDrawn && Phase == GamePhase.Playing))
         {
             Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
             return null;

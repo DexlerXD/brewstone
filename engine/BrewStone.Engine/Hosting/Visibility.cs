@@ -39,6 +39,8 @@ public static class Visibility
             CardShuffledIntoDeck s when Hidden(s.CardId) => s with { CardDefinitionId = "" },
             CardTransformedInHand t when Hidden(t.NewCardId) => t with { CardDefinitionId = "" },
             CardPlayed c when Hidden(c.CardId) => c with { CardDefinitionId = "" },
+            // A Secret cast by an effect (Yogg-Saron) stays secret.
+            SpellCastByEffect c when Hidden(c.CardId) => c with { CardDefinitionId = "" },
             CardExpired x when x.PlayerIndex != player => x with { CardDefinitionId = "" },
             ChoiceMade c when c.PlayerIndex != player => c with { Options = Array.Empty<string>(), Chosen = -1 },
             _ => e,

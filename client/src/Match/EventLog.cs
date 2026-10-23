@@ -82,6 +82,7 @@ public sealed class EventLog
             QuestStarted q => $"{P(q.PlayerIndex)} начинает задание {C(q.CardDefinitionId)} (0/{q.Goal}).",
             QuestProgress q => $"Задание {P(q.PlayerIndex)}: {q.Progress}/{q.Goal}.",
             QuestCompleted q => $"[color=#ffe14d]{P(q.PlayerIndex)} выполняет задание! Награда: {C(q.RewardId)}.[/color]",
+            SpellCastByEffect s when s.CardDefinitionId.Length == 0 => $"{P(s.PlayerIndex)}: срабатывает секрет.",
             SpellCastByEffect s => $"{P(s.PlayerIndex)}: срабатывает {C(s.CardDefinitionId)}" + (s.TargetId is { } t ? $" → {N(t)}." : "."),
             CthunBuffed c => $"К'Тун {P(c.PlayerIndex)}: " + string.Join(", ",
                 new[] { c.Attack != 0 || c.Health != 0 ? $"{Signed(c.Attack)}/{Signed(c.Health)}" : null, c.Taunt ? "провокация" : null }

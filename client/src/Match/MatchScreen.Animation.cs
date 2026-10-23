@@ -91,7 +91,7 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or MinionSummoned or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or MinionSummoned or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -158,16 +158,48 @@ public partial class MatchScreen
                         await TransformStep(transformed, views);
                         break;
                     case SpellCastByEffect cast:
+                        _origin = BigCardCenter;
                         await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4);
                         if (cast.TargetId is { } castAt && HeroCenter(cast.PlayerIndex) is { } caster)
                             await Projectile(caster, castAt, _config.Cards?.TryGet(cast.CardDefinitionId, out var cast2) == true ? cast2 : null);
                         break;
                     case AttackDeclared attack:
+                        _origin = CenterOf(attack.AttackerId) ?? _origin;
                         await AttackStep(attack);
                         break;
                     case HeroPowerUsed power:
+                        if (_powerWidgets.TryGetValue(power.PlayerIndex, out var powerWidget))
+                            _origin = powerWidget.GetGlobalRect().GetCenter();
                         await HeroPowerStep(power);
                         break;
+                    case EffectTriggered triggered:
+                        // Deathrattles, triggers: cards they give come from that minion.
+                        _origin = CenterOf(triggered.SourceId) ?? _origin;
+                        break;
+                    case CardAddedToHand added when _origin is { } from:
+                        _addedFrom[added.CardId] = from;
+                        break;
+                    case CardBurned burned:
+                        await BurnStep(burned.PlayerIndex, burned.CardDefinitionId, null);
+                        break;
+                    case CardDestroyed destroyed:
+                        await BurnStep(destroyed.PlayerIndex, destroyed.CardDefinitionId,
+                            destroyed.FromHand && _handWidgets.TryGetValue(destroyed.CardId, out var inHand) ? inHand : null);
+                        break;
+                    case CardShuffledIntoDeck:
+                    {
+                        var shuffled = new List<CardShuffledIntoDeck>();
+                        while (i < events.Count && events[i] is CardShuffledIntoDeck or EffectTriggered)
+                        {
+                            if (events[i] is CardShuffledIntoDeck s)
+                                shuffled.Add(s);
+                            i++;
+                        }
+
+                        i--;
+                        await ShuffleStep(shuffled);
+                        break;
+                    }
                     case SecretRevealed secret:
                         ShowBanner($"Секрет: {CardName(secret.CardDefinitionId)}!");
                         await ShowCardStep(secret.CardDefinitionId, 0.9);
@@ -176,8 +208,14 @@ public partial class MatchScreen
                         ShowBanner($"{CardName(countered.CardDefinitionId)} отменено!");
                         await Wait(0.6);
                         break;
-                    case TurnStarted turn when _config.IsHuman(turn.PlayerIndex):
-                        ShowBanner(_config.FixedViewer ? "Ваш ход" : $"Ход: {views[0].Players[turn.PlayerIndex].Name}");
+                    case CardCastWhenDrawn cast:
+                        _origin = BigCardCenter;
+                        await ShowCardStep(cast.CardDefinitionId, 0.6);
+                        break;
+                    case TurnStarted turn:
+                        _origin = null;
+                        if (_config.IsHuman(turn.PlayerIndex))
+                            ShowBanner(_config.FixedViewer ? "Ваш ход" : $"Ход: {views[0].Players[turn.PlayerIndex].Name}");
                         break;
                     case DamageDealt or Healed or ArmorGained or CharacterBuffed:
                     {
@@ -262,6 +300,7 @@ public partial class MatchScreen
             fromHand.ZIndex = 20;
             fromHand.PivotOffset = fromHand.Size / 2;
             var target = new Vector2(CenterX - 300, MiddleY - 40) - fromHand.Size / 2;
+            _origin = new Vector2(CenterX - 300, MiddleY - 40);
             var tween = Animate(fromHand);
             tween.TweenProperty(fromHand, "position", target, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
             tween.Parallel().TweenProperty(fromHand, "scale", Vector2.One * 1.4f, 0.25);
@@ -281,6 +320,7 @@ public partial class MatchScreen
         if (fromHand is not null)
             fromHand.Visible = false;
         var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3));
+        _origin = BigCardCenter;
         await Wait(shown - 0.3);
         if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
             await Projectile(HeroCenter(played.PlayerIndex) ?? BigCardCenter, aimedAt, definition);
@@ -289,6 +329,90 @@ public partial class MatchScreen
     }
 
     #region The board while it plays
+
+    /// <summary>Where the latest effect comes from (a played card, a minion, the Hero Power): cards it gives fly from there.</summary>
+    private Vector2? _origin;
+
+    /// <summary>Cards given (not drawn) while the update played, and where they came from.</summary>
+    private readonly Dictionary<int, Vector2> _addedFrom = new();
+
+    private Vector2? CenterOf(int id) =>
+        _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget) ? widget.GetGlobalRect().GetCenter() : null;
+
+    /// <summary>Where a player's deck is: cards are drawn from and shuffled into it there.</summary>
+    private Vector2 DeckPoint(int player) =>
+        new(TableWidth - 95, player == _viewer ? MyHeroY + 10 : OpponentHeroY - 60);
+
+    private CardDefinition? Definition(string id) =>
+        id.Length > 0 && _config.Cards?.TryGet(id, out var card) == true ? card : null;
+
+    /// <summary>A card burns: hand full, or destroyed in the deck or hand (Gnomeferatu).</summary>
+    private async Task BurnStep(int player, string cardId, Control? fromHand)
+    {
+        if (!AnimationsOn)
+            return;
+
+        const float scale = 0.9f;
+        var definition = Definition(cardId);
+        Control face = definition is not null ? CardFace.Create(CardInfo.From(definition), scale) : CardFace.Back(scale);
+        var size = CardFace.BaseSize * scale;
+        face.Size = size;
+        face.PivotOffset = size / 2;
+        var deck = DeckPoint(player);
+        var shownAt = new Vector2(deck.X - 260, player == _viewer ? MyHeroY - 120 : OpponentHeroY + 10) - size / 2;
+        face.Position = fromHand is not null ? fromHand.GetGlobalRect().Position : deck - size / 2;
+        face.Scale = Vector2.One * 0.5f;
+        if (fromHand is not null)
+            fromHand.Visible = false;
+        _floats.AddChild(face);
+
+        var tween = Animate(face);
+        tween.TweenProperty(face, "position", shownAt, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(face, "scale", Vector2.One, 0.25);
+        tween.TweenInterval(0.35);
+        tween.TweenCallback(Callable.From(() => Burst(shownAt + size / 2, new Color(1, 0.55f, 0.15f), 40, 1.1f)));
+        tween.TweenProperty(face, "modulate", new Color(1, 0.35f, 0.05f, 0), 0.45);
+        tween.Parallel().TweenProperty(face, "scale", Vector2.One * 0.6f, 0.45).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.TweenCallback(Callable.From(face.QueueFree));
+        await Wait(0.9);
+    }
+
+    /// <summary>Cards shuffled into a deck (Jade Idol, Scroll of Wonder): they appear and fly into it.</summary>
+    private async Task ShuffleStep(List<CardShuffledIntoDeck> shuffled)
+    {
+        if (!AnimationsOn || shuffled.Count == 0)
+            return;
+
+        const float scale = 0.7f;
+        var size = CardFace.BaseSize * scale;
+        var from = _origin ?? new Vector2(CenterX, MiddleY);
+        for (var n = 0; n < shuffled.Count; n++)
+        {
+            var card = shuffled[n];
+            var definition = Definition(card.CardDefinitionId);
+            Control face = definition is not null ? CardFace.Create(CardInfo.From(definition), scale) : CardFace.Back(scale);
+            face.Size = size;
+            face.PivotOffset = size / 2;
+            var spread = (n - (shuffled.Count - 1) / 2f) * (size.X + 12);
+            var shown = from + new Vector2(spread, 0) - size / 2;
+            face.Position = from - size / 2;
+            face.Scale = Vector2.One * 0.3f;
+            face.Modulate = new Color(1, 1, 1, 0);
+            _floats.AddChild(face);
+
+            var tween = Animate(face);
+            tween.TweenProperty(face, "position", shown, 0.2).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tween.Parallel().TweenProperty(face, "scale", Vector2.One, 0.2);
+            tween.Parallel().TweenProperty(face, "modulate:a", 1.0, 0.12);
+            tween.TweenInterval(0.35 + n * 0.1);
+            tween.TweenProperty(face, "position", DeckPoint(card.PlayerIndex) - size / 2, 0.3).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tween.Parallel().TweenProperty(face, "scale", Vector2.One * 0.35f, 0.3);
+            tween.TweenProperty(face, "modulate:a", 0.0, 0.08);
+            tween.TweenCallback(Callable.From(face.QueueFree));
+        }
+
+        await Wait(0.9 + shuffled.Count * 0.1);
+    }
 
     /// <summary>Battlecry targets of minions being played, by minion id.</summary>
     private readonly Dictionary<int, (int Target, CardDefinition Card)> _battlecries = new();
@@ -353,6 +477,7 @@ public partial class MatchScreen
         widget.Position = place;
         _dynamic.AddChild(widget);
         _characterWidgets[summoned.MinionId] = widget;
+        _origin = place + MinionWidget.TokenSize / 2; // its Battlecry gives cards from here
 
         if (_handWidgets.TryGetValue(summoned.MinionId, out var card) && card.Visible)
         {
@@ -623,7 +748,7 @@ public partial class MatchScreen
         if (power.TargetId is { } target)
         {
             var definition = _config.Cards?.TryGet(power.CardDefinitionId, out var card) == true ? card : null;
-            await Projectile(HeroCenter(power.PlayerIndex) ?? widget.GetGlobalRect().GetCenter(), target, definition);
+            await Projectile(widget.GetGlobalRect().GetCenter(), target, definition);
         }
     }
 
@@ -761,7 +886,10 @@ public partial class MatchScreen
         (_lastBoard, _lastHand, _lastViewer) = (board, hand, _viewer);
 
         if (Speed == AnimationSpeed.Off || viewerChanged || lastBoard.Count == 0)
+        {
+            _addedFrom.Clear();
             return;
+        }
 
         foreach (var (id, widget) in _characterWidgets)
         {
@@ -794,9 +922,12 @@ public partial class MatchScreen
                 continue;
             }
 
-            // A new card: from the deck, on the right, one after the other.
+            // A new card: from the deck, on the right, one after the other; a given one
+            // (Discover, "add to your hand") from the card or minion that gave it.
             var mine = target.Y > MiddleY;
-            var deck = new Vector2(TableWidth - 150, mine ? MyHeroY - 40 : OpponentHeroY - 120);
+            var deck = _addedFrom.Remove(id, out var givenBy)
+                ? givenBy - widget.Size / 2
+                : DeckPoint(mine ? _viewer : 1 - _viewer) - widget.Size / 2;
             widget.Modulate = new Color(1, 1, 1, 0);
             var tween = Animate(widget);
             tween.TweenInterval(newCards++ * 0.12);
@@ -804,6 +935,8 @@ public partial class MatchScreen
             tween.TweenProperty(widget, "modulate:a", 1.0, 0.1);
             tween.Parallel().TweenProperty(widget, "position", target, 0.35).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
         }
+
+        _addedFrom.Clear();
     }
 
     private void Slide(Control widget, Vector2 from, Vector2 to, double seconds)
