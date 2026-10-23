@@ -54,27 +54,34 @@ public class SessionTests
     }
 
     [Fact]
-    public void Mulligans_are_asked_one_player_after_the_other()
+    public void Both_players_mulligan_at_the_same_time()
     {
         using var session = NewSession();
         session.Start();
 
-        var first = Next<PromptUpdate>(session);
-        var mulligan = Assert.IsType<MulliganPrompt>(first.Prompt);
-        Assert.Equal(0, mulligan.Player);
-        Assert.Equal(3, mulligan.CardIds.Count);
+        var update = Next<PromptUpdate>(session);
+        var prompts = update.All.Cast<MulliganPrompt>().ToList();
+        Assert.Equal(new[] { 0, 1 }, prompts.Select(p => p.Player));
+        Assert.Equal(3, prompts[0].CardIds.Count);
+        Assert.Equal(4, prompts[1].CardIds.Count);
 
-        // The second player can't answer the first player's mulligan.
+        // Each player sees only their own cards.
+        var forBob = (PromptUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.Empty(((MulliganPrompt)forBob.Prompt).CardIds);
+        Assert.Equal(4, ((MulliganPrompt)forBob.Others[0]).CardIds.Count);
+
+        // The second player answers first; then only the first player's prompt is left.
+        session.Send(new MulliganAnswer(new[] { prompts[1].CardIds[0] }) { Player = 1 });
+        var left = Next<PromptUpdate>(session);
+        Assert.Equal(0, left.Prompt.Player);
+        Assert.Empty(left.Others);
+
         session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 1 });
         Assert.Contains("other player", Next<CommandFailed>(session).Error);
 
-        session.Send(new MulliganAnswer(new[] { mulligan.CardIds[0] }) { Player = 0 });
-        var second = Assert.IsType<MulliganPrompt>(Next<PromptUpdate>(session).Prompt);
-        Assert.Equal(1, second.Player);
-        Assert.Equal(4, second.CardIds.Count);
-
-        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 1 });
+        session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 0 });
         var started = Next<EventsUpdate>(session);
+        Assert.Contains(started.Events, e => e is MulliganDone { PlayerIndex: 1, ReplacedCardIds.Count: 1 });
         Assert.Contains(started.Events, e => e is TurnStarted { PlayerIndex: 0, Turn: 1 });
         Assert.True(started.Views[0].IsMyTurn);
     }

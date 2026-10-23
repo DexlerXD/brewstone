@@ -600,7 +600,15 @@ internal static partial class BuiltInScripts
             return;
 
         var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, weapon.Definition);
-        card.BuffAttack = weapon.Attack - weapon.Definition.Attack;
+        KeepEnchantments(weapon, card);
+    }
+
+    /// <summary>A weapon that "always keeps enchantments" passes its bonuses to the card it becomes (Kingsbane).</summary>
+    internal static void KeepEnchantments(Weapon weapon, Card? card)
+    {
+        if (card is null)
+            return;
+        card.BuffAttack = weapon.BaseAttack - weapon.Definition.Attack;
         card.ExtraKeywords = weapon.ExtraKeywords;
     }
 
@@ -613,7 +621,9 @@ internal static partial class BuiltInScripts
         ctx.Game.DealDamage(weapon, target, weapon.Attack);
         var definition = weapon.Definition;
         ctx.Game.DestroyWeapon(ctx.Controller, triggerDeathrattle: false);
-        ctx.Game.AddToHand(ctx.Controller, definition);
+        var card = ctx.Game.AddToHand(ctx.Controller, definition);
+        if (definition.KeepsEnchantments)
+            KeepEnchantments(weapon, card);
     }
 
     /// <summary>Roll the Bones: draw a card; if it has Deathrattle, do it again.</summary>

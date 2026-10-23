@@ -300,6 +300,11 @@ public sealed record HandCardView
     /// <summary>Target choice for a card without options.</summary>
     public Targeting Targeting { get; init; } = Targeting.None;
 
+    /// <summary>Progress towards the card's next upgrade in hand (Spellstones: 1 of 3 Armor); null if it has none.</summary>
+    public int? UpgradeProgress { get; init; }
+
+    public int? UpgradeGoal { get; init; }
+
     [JsonIgnore]
     public bool IsHidden => Card is null;
 
@@ -310,6 +315,8 @@ public sealed record HandCardView
 
         var definition = card.Definition;
         var playable = isCurrent && game.CanPlayCard(card.Id);
+        var upgrade = definition.HandTriggers.SelectMany(t => t.Effects).OfType<Cards.Effects.TransformInHandEffect>()
+            .FirstOrDefault(e => e.After > 1);
         var options = game.GetOptions(definition)
             .Select((option, index) =>
             {
@@ -328,6 +335,8 @@ public sealed record HandCardView
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
+            UpgradeProgress = upgrade is null ? null : card.Progress,
+            UpgradeGoal = upgrade?.After,
         };
     }
 }

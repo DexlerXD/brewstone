@@ -260,6 +260,48 @@ public sealed class GameSession : IDisposable
         }
     }
 
+    /// <summary>
+    /// Waits for several mulligans at once: every open prompt is shown to everyone (cards hidden
+    /// from the other player), and each answer closes its prompt, until none are left.
+    /// </summary>
+    private void AskMulligans(Dictionary<int, (MulliganPrompt Prompt, HashSet<int> Ids)> open, IReadOnlyCollection<int>[] answers)
+    {
+        PublishEvents();
+        try
+        {
+            while (open.Count > 0)
+            {
+                var prompts = open.OrderBy(o => o.Key).Select(o => (Prompt)o.Value.Prompt).ToList();
+                _prompt = prompts[0];
+                Queue(new PromptUpdate(prompts[0]) { Others = prompts.Skip(1).ToList(), Views = BuildViews() });
+
+                while (true)
+                {
+                    var command = _commands.Take(_stop.Token);
+                    if (command is MulliganAnswer answer && open.Remove(command.Player, out var asked))
+                    {
+                        answers[command.Player] = answer.Replace.Where(asked.Ids.Contains).Distinct().ToList();
+                        break;
+                    }
+
+                    if (command is RefreshCommand)
+                        break;
+
+                    var error = command is DebugCommand
+                        ? "Finish the choice first."
+                        : open.ContainsKey(command.Player)
+                            ? "Make your choice first."
+                            : "Waiting for the other player's choice.";
+                    Queue(new CommandFailed(command.Player, error) { Views = BuildViews() });
+                }
+            }
+        }
+        finally
+        {
+            _prompt = null;
+        }
+    }
+
     /// <summary>The prompt the game is waiting on right now (session thread only).</summary>
     internal Prompt? CurrentPrompt => _prompt;
 
@@ -320,14 +362,32 @@ public sealed class GameSession : IDisposable
 
         public SessionChoices(GameSession session) => _session = session;
 
-        public IReadOnlyCollection<int> Mulligan(Game game, Player player, IReadOnlyList<Card> startingHand)
+        public IReadOnlyList<IReadOnlyCollection<int>> MulliganAll(Game game, IReadOnlyList<Player> players)
         {
-            var prompt = new MulliganPrompt(
-                startingHand.Select(c => CardInfo.From(c.Definition)).ToList(),
-                startingHand.Select(c => c.Id).ToList())
+            var answers = new IReadOnlyCollection<int>[players.Count];
+            var open = new Dictionary<int, (MulliganPrompt, HashSet<int>)>();
+            foreach (var player in players)
+            {
+                var hand = player.Hand.ToList();
+                if (_session._options.Bots.TryGetValue(player.Index, out var bot))
+                    answers[player.Index] = bot.Mulligan(game, player, hand);
+                else
+                    open[player.Index] = (Prompt(player, hand), hand.Select(c => c.Id).ToHashSet());
+            }
+
+            _session.AskMulligans(open, answers);
+            return answers;
+        }
+
+        private static MulliganPrompt Prompt(Player player, IReadOnlyList<Card> hand) =>
+            new(hand.Select(c => CardInfo.From(c.Definition)).ToList(), hand.Select(c => c.Id).ToList())
             {
                 Player = player.Index,
             };
+
+        public IReadOnlyCollection<int> Mulligan(Game game, Player player, IReadOnlyList<Card> startingHand)
+        {
+            var prompt = Prompt(player, startingHand);
 
             var ids = startingHand.Select(c => c.Id).ToHashSet();
             return _session.Ask<IReadOnlyCollection<int>>(

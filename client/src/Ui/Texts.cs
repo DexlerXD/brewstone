@@ -155,6 +155,7 @@ public static partial class Texts
         ["Choose a target."] = "Выберите цель.",
         ["Invalid target."] = "Неподходящая цель.",
         ["You can't target a minion with Stealth."] = "Нельзя выбрать целью существо с «Маскировкой».",
+        ["That character is Immune."] = "У этого персонажа «Неуязвимость».",
         ["You already have that Secret."] = "Такой секрет уже есть.",
         ["You can't have more Secrets."] = "Больше секретов нельзя.",
         ["That card is not in your hand."] = "Этой карты нет в руке.",

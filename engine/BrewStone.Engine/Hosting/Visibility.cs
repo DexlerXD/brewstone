@@ -17,8 +17,11 @@ public static class Visibility
         return update switch
         {
             EventsUpdate events => ForPlayer(events, player) with { Views = views },
-            PromptUpdate prompt when prompt.Prompt.Player != player => new PromptUpdate(Hide(prompt.Prompt)) { Views = views },
-            PromptUpdate prompt => prompt with { Views = views },
+            PromptUpdate prompt => new PromptUpdate(HideFrom(prompt.Prompt, player))
+            {
+                Views = views,
+                Others = prompt.Others.Select(p => HideFrom(p, player)).ToList(),
+            },
             CommandFailed failed when failed.Player != player => null,
             _ => update with { Views = views },
         };
@@ -44,6 +47,8 @@ public static class Visibility
         var names = update.Names.Where(n => !Hidden(n.Key)).ToDictionary(n => n.Key, n => n.Value);
         return new EventsUpdate(events, names) { Views = update.Views };
     }
+
+    private static Prompt HideFrom(Prompt prompt, int player) => prompt.Player == player ? prompt : Hide(prompt);
 
     /// <summary>The other player's prompt without its cards: only that they are choosing.</summary>
     private static Prompt Hide(Prompt prompt) => prompt switch

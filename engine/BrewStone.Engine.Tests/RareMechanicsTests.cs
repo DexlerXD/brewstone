@@ -99,6 +99,10 @@ public class RareMechanicsTests
           "effects": [ { "do": "buffWeapon", "attack": 2 } ] },
         { "id": "T_FLAME", "name": "Flame", "type": "spell", "cost": 4, "target": "anyCharacter",
           "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
+        { "id": "T_BANE", "name": "Bane", "type": "weapon", "cost": 1, "attack": 1, "durability": 3, "keepsEnchantments": true,
+          "deathrattle": [ { "do": "script", "name": "kingsbane" } ] },
+        { "id": "T_RANG", "name": "Rang", "type": "spell", "cost": 1, "requires": { "weapon": true }, "target": "anyMinion",
+          "effects": [ { "do": "script", "name": "doomerang", "to": "target" } ] },
         { "id": "T_TWIN_SOUL", "name": "Twin Soul", "type": "minion", "cost": 7, "attack": 1, "health": 1,
           "battlecry": [ { "do": "script", "name": "lynessa" } ] }
         """;
@@ -685,9 +689,11 @@ public class RareMechanicsTests
     }
 
     [Fact]
-    public void UnidentifiedCards_AreIdentifiedWhenDrawnInTheMulligan()
+    public void UnidentifiedCards_StayUnidentifiedDuringTheMulligan()
     {
-        var deck = TestGame.Motes(4).Concat(Enumerable.Repeat(Card("T_MYSTERY"), 26));
+        // The first player keeps a Mystery Box and replaces a Mote with another one.
+        var deck = new[] { Card("T_MYSTERY"), TestCards.Mote, TestCards.Mote, Card("T_MYSTERY") }.Concat(TestGame.Motes(26));
+        var seen = new List<string>();
         var game = new Game(new GameSetup
         {
             First = new PlayerSetup { Name = "P1", Hero = TestCards.MageHero, Deck = deck.ToList() },
@@ -695,12 +701,59 @@ public class RareMechanicsTests
             ShuffleDecks = false,
             Cards = Cards,
             CoinId = TestCards.CoinId,
-            Choices = new ScriptedChoices { OnMulligan = (player, hand) => player.Index == 0 ? hand.Select(c => c.Id) : Array.Empty<int>() },
+            Choices = new ScriptedChoices
+            {
+                OnMulligan = (player, hand) =>
+                {
+                    if (player.Index != 0)
+                        return Array.Empty<int>();
+                    seen.AddRange(hand.Select(c => c.Definition.Id));
+                    return new[] { hand[1].Id };
+                },
+            },
         });
         game.Start();
 
+        Assert.Equal(new[] { "T_MYSTERY", TestCards.Mote.Id, TestCards.Mote.Id }, seen);
         Assert.DoesNotContain(game.P1().Hand, c => c.Definition.Id == "T_MYSTERY");
-        Assert.Contains(game.P1().Hand, c => c.Definition.Id == "T_BOX_ARMOR");
+        Assert.Equal(2, game.P1().Hand.Count(c => c.Definition.Id == "T_BOX_ARMOR"));
+    }
+
+    [Fact]
+    public void WeaponThatKeepsEnchantments_KeepsThemWhenReturnedToHand()
+    {
+        var game = TestGame.Start(cards: Cards);
+        game.P1().SetMana(10);
+        game.Play(Card("T_BANE")).AssertOk();
+        game.Play(Card("T_OIL")).AssertOk();
+        var target = game.PutOnBoard(game.P2(), TestCards.Giant);
+
+        game.Play(Card("T_RANG"), target).AssertOk();
+
+        Assert.Null(game.P1().Weapon);
+        var back = game.P1().Hand.Single(c => c.Definition.Id == "T_BANE");
+        Assert.Equal(2, back.BuffAttack);
+        game.PlayCard(back.Id, null, null).AssertOk();
+        Assert.Equal(3, game.P1().Weapon!.Attack);
+    }
+
+    [Fact]
+    public void ImmuneEnemies_CantBeTargetedOrAttacked()
+    {
+        var game = TestGame.Start(cards: Cards);
+        var raider = game.PutOnBoard(game.P1(), TestCards.Footman);
+        var guarded = game.PutOnBoard(game.P2(), TestCards.Footman);
+        game.P2().Hero.IsImmune = true; // like after Ice Block on their turn
+        guarded.IsImmune = true;
+
+        Assert.DoesNotContain(game.P2().Hero, game.GetValidTargets(Flame, game.P1()));
+        game.Play(Flame, game.P2().Hero).AssertFails("Immune");
+        game.Attack(raider.Id, game.P2().Hero.Id).AssertFails("Immune");
+        game.Attack(raider.Id, guarded.Id).AssertFails("Immune");
+
+        // Your own Immune characters are still yours to target.
+        game.P1().Hero.IsImmune = true;
+        Assert.Contains(game.P1().Hero, game.GetValidTargets(Flame, game.P1()));
     }
 
     #endregion

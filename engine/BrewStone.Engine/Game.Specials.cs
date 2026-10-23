@@ -365,6 +365,10 @@ public sealed partial class Game
     /// <summary>Unidentified cards become one of their variants when they reach the hand.</summary>
     private Card Identify(Card card)
     {
+        // In the opening hand they stay unidentified until both mulligans are done.
+        if (_choosingStartingHands)
+            return card;
+
         var variants = card.Definition.IdentifyInHand
             .Select(id => Cards.TryGet(id, out var variant) ? variant : null)
             .OfType<CardDefinition>()

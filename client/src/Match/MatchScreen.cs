@@ -42,7 +42,17 @@ public partial class MatchScreen : Control
     private int _gameNumber;
 
     private IReadOnlyList<GameView>? _views;
-    private Prompt? _prompt;
+    /// <summary>Every decision the game waits for (both mulligans are open at once).</summary>
+    private IReadOnlyList<Prompt> _prompts = Array.Empty<Prompt>();
+
+    /// <summary>
+    /// The decision that matters here: our own when we have one, else the first a human at this
+    /// computer has to make (hotseat: one player after the other), else whatever the game waits for.
+    /// </summary>
+    private Prompt? _prompt =>
+        (_config.FixedViewer ? _prompts.FirstOrDefault(p => p.Player == _config.LocalPlayer) : null)
+        ?? _prompts.FirstOrDefault(p => _config.IsHuman(p.Player))
+        ?? _prompts.FirstOrDefault();
     private int _viewer;
     private int? _handoffShownFor;
     private bool _handoffPending;
@@ -84,7 +94,7 @@ public partial class MatchScreen : Control
     private void ResetTable()
     {
         _views = null;
-        _prompt = null;
+        _prompts = Array.Empty<Prompt>();
         _crash = null;
         _eventLog = null;
         _handoffShownFor = null;
@@ -151,7 +161,7 @@ public partial class MatchScreen : Control
         switch (update)
         {
             case EventsUpdate events:
-                _prompt = null;
+                _prompts = Array.Empty<Prompt>();
                 foreach (var e in events.Events)
                 {
                     _newEvents.Add(e);
@@ -161,7 +171,7 @@ public partial class MatchScreen : Control
 
                 break;
             case PromptUpdate prompt:
-                _prompt = prompt.Prompt;
+                _prompts = prompt.All.ToList();
                 break;
             case CommandFailed failed when _config.IsHuman(failed.Player):
                 ShowToast(Texts.Error(failed.Error));

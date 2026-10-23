@@ -19,7 +19,7 @@
       "effects": [ { "do": "damage", "amount": 3, "to": "enemyHero" } ] },
     { "id": "KAR_069", "name": "Swashburglar", "type": "minion",
       "battlecry": [ { "do": "addRandomToHand", "opponentClass": true } ] },
-    { "id": "LOOT_542", "name": "Kingsbane", "type": "weapon",
+    { "id": "LOOT_542", "name": "Kingsbane", "type": "weapon", "keepsEnchantments": true,
       "deathrattle": [ { "do": "script", "name": "kingsbane" } ] },
     { "id": "OG_072", "name": "Journey Below", "type": "spell",
       "effects": [ { "do": "discover", "where": { "hasDeathrattle": true } } ] },

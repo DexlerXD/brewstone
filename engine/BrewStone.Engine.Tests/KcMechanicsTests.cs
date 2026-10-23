@@ -295,7 +295,8 @@ public class KcMechanicsTests
         game.EndTurn().AssertOk();
 
         game.Play(TestCards.Blaze, game.P1().Hero).AssertOk();
-        game.Play(TestCards.Blaze, game.P1().Hero).AssertOk();
+        // Immune now: can't even be targeted.
+        game.Play(TestCards.Blaze, game.P1().Hero).AssertFails("Immune");
 
         Assert.Equal(GamePhase.Playing, game.Phase);
         Assert.Equal(3, game.P1().Hero.Health);

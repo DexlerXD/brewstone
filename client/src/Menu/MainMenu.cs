@@ -409,8 +409,8 @@ public partial class MainMenu : Control
 
         if (!Settings.Exists)
         {
-            _players[0].Deck.Value = new DeckSource("random-Mage");
-            _players[1].Deck.Value = new DeckSource("random-Warlock");
+            _players[0].Deck.Value = new DeckSource("mage");
+            _players[1].Deck.Value = new DeckSource("warlock");
             return;
         }
 

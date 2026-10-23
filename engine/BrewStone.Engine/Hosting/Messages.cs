@@ -79,7 +79,15 @@ public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDict
 }
 
 /// <summary>The game waits for a player's decision.</summary>
-public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate;
+public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate
+{
+    /// <summary>Other decisions open at the same time (the mulligan: both players choose at once).</summary>
+    public IReadOnlyList<Prompt> Others { get; init; } = Array.Empty<Prompt>();
+
+    /// <summary><see cref="Prompt"/> and <see cref="Others"/>.</summary>
+    [JsonIgnore]
+    public IEnumerable<Prompt> All => Others.Prepend(Prompt);
+}
 
 /// <summary>A command was refused; nothing changed.</summary>
 public sealed record CommandFailed(int Player, string Error) : SessionUpdate;

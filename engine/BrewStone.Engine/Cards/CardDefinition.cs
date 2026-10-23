@@ -164,6 +164,9 @@ public sealed record CardDefinition
     /// <summary>Weapons: attacking a minion costs 1 Attack instead of 1 Durability (Gorehowl).</summary>
     public bool LoseAttackVsMinions { get; init; }
 
+    /// <summary>Weapons: keeps its attack bonuses and keywords when it goes back to the hand or deck (Kingsbane).</summary>
+    public bool KeepsEnchantments { get; init; }
+
     /// <summary>Weapons: attack equals your hero's Armor (Bladed Gauntlet).</summary>
     public bool AttackFromArmor { get; init; }
 

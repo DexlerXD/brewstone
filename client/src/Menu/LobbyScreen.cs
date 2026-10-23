@@ -482,7 +482,7 @@ public partial class LobbyScreen : Control
         _cheats.ButtonPressed = config.GetValue("network", "cheats", false).AsBool();
         _showDecks.ButtonPressed = config.GetValue("network", "show_decks", false).AsBool();
         _deck.Value = new DeckSource(
-            config.GetValue("network", "deck", config.GetValue("player1", "deck", "random-Mage").AsString()).AsString(),
+            config.GetValue("network", "deck", config.GetValue("player1", "deck", "mage").AsString()).AsString(),
             config.GetValue("network", "code", config.GetValue("player1", "code", "").AsString()).AsString());
     }
 

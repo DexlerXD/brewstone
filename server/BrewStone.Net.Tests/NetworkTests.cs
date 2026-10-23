@@ -199,12 +199,15 @@ public sealed class NetworkTests : IDisposable
         var first = alice.Match.You == 0 ? alice : bob;
         var second = first == alice ? bob : alice;
 
-        // The first player's mulligan: they see their cards, the other only that they're choosing.
-        var own = Assert.IsType<MulliganPrompt>(NextUpdate<PromptUpdate>(first).Prompt);
+        // Both mulligans at once: each player sees their own cards, and only that the other is choosing.
+        var firstUpdate = NextUpdate<PromptUpdate>(first);
+        var own = Assert.IsType<MulliganPrompt>(firstUpdate.Prompt);
+        Assert.Empty(Assert.IsType<MulliganPrompt>(Assert.Single(firstUpdate.Others)).CardIds);
         var theirsUpdate = NextUpdate<PromptUpdate>(second);
         var theirs = Assert.IsType<MulliganPrompt>(theirsUpdate.Prompt);
         Assert.Equal(3, own.CardIds.Count);
         Assert.Empty(theirs.CardIds);
+        Assert.Equal(4, Assert.IsType<MulliganPrompt>(Assert.Single(theirsUpdate.Others)).CardIds.Count);
 
         var view = theirsUpdate.Views.Single();
         Assert.Equal(second.Match!.You, view.Viewer);

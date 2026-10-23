@@ -111,6 +111,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `attackEqualsHealth` | существа | атака всегда равна здоровью (Lightspawn) |
 | `elusiveToEnemies` | существа | целью заклинаний и сил героя его может выбрать только владелец (Shimmering Courser) |
 | `unlimitedAttacks`, `cantAttackHeroes`, `loseAttackVsMinions`, `attackFromArmor` | оружие | атак сколько угодно (Fool's Bane); нельзя атаковать героев; атака по существу стоит 1 атаки вместо прочности (Gorehowl); атака равна броне (Bladed Gauntlet) |
+| `keepsEnchantments` | оружие | бонусы атаки и ключевые слова сохраняются, когда оружие возвращается в руку или колоду (Kingsbane) |
 | `shiftsInHand` | карты в руке | фильтр: каждый ход в руке превращается в случайную подходящую карту (Shifter Zerus: `{ "type": "minion" }`) |
 | `identifyInHand` | карты в руке | id вариантов: попав в руку, карта становится одним из них (Unidentified Maul) |
 | `startOfGame` | карты в колоде | действия в начале партии, до стартовой руки (Prince Malchezaar) |
