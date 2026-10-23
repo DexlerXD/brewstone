@@ -5,7 +5,7 @@ BrewStone — выделенный сервер для сетевой игры
 
 Запуск
 ------
-  ./start.sh                         (Windows: start.bat)
+  ./start.sh                         (Windows: start.bat; если сборка делалась на Windows: sh start.sh)
   ./start.sh --show-decks --cheats   с опциями
 
 При первом запуске сервер сам скачает данные карт (build 22611, ruRU) с HearthstoneJSON

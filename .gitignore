@@ -24,5 +24,5 @@ TestResults/
 # Card data imported from HearthstoneJSON (c) Blizzard Entertainment, not to be committed
 /cards-cache/
 
-# Server builds (tools/publish-server.sh)
-/dist/
+# Builds: client exports (client/export_presets.cfg) and the server (tools/publish-server.*)
+/build/

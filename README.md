@@ -109,8 +109,8 @@ Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в
   Чтобы не ставить на VPS репозиторий и .NET, соберите сервер у себя одним файлом и перешлите:
 
   ```bash
-  tools/publish-server.sh              # linux-x64; ещё linux-arm64, win-x64
-  scp dist/brewstone-server-linux-x64.tar.gz user@vps:
+  tools/publish-server.sh              # linux-x64; ещё linux-arm64, win-x64 (на Windows: tools\publish-server.bat)
+  scp build/brewstone-server-linux-x64.tar.gz user@vps:
   ssh user@vps 'tar xzf brewstone-server-linux-x64.tar.gz && cd brewstone-server-linux-x64 && ./start.sh'
   ```
 
