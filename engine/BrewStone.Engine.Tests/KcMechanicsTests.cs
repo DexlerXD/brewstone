@@ -154,6 +154,27 @@ public class KcMechanicsTests
     }
 
     [Fact]
+    public void SpellsCastByEffects_DontAskThePlayer()
+    {
+        var deck = TestGame.Motes(4).Concat(new[] { TestCards.Brute, TestCards.Giant, TestCards.Footman }).Concat(TestGame.Motes(23));
+        var asked = 0;
+        var game = Start(new ScriptedChoices
+        {
+            OnChoose = (_, _) =>
+            {
+                asked++;
+                return 0;
+            },
+        }, deck);
+
+        game.CastSpellRandomly(game.P1(), Card("T_TRACKER"));
+
+        Assert.Equal(0, asked);
+        Assert.Single(game.P1().Hand); // one of the three, picked at random
+        Assert.Contains(game.Log, e => e is Events.ChoiceMade);
+    }
+
+    [Fact]
     public void ChooseOne_Spell_UsesTheChosenOption()
     {
         var game = Start();

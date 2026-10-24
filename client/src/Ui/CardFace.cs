@@ -65,8 +65,8 @@ public partial class CardFace : Control
         AddChild(_glow);
 
         var classColor = Palette.ClassColor(card.Class);
-        AddChild(Palette.Decor(Vector2.Zero, V(200, 280),
-            Palette.Box(classColor.Darkened(0.35f), Colors.Black, Math.Max(1, F(3)), F(14))));
+        AddChild(Palette.Decor(Vector2.Zero, V(200, 280), Palette.WithShadow(
+            Palette.Box(classColor.Darkened(0.35f), Colors.Black, Math.Max(1, F(3)), F(14)), F(10), F(5))));
 
         // Art: an oval for minions and heroes, a circle for weapons and hero powers, a rectangle for
         // spells, like in the game. The card's picture if there is one (see CardArt), else its type.

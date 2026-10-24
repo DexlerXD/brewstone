@@ -29,6 +29,9 @@ public sealed partial class Game
     {
         /// <summary>How much damage or healing the event was about.</summary>
         public int? Amount { get; init; }
+
+        /// <summary>The event a trigger reacted to (null for deathrattles and the like).</summary>
+        public TriggerEvent? Event { get; init; }
     }
 
     /// <summary>Queues every trigger in play that listens to this event.</summary>
@@ -50,6 +53,7 @@ public sealed partial class Game
                 _ => true,
             }))
             && (!trigger.ByThis || IsSameSource(cause, owner))
+            && (!trigger.ByCard || cause is Card or Minion or Weapon)
             && (trigger.CauseWhere is null || (cause is not null && SubjectMatches(trigger.CauseWhere, cause)))
             && (trigger.If is null || trigger.If.IsMet(new EffectContext(this, ownerPlayer, owner, Target: null)
             {
@@ -60,7 +64,14 @@ public sealed partial class Game
         void Queue(string kind, Entity source, Player controller, TriggerSpec trigger, int times = 1)
         {
             for (var i = 0; i < times; i++)
-                Enqueue(kind, source, controller, trigger.Effects, subject, position: null, amount);
+            {
+                if (trigger.Effects.Count > 0)
+                    _pending.Enqueue(new PendingEffect(kind, source, controller, trigger.Effects, subject, null)
+                    {
+                        Amount = amount,
+                        Event = trigger.Event,
+                    });
+            }
         }
 
         foreach (var minion in AllMinions.OrderBy(m => m.PlayOrder).ToList())
@@ -206,6 +217,11 @@ public sealed partial class Game
             {
                 // A Secret triggers only once, even if two events queued it.
                 if (pending.Source is not Card secret || !pending.Controller.Secrets.Contains(secret))
+                    continue;
+                // A minion that's already dead or gone (Explosive Runes before Potion of Polymorph)
+                // doesn't set off the next Secret; that one stays.
+                if (pending.Event is TriggerEvent.MinionPlayed or TriggerEvent.MinionSummoned
+                    && pending.Subject is Minion played && (played.IsMortallyWounded || !IsInPlay(played)))
                     continue;
                 RevealSecret(secret);
             }

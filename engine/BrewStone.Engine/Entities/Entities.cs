@@ -36,6 +36,9 @@ public sealed class Card : Entity
     /// <summary>Change to the cost of this one card (Corridor Creeper, Nerubian Prophet).</summary>
     public int CostChange { get; internal set; }
 
+    /// <summary>The card whose effect made this one (Discover, "add to your hand"); null for deck cards.</summary>
+    public string? CreatedBy { get; init; }
+
     /// <summary>What effects changed on this card in hand, by card (the minion keeps them).</summary>
     public List<Enchantment> Enchantments { get; } = new();
 

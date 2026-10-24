@@ -360,6 +360,24 @@ public class VisibilityTests
     }
 
     [Fact]
+    public void A_secret_cast_by_an_effect_stays_hidden_from_the_other_player()
+    {
+        using var session = Started();
+        session.Send(new RefreshCommand { Player = 0 });
+        var views = Next<EventsUpdate>(session).Views;
+        var update = new EventsUpdate(new GameEvent[] { new SpellCastByEffect(0, 77, "T_ICE_WALL", null) }, new Dictionary<int, string>())
+        {
+            Views = views,
+            HiddenFrom = new IReadOnlySet<int>[] { new HashSet<int>(), new HashSet<int> { 77 } },
+        };
+
+        var forOwner = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        var forOther = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.Equal("T_ICE_WALL", ((SpellCastByEffect)forOwner.Events[0]).CardDefinitionId);
+        Assert.Equal("", ((SpellCastByEffect)forOther.Events[0]).CardDefinitionId);
+    }
+
+    [Fact]
     public void Refusals_and_prompt_contents_only_go_to_their_player()
     {
         using var session = Started();

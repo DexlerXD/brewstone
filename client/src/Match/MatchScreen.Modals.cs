@@ -95,6 +95,9 @@ public partial class MatchScreen
         backdrop.AddChild(Palette.Placed(
             mulligan.Player == view.CurrentPlayer ? "Вы ходите первым" : "Вы ходите вторым и получите «Монетку»",
             20, new Vector2(0, 230), new Vector2(1920, 30), Palette.TextDim, Palette.Condensed, 3));
+        var rival = view.Players[1 - mulligan.Player];
+        backdrop.AddChild(Palette.Placed($"Противник: {rival.Name} — {Texts.ClassName(rival.Class)}",
+            22, new Vector2(0, 790), new Vector2(1920, 34), new Color("ffb38a"), Palette.Bold, 4));
 
         var widgets = CardRow(backdrop, mulligan.Cards, 300, view.Players[mulligan.Player]);
         for (var i = 0; i < widgets.Count; i++)

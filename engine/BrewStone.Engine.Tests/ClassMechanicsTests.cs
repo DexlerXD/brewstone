@@ -103,6 +103,21 @@ public class ClassMechanicsTests
     }
 
     [Fact]
+    public void CastWhenDrawn_EvenWithAFullHand()
+    {
+        var deck = TestGame.Motes(4).Append(Card("T_AMBUSH")).Concat(TestGame.Motes(25));
+        var game = Start(deck);
+        while (game.P1().Hand.Count < Player.MaxHandSize)
+            game.Give(game.P1(), TestCards.Mote);
+
+        game.EndTurn().AssertOk();
+        game.EndTurn().AssertOk();
+
+        Assert.Contains(game.P1().Board, m => m.Definition.Id == "T_RECRUIT");
+        Assert.DoesNotContain(game.Log, e => e is Events.CardBurned { CardDefinitionId: "T_AMBUSH" });
+    }
+
+    [Fact]
     public void ForcedAttack_AtTurnStart()
     {
         var game = Start();

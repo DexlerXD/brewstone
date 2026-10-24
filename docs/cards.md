@@ -111,6 +111,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `attackEqualsHealth` | существа | атака всегда равна здоровью (Lightspawn) |
 | `elusiveToEnemies` | существа | целью заклинаний и сил героя его может выбрать только владелец (Shimmering Courser) |
 | `unlimitedAttacks`, `cantAttackHeroes`, `loseAttackVsMinions`, `attackFromArmor` | оружие | атак сколько угодно (Fool's Bane); нельзя атаковать героев; атака по существу стоит 1 атаки вместо прочности (Gorehowl); атака равна броне (Bladed Gauntlet) |
+| `remembersKills` | оружие | запоминает убитых им существ, даже ударом, от которого ломается (Frostmourne) |
+| `unplayable` | любая | карту нельзя разыграть, она только превращается в другие (Shifting Scroll) |
 | `keepsEnchantments` | оружие | бонусы атаки и ключевые слова сохраняются, когда оружие возвращается в руку или колоду (Kingsbane) |
 | `shiftsInHand` | карты в руке | фильтр: каждый ход в руке превращается в случайную подходящую карту (Shifter Zerus: `{ "type": "minion" }`) |
 | `identifyInHand` | карты в руке | id вариантов: попав в руку, карта становится одним из них (Unidentified Maul) |
@@ -335,6 +337,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 
 - `byThis: true` — событие вызвал сам владелец триггера (для оружия — ваш герой): «когда это
   существо наносит урон» (Alley Armorsmith, Ice Breaker);
+- `byCard: true` — событие вызвала карта, а не сила героя (Amethyst Spellstone: Life Tap не считается);
 - `causeWhere` — фильтр причины события: «когда ваши заклинания наносят урон» —
   `"by": "friendly", "causeWhere": { "type": "spell" }` (Hallazeal);
 - `if` — условие, проверяемое в момент события, до постановки в очередь. Секрет с

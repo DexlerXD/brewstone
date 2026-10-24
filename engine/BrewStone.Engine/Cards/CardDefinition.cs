@@ -137,6 +137,9 @@ public sealed record CardDefinition
     /// <summary>Quest: progress towards a goal, then the reward goes to your hand (Un'Goro quests).</summary>
     public QuestSpec? Quest { get; init; }
 
+    /// <summary>Can't be played at all; it only turns into other cards (Shifting Scroll).</summary>
+    public bool Unplayable { get; init; }
+
     /// <summary>What must be on the board to play the card at all (Forked Lightning: two enemy minions).</summary>
     public PlayRequirements? Requires { get; init; }
 
@@ -163,6 +166,9 @@ public sealed record CardDefinition
 
     /// <summary>Weapons: attacking a minion costs 1 Attack instead of 1 Durability (Gorehowl).</summary>
     public bool LoseAttackVsMinions { get; init; }
+
+    /// <summary>Weapons: remembers the minions it kills (Frostmourne), even on the attack that breaks it.</summary>
+    public bool RemembersKills { get; init; }
 
     /// <summary>Weapons: keeps its attack bonuses and keywords when it goes back to the hand or deck (Kingsbane).</summary>
     public bool KeepsEnchantments { get; init; }
@@ -219,6 +225,9 @@ public sealed class TriggerSpec
 
     /// <summary>Only when the cause is the trigger's owner itself ("whenever this minion deals damage").</summary>
     public bool ByThis { get; init; }
+
+    /// <summary>Only when a card caused it, not a Hero Power (Amethyst Spellstone: Life Tap doesn't count).</summary>
+    public bool ByCard { get; init; }
 
     /// <summary>Only when the cause matches ("whenever your spells deal damage": { "type": "spell" }).</summary>
     public Filter? CauseWhere { get; init; }

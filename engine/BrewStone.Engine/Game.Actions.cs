@@ -53,7 +53,7 @@ public sealed partial class Game
         player.Overload += definition.Overload;
         player.OverloadedThisGame += definition.Overload;
         card.CastOn = target;
-        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
+        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id) { CreatedBy = card.CreatedBy });
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
         Minion? placed = null;
@@ -217,7 +217,12 @@ public sealed partial class Game
         DealDamage(defender, attacker, damageToAttacker);
 
         if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
+        {
+            // Before it can break: Frostmourne's last swing counts too.
+            if (weapon.Definition.RemembersKills && defender is Minion { IsMortallyWounded: true } victim)
+                weapon.Remembered.Add(victim.Definition);
             LoseDurability(weapon, defender);
+        }
 
         // "After this attacks a minion" (Knuckles) can still see who was attacked.
         CurrentAttack = (attacker, defender);
@@ -354,6 +359,9 @@ public sealed partial class Game
             if (player.Secrets.Count >= Player.MaxSecrets)
                 return ActionResult.Fail("You can't have more Secrets.");
         }
+
+        if (definition.Unplayable)
+            return ActionResult.Fail("This card can't be played.");
 
         if (definition.Requires is { } requires)
         {

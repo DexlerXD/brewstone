@@ -89,7 +89,7 @@ public partial class HandCardWidget : Widget
             {
                 var preview = CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
                 AddUpgradeProgress(preview, card, 1.3f);
-                return EnchantmentPanels.Attach(preview, card.Enchantments, info.Type == CardType.Weapon);
+                return EnchantmentPanels.Attach(WithCreator(preview, card.CreatedBy), card.Enchantments, info.Type == CardType.Weapon);
             };
         }
         else
@@ -101,6 +101,22 @@ public partial class HandCardWidget : Widget
     }
 
     public void Highlight(Color? color) => _face?.SetGlow(color);
+
+    /// <summary>"Создано: Болтливая книга" under a card that didn't come from the deck, like in Hearthstone.</summary>
+    private static Control WithCreator(Control preview, CardInfo? creator)
+    {
+        if (creator is null)
+            return preview;
+
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore, Size = preview.Size + new Vector2(0, 44) };
+        holder.AddChild(preview);
+        var box = Palette.Decor(new Vector2(10, preview.Size.Y + 6), new Vector2(preview.Size.X - 20, 36),
+            Palette.Box(new Color(0.1f, 0.09f, 0.08f, 0.95f), new Color("8a7a5c"), 2, 8));
+        holder.AddChild(box);
+        var label = Palette.Placed($"Создано: {creator.Name}", 15, Vector2.Zero, box.Size, Palette.Text, Palette.Condensed, 2);
+        box.AddChild(label);
+        return holder;
+    }
 
     /// <summary>"1/3" at the bottom of a card that upgrades in hand (Spellstones).</summary>
     private static void AddUpgradeProgress(Control face, HandCardView card, float scale)
@@ -144,7 +160,7 @@ public partial class MinionWidget : Widget
                 Palette.Box(new Color("7d7d7d"), new Color("2b2b2b"), 4, 18)));
         }
 
-        var body = Palette.Box(Palette.ClassColor(m.Card.Class).Darkened(0.35f), Colors.Black, 3, 58);
+        var body = Palette.WithShadow(Palette.Box(Palette.ClassColor(m.Card.Class).Darkened(0.35f), Colors.Black, 3, 58));
         if (m.Keywords.HasFlag(Keyword.DivineShield))
             Palette.SetBorder(body, Palette.Shield, 6);
         var bodyPanel = Palette.Decor(Vector2.Zero, size, body);
@@ -232,7 +248,7 @@ public partial class HeroWidget : Widget
         var h = Hero;
         AddGlow(7, 30);
 
-        var style = Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26);
+        var style = Palette.WithShadow(Palette.Box(Palette.ClassColor(h.Card.Class), Colors.Black, 3, 26));
         if (h.Immune)
             Palette.SetBorder(style, Colors.White, 6);
         var portrait = Palette.Decor(Vector2.Zero, Size, style);

@@ -37,7 +37,6 @@ internal static partial class BuiltInScripts
         ("goldenKobold", GoldenKobold),
         ("wondrousWand", WondrousWand),
         ("atiesh", Atiesh),
-        ("frostmourneRemember", FrostmourneRemember),
         ("frostmourne", Frostmourne),
         ("armyOfTheDead", ArmyOfTheDead),
         ("doomPact", DoomPact),
@@ -456,13 +455,6 @@ internal static partial class BuiltInScripts
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
         ctx.Game.BuffWeapon(ctx.Controller, 0, -1);
-    }
-
-    /// <summary>Frostmourne: remembers the minions it kills.</summary>
-    public static void FrostmourneRemember(EffectContext ctx)
-    {
-        if (ctx.Source is Weapon weapon && ctx.Game.CurrentAttack is { Defender: Minion { IsMortallyWounded: true } victim })
-            weapon.Remembered.Add(victim.Definition);
     }
 
     /// <summary>Frostmourne's deathrattle: summon every minion killed by it.</summary>

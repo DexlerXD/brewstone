@@ -38,6 +38,14 @@ public partial class MatchScreen
                 _connection.Send(new ConcedeCommand { Player = _viewer });
         }));
 
+        var speed = new OptionButton { TooltipText = "Пробел — пропустить анимацию" };
+        speed.AddItem("Анимации: обычные");
+        speed.AddItem("Анимации: быстрые");
+        speed.AddItem("Без анимаций");
+        speed.Select((int)Speed);
+        speed.ItemSelected += index => Speed = (AnimationSpeed)(int)index;
+        column.AddChild(speed);
+
         column.AddChild(Palette.MakeLabel("Журнал", 18, Palette.TextDim, Palette.Bold));
         _log = new RichTextLabel
         {
