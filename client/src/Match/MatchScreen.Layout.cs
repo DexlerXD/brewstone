@@ -118,6 +118,8 @@ public partial class MatchScreen
         _characterWidgets.Clear();
         _handWidgets.Clear();
         _powerWidgets.Clear();
+        _weaponWidgets.Clear();
+        _crystalPanels.Clear();
 
         if (_views is null)
         {
@@ -178,6 +180,7 @@ public partial class MatchScreen
             var weaponWidget = WeaponWidget.Create(weapon, player);
             weaponWidget.Position = new Vector2(CenterX - 104 - 104, heroY - 52);
             AddWidget(weaponWidget);
+            _weaponWidgets[player.Index] = (weapon.Id, weaponWidget);
         }
 
         for (var i = 0; i < player.Secrets.Count; i++)
@@ -217,15 +220,20 @@ public partial class MatchScreen
 
         var crystals = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         crystals.AddThemeConstantOverride("separation", 4);
+        var panels = new List<Panel>();
+        _crystalPanels[player.Index] = panels;
         for (var i = 0; i < 10; i++)
         {
             var color = i < player.Mana ? Palette.Mana
                 : i < player.MaxMana - player.LockedMana ? new Color("23324a")
                 : i < player.MaxMana ? new Color("6b2a2a")
                 : new Color(0, 0, 0, 0.25f);
-            var crystal = new Panel { CustomMinimumSize = new Vector2(20, 20), MouseFilter = MouseFilterEnum.Ignore };
+            var crystal = new Panel { CustomMinimumSize = new Vector2(20, 20), MouseFilter = MouseFilterEnum.Ignore, PivotOffset = new Vector2(10, 10) };
             crystal.AddThemeStyleboxOverride("panel", Palette.Box(color, Colors.Black, 1, 5));
+            if (i >= player.MaxMana - player.LockedMana && i < player.MaxMana)
+                crystal.AddChild(Palette.Placed("✖", 13, Vector2.Zero, new Vector2(20, 20), new Color("ff9a8a"), Palette.Bold, 2));
             crystals.AddChild(crystal);
+            panels.Add(crystal);
         }
 
         box.AddChild(crystals);
@@ -357,7 +365,23 @@ public partial class MatchScreen
                           && !view.Me.HeroPower.Usable
                           && (!view.Me.Hero.CanAttack || view.Me.Hero.AttackTargets.Count == 0)
                           && view.Me.Board.All(m => !m.CanAttack || m.AttackTargets.Count == 0);
-        _endTurn.Modulate = nothingLeft ? new Color(0.7f, 1.4f, 0.7f) : Colors.White;
+        // Nothing left to do: the button glows green and gently pulses.
+        if (nothingLeft && _endTurnPulse is null)
+        {
+            _endTurn.PivotOffset = _endTurn.Size / 2;
+            _endTurnPulse = _endTurn.CreateTween().SetLoops();
+            _endTurnPulse.TweenProperty(_endTurn, "modulate", new Color(0.7f, 1.5f, 0.7f), 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.Parallel().TweenProperty(_endTurn, "scale", Vector2.One * 1.05f, 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.TweenProperty(_endTurn, "modulate", new Color(0.6f, 1.15f, 0.6f), 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.Parallel().TweenProperty(_endTurn, "scale", Vector2.One, 0.6).SetTrans(Tween.TransitionType.Sine);
+        }
+        else if (!nothingLeft && _endTurnPulse is not null)
+        {
+            _endTurnPulse.Kill();
+            _endTurnPulse = null;
+            _endTurn.Modulate = Colors.White;
+            _endTurn.Scale = Vector2.One;
+        }
 
         _hint.Text = _crash is not null ? "Движок упал — подробности в журнале."
             : view.Phase == GamePhase.Over ? ""
@@ -385,12 +409,52 @@ public partial class MatchScreen
         if (widget.Preview?.Invoke() is not { } preview)
             return;
 
+        // The card in the preview leans towards the mouse (see UpdateTilt).
+        if (FindCard(preview) is { } face)
+        {
+            var tilt = TiltView.Wrap(face);
+            if (face == preview)
+                preview = tilt;
+            _tilt = (tilt, widget);
+        }
+
         var center = widget.GetGlobalRect().GetCenter();
         var x = center.X < CenterX ? center.X + widget.Size.X / 2 + 30 : center.X - widget.Size.X / 2 - 30 - preview.Size.X;
         x = Math.Clamp(x, 10, 1910 - preview.Size.X);
         var y = Math.Clamp(center.Y - preview.Size.Y / 2, 10, 1070 - preview.Size.Y);
         preview.Position = new Vector2(x, y);
         _previewLayer.AddChild(preview);
+    }
+
+    private (TiltView View, Widget Source)? _tilt;
+    private Tween? _endTurnPulse;
+
+    private static CardFace? FindCard(Node node)
+    {
+        if (node is CardFace face)
+            return face;
+        foreach (var child in node.GetChildren())
+        {
+            if (FindCard(child) is { } found)
+                return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>The previewed card leans the way the mouse is on the thing it previews.</summary>
+    private void UpdateTilt()
+    {
+        if (_tilt is not { } tilt || !IsInstanceValid(tilt.View) || !IsInstanceValid(tilt.Source))
+        {
+            _tilt = null;
+            return;
+        }
+
+        var rect = tilt.Source.GetGlobalRect();
+        var mouse = GetGlobalMousePosition();
+        var lean = (mouse - rect.GetCenter()) / (rect.Size / 2);
+        tilt.View.Lean(lean);
     }
 
     #endregion

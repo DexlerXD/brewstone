@@ -145,6 +145,7 @@ public partial class MatchScreen : Control
             Enqueue(update);
         changed |= PumpQueue();
         UpdateAim(delta);
+        UpdateTilt();
 
         if (changed)
             Render();
