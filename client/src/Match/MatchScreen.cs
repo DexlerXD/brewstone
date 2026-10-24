@@ -144,6 +144,7 @@ public partial class MatchScreen : Control
         while (_connection.TryGetUpdate(out var update))
             Enqueue(update);
         changed |= PumpQueue();
+        UpdateAim(delta);
 
         if (changed)
             Render();

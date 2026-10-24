@@ -206,8 +206,13 @@ public partial class MatchScreen
         try
         {
             var events = update.Events;
+            _stats = update.Stats;
+            _statsApplied = -1;
             for (var i = 0; i < events.Count && epoch == _animationEpoch; i++)
             {
+                // The table catches up with everything before this event.
+                ApplyStatsUpTo(i - 1);
+                _eventIndex = i;
                 switch (events[i])
                 {
                     case CardPlayed played:
@@ -325,6 +330,7 @@ public partial class MatchScreen
                                    or DivineShieldLost or WeaponDurabilityLost or EffectTriggered)
                             group.Add(events[i++]);
                         i--;
+                        ApplyStatsUpTo(i); // health drops together with the numbers
                         await HitStep(group, views);
                         break;
                     }
@@ -606,6 +612,38 @@ public partial class MatchScreen
         await Wait(0.9 + shuffled.Count * 0.1);
     }
 
+    /// <summary>The stats changes of the update being played, by event (see <see cref="EventsUpdate.Stats"/>).</summary>
+    private IReadOnlyList<BoardStats?> _stats = Array.Empty<BoardStats?>();
+
+    private int _statsApplied = -1;
+    private int _eventIndex;
+
+    /// <summary>Shows the stats as they were after the event at <paramref name="index"/> (and all before it).</summary>
+    private void ApplyStatsUpTo(int index)
+    {
+        for (var k = _statsApplied + 1; k <= index && k < _stats.Count; k++)
+        {
+            if (_stats[k] is not { } changed)
+                continue;
+            foreach (var stats in changed.Characters)
+            {
+                if (!_characterWidgets.TryGetValue(stats.Id, out var widget) || !IsInstanceValid(widget))
+                    continue;
+                switch (widget)
+                {
+                    case MinionWidget minion:
+                        minion.Restat(stats with { Health = Math.Max(0, stats.Health) });
+                        break;
+                    case HeroWidget hero:
+                        hero.Restat(stats);
+                        break;
+                }
+            }
+        }
+
+        _statsApplied = Math.Max(_statsApplied, Math.Min(index, _stats.Count - 1));
+    }
+
     /// <summary>Battlecry targets of minions being played, by minion id.</summary>
     private readonly Dictionary<int, (int Target, CardDefinition Card)> _battlecries = new();
 
@@ -670,6 +708,7 @@ public partial class MatchScreen
         _dynamic.AddChild(widget);
         _characterWidgets[summoned.MinionId] = widget;
         _origin = place + MinionWidget.TokenSize / 2; // its Battlecry gives cards from here
+        ApplyStatsUpTo(_eventIndex); // as it is when it arrives (before its Battlecry's buffs)
 
         if (_handWidgets.TryGetValue(summoned.MinionId, out var card) && card.Visible)
         {

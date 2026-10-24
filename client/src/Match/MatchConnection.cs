@@ -18,6 +18,14 @@ public interface IMatchConnection : IDisposable
 
     /// <summary>A card's name, if the connection knows it (the server tells names along with events).</summary>
     string? CardName(string id);
+
+    /// <summary>Tells the other player where we're aiming (network games only).</summary>
+    void SendAim(AimInfo? aim)
+    {
+    }
+
+    /// <summary>The other player's targeting arrow (network games only).</summary>
+    AimInfo? OpponentAim => null;
 }
 
 /// <summary>A game run by a <see cref="GameSession"/> on this computer (hotseat, against a bot).</summary>
@@ -80,6 +88,10 @@ public sealed class NetworkMatch : IMatchConnection
     }
 
     public void Send(Command command) => Client.Send(command);
+
+    public void SendAim(AimInfo? aim) => Client.SendAim(aim);
+
+    public AimInfo? OpponentAim => Client.OpponentAim;
 
     public bool CanReveal => false;
 

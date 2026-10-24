@@ -13,6 +13,7 @@ namespace BrewStone.Client.Dev;
 ///   --mode bot|hotseat|bots bots = both players are bots
 ///   --seed N
 ///   --click "T:X,Y;..."     left clicks at seconds T on window position X,Y ("rT:X,Y" = right click)
+///   --move "T:X,Y;..."      moves the mouse at seconds T (hover, aiming arrows)
 ///   --type "T:text;..."     types text at seconds T into the focused field
 ///   --shots "T;T;..."       screenshots at seconds T, saved as PREFIX-01.png, ...
 ///   --shot-prefix PATH      where screenshots go (default user://shot)
@@ -34,7 +35,7 @@ public partial class DevDriver : Node
     /// <summary>Adds the driver to the tree once, if any timed action was asked for.</summary>
     public static void Install(Node anyNode)
     {
-        if (!Has("click") && !Has("type") && !Has("shots") && !Has("quit-after"))
+        if (!Has("click") && !Has("move") && !Has("type") && !Has("shots") && !Has("quit-after"))
             return;
         var root = anyNode.GetTree().Root;
         if (root.HasNode(nameof(DevDriver)))
@@ -54,6 +55,19 @@ public partial class DevDriver : Node
             var xy = parts[1].Split(',');
             var position = new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
             _schedule.Add((time, () => Click(position, right ? MouseButton.Right : MouseButton.Left)));
+        }
+
+        foreach (var move in (Get("move") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = move.Split(':');
+            var time = double.Parse(parts[0], CultureInfo.InvariantCulture);
+            var xy = parts[1].Split(',');
+            var position = new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
+            _schedule.Add((time, () =>
+            {
+                GetViewport().WarpMouse(position);
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = position, GlobalPosition = position });
+            }));
         }
 
         foreach (var typing in (Get("type") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))

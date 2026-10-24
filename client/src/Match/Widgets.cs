@@ -58,6 +58,20 @@ public partial class Widget : Control
         AddChild(_glow);
     }
 
+    /// <summary>Draws the widget again from scratch (its own tweens on position and scale go on).</summary>
+    protected void Rebuild(Action build)
+    {
+        foreach (var child in GetChildren())
+        {
+            RemoveChild(child);
+            child.QueueFree();
+        }
+
+        _glow = null;
+        _glowStyle = null;
+        build();
+    }
+
     public void SetGlow(Color? color)
     {
         if (_glow is null || _glowStyle is null)
@@ -140,11 +154,31 @@ public partial class MinionWidget : Widget
 
     public MinionView Minion { get; private set; } = null!;
 
+    private PlayerView _owner = null!;
+
     public static MinionWidget Create(MinionView minion, PlayerView owner)
     {
-        var widget = new MinionWidget { Minion = minion, Size = TokenSize };
+        var widget = new MinionWidget { Minion = minion, Size = TokenSize, _owner = owner };
         widget.Build(owner);
         return widget;
+    }
+
+    /// <summary>Shows the stats it has at this point of an animation (health dropping on the hit).</summary>
+    public void Restat(CharacterStats stats)
+    {
+        var keywords = stats.DivineShield ? Minion.Keywords | Keyword.DivineShield : Minion.Keywords & ~Keyword.DivineShield;
+        var updated = Minion with
+        {
+            Attack = stats.Attack,
+            Health = stats.Health,
+            MaxHealth = stats.MaxHealth,
+            Keywords = keywords,
+            Frozen = stats.Frozen,
+        };
+        if (updated == Minion)
+            return;
+        Minion = updated;
+        Rebuild(() => Build(_owner));
     }
 
     private void Build(PlayerView owner)
@@ -236,11 +270,29 @@ public partial class HeroWidget : Widget
 
     public HeroView Hero { get; private set; } = null!;
 
+    private PlayerView _owner = null!;
+
     public static HeroWidget Create(HeroView hero, PlayerView owner)
     {
-        var widget = new HeroWidget { Hero = hero, Size = PortraitSize };
+        var widget = new HeroWidget { Hero = hero, Size = PortraitSize, _owner = owner };
         widget.Build(owner);
         return widget;
+    }
+
+    public void Restat(CharacterStats stats)
+    {
+        var updated = Hero with
+        {
+            Attack = stats.Attack,
+            Health = stats.Health,
+            MaxHealth = stats.MaxHealth,
+            Armor = stats.Armor,
+            Frozen = stats.Frozen,
+        };
+        if (updated == Hero)
+            return;
+        Hero = updated;
+        Rebuild(() => Build(_owner));
     }
 
     private void Build(PlayerView owner)

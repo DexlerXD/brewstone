@@ -47,7 +47,7 @@ public static class Visibility
         }).ToList();
 
         var names = update.Names.Where(n => !Hidden(n.Key)).ToDictionary(n => n.Key, n => n.Value);
-        return new EventsUpdate(events, names) { Views = update.Views };
+        return new EventsUpdate(events, names) { Views = update.Views, Stats = update.Stats };
     }
 
     private static Prompt HideFrom(Prompt prompt, int player) => prompt.Player == player ? prompt : Hide(prompt);

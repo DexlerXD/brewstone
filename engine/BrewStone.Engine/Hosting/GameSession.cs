@@ -36,6 +36,8 @@ public sealed class GameSession : IDisposable
     private readonly BlockingCollection<Command> _commands = new();
     private readonly ConcurrentQueue<SessionUpdate> _updates = new();
     private readonly List<GameEvent> _pending = new();
+    private readonly List<BoardStats?> _pendingStats = new();
+    private readonly Dictionary<int, CharacterStats> _lastStats = new();
     private readonly Dictionary<int, string> _names = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly SessionOptions _options;
@@ -308,6 +310,7 @@ public sealed class GameSession : IDisposable
     private void OnEvent(GameEvent gameEvent)
     {
         _pending.Add(gameEvent);
+        _pendingStats.Add(TakeStats());
 
         var properties = IdProperties.GetOrAdd(gameEvent.GetType(), type => type
             .GetProperties()
@@ -333,10 +336,36 @@ public sealed class GameSession : IDisposable
     private void PublishEvents()
     {
         var events = _pending.ToList();
+        var stats = _pendingStats.ToList();
+        TakeStats(); // the views below are the new starting point for the next update's changes
         var names = new Dictionary<int, string>(_names);
         _pending.Clear();
+        _pendingStats.Clear();
         _names.Clear();
-        Queue(new EventsUpdate(events, names) { Views = BuildViews(), HiddenFrom = HiddenCards() });
+        Queue(new EventsUpdate(events, names) { Views = BuildViews(), HiddenFrom = HiddenCards(), Stats = stats });
+    }
+
+    /// <summary>The characters whose stats changed since the last event (null: none did).</summary>
+    private BoardStats? TakeStats()
+    {
+        List<CharacterStats>? changed = null;
+        foreach (var character in Game.AllCharacters)
+        {
+            var now = new CharacterStats(
+                character.Id,
+                character.Attack,
+                character.Health,
+                character.MaxHealth,
+                character is Hero hero ? hero.Armor : 0,
+                character is Minion minion && minion.HasKeyword(Cards.Keyword.DivineShield),
+                character.IsFrozen);
+            if (_lastStats.TryGetValue(character.Id, out var before) && before == now)
+                continue;
+            _lastStats[character.Id] = now;
+            (changed ??= new List<CharacterStats>()).Add(now);
+        }
+
+        return changed is null ? null : new BoardStats(changed);
     }
 
     /// <summary>For each player: the ids of the cards in the other player's hand, deck and secrets.</summary>

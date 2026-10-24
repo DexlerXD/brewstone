@@ -17,7 +17,7 @@ namespace BrewStone.Net;
 public abstract record NetMessage
 {
     /// <summary>Bumped whenever messages change in a way older builds can't read.</summary>
-    public const int ProtocolVersion = 1;
+    public const int ProtocolVersion = 2;
 }
 
 // Client → server
@@ -34,6 +34,9 @@ public sealed record SendCommand(Command Command) : NetMessage;
 
 /// <summary>Start a new game with the same decks once both players asked.</summary>
 public sealed record AskRematch : NetMessage;
+
+/// <summary>Where the player is aiming right now (null: stopped); the other player sees the arrow.</summary>
+public sealed record Aim(AimInfo? Info) : NetMessage;
 
 // Server → client
 
@@ -76,5 +79,26 @@ public sealed record MatchUpdate(SessionUpdate Update, IReadOnlyDictionary<strin
 /// <summary>Something to tell the player ("the opponent disconnected").</summary>
 public sealed record Notice(string Text) : NetMessage;
 
+/// <summary>The other player's targeting arrow (null: they stopped aiming).</summary>
+public sealed record OpponentAim(AimInfo? Info) : NetMessage;
+
 /// <summary>The server won't take this connection; it closes right after.</summary>
 public sealed record Refused(string Reason) : NetMessage;
+
+/// <summary>What a targeting arrow starts from.</summary>
+public enum AimSource
+{
+    /// <summary>A minion or hero attacking: <see cref="AimInfo.SourceId"/> is the character.</summary>
+    Character,
+
+    /// <summary>A card being played: <see cref="AimInfo.SourceId"/> is the card in hand.</summary>
+    HandCard,
+
+    /// <summary>The Hero Power.</summary>
+    HeroPower,
+}
+
+/// <param name="TargetId">The character under the mouse, if any (the arrow snaps to it).</param>
+/// <param name="X">The mouse on the aiming player's table (1920×1080), when not over a character.</param>
+/// <param name="Valid">Whether <paramref name="TargetId"/> is a target that can be chosen.</param>
+public sealed record AimInfo(AimSource Source, int SourceId, int? TargetId, float X, float Y, bool Valid);

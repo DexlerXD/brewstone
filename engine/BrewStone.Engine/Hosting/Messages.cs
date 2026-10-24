@@ -76,7 +76,20 @@ public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDict
     /// </summary>
     [JsonIgnore]
     public IReadOnlyList<IReadOnlySet<int>> HiddenFrom { get; init; } = Array.Empty<IReadOnlySet<int>>();
+
+    /// <summary>
+    /// The table as it goes: for each event (same index), the characters whose stats changed by
+    /// then, or null if none did. Lets the client show health dropping on the hit and buffs as
+    /// they come, instead of only the final <see cref="SessionUpdate.Views"/>.
+    /// </summary>
+    public IReadOnlyList<BoardStats?> Stats { get; init; } = Array.Empty<BoardStats?>();
 }
+
+/// <summary>A character's visible stats at one moment (all public: the board is open).</summary>
+public sealed record CharacterStats(int Id, int Attack, int Health, int MaxHealth, int Armor, bool DivineShield, bool Frozen);
+
+/// <summary>The characters whose stats changed at one event.</summary>
+public sealed record BoardStats(IReadOnlyList<CharacterStats> Characters);
 
 /// <summary>The game waits for a player's decision.</summary>
 public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate

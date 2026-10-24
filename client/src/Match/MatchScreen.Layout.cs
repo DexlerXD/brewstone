@@ -91,6 +91,11 @@ public partial class MatchScreen
         _banner.Modulate = Colors.Transparent;
         _floats.AddChild(_banner);
 
+        _theirArrow = new AimArrow { Visible = false };
+        AddChild(_theirArrow);
+        _myArrow = new AimArrow { Visible = false };
+        AddChild(_myArrow);
+
         _previewLayer = new Control { Size = new Vector2(1920, 1080), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_previewLayer);
 

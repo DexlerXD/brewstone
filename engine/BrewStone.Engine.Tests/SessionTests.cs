@@ -360,6 +360,28 @@ public class VisibilityTests
     }
 
     [Fact]
+    public void Updates_carry_the_stats_as_they_change()
+    {
+        using var session = Started();
+        session.Send(new DebugCommand(DebugAction.Summon, TestCards.Brute.Id, TargetPlayer: 1) { Player = 0 });
+        var summoned = Next<EventsUpdate>(session);
+        var brute = summoned.Views[0].Opponent.Board.Single();
+        Assert.Equal(summoned.Events.Count, summoned.Stats.Count);
+
+        session.Send(new DebugCommand(DebugAction.AddToHand, TestCards.Blaze.Id) { Player = 0 });
+        var added = Next<EventsUpdate>(session).Views[0].Me.Hand.Last();
+        session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        Next<EventsUpdate>(session);
+        session.Send(new PlayCardCommand(added.Id, brute.Id, null, null) { Player = 0 });
+        var played = Next<EventsUpdate>(session);
+
+        // At the damage event the 4/5 is at -1 health, before it dies.
+        var hit = played.Events.ToList().FindIndex(e => e is DamageDealt d && d.TargetId == brute.Id);
+        var atHit = played.Stats[hit]!.Characters.Single(c => c.Id == brute.Id);
+        Assert.Equal(-1, atHit.Health);
+    }
+
+    [Fact]
     public void A_secret_cast_by_an_effect_stays_hidden_from_the_other_player()
     {
         using var session = Started();
