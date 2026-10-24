@@ -632,7 +632,7 @@ public sealed partial class Game
     internal void RevealSecret(Card secret)
     {
         secret.Owner.Secrets.Remove(secret);
-        Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id));
+        Raise(new SecretRevealed(secret.Owner.Index, secret.Id, secret.Definition.Id) { CreatedBy = secret.CreatedBy });
         Fire(TriggerEvent.SecretRevealed, secret);
     }
 

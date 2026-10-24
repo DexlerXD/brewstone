@@ -53,7 +53,7 @@ public sealed partial class Game
         player.Overload += definition.Overload;
         player.OverloadedThisGame += definition.Overload;
         card.CastOn = target;
-        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id));
+        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id) { CreatedBy = card.CreatedBy });
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
         Minion? placed = null;

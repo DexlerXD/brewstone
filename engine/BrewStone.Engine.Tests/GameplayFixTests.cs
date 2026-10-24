@@ -107,5 +107,9 @@ public class GameplayFixTests
         Assert.All(game.P1().Hand.Where(c => c != sheep), c => Assert.Null(c.CreatedBy));
         var view = Hosting.GameView.Build(game, 0, false).Me.Hand.Single(c => c.Id == sheep.Id);
         Assert.Equal("T_GIVER", view.CreatedBy!.Id);
+
+        game.P1().SetMana(10);
+        game.PlayCard(sheep.Id, null, null).AssertOk();
+        Assert.Contains(game.Log, e => e is CardPlayed { CardDefinitionId: "T_SHEEP", CreatedBy: "T_GIVER" });
     }
 }

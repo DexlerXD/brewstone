@@ -162,7 +162,7 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or MinionSummoned or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -254,6 +254,34 @@ public partial class MatchScreen
                     case CardBurned burned:
                         await BurnStep(burned.PlayerIndex, burned.CardDefinitionId, null);
                         break;
+                    case CardDiscarded:
+                    {
+                        var discarded = new List<CardDiscarded>();
+                        while (i < events.Count && events[i] is CardDiscarded or EffectTriggered)
+                        {
+                            if (events[i] is CardDiscarded d)
+                                discarded.Add(d);
+                            i++;
+                        }
+
+                        i--;
+                        await DiscardStep(discarded);
+                        break;
+                    }
+                    case CardBuffedInHand:
+                    {
+                        var buffed = new List<CardBuffedInHand>();
+                        while (i < events.Count && events[i] is CardBuffedInHand or EffectTriggered)
+                        {
+                            if (events[i] is CardBuffedInHand b)
+                                buffed.Add(b);
+                            i++;
+                        }
+
+                        i--;
+                        await HandBuffStep(buffed);
+                        break;
+                    }
                     case CardDestroyed destroyed:
                         await BurnStep(destroyed.PlayerIndex, destroyed.CardDefinitionId,
                             destroyed.FromHand && _handWidgets.TryGetValue(destroyed.CardId, out var inHand) ? inHand : null);
@@ -274,7 +302,7 @@ public partial class MatchScreen
                     }
                     case SecretRevealed secret:
                         ShowBanner($"Секрет: {CardName(secret.CardDefinitionId)}!");
-                        await ShowCardStep(secret.CardDefinitionId, 0.9);
+                        await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy);
                         break;
                     case SpellCountered countered:
                         ShowBanner($"{CardName(countered.CardDefinitionId)} отменено!");
@@ -369,6 +397,7 @@ public partial class MatchScreen
                 return;
 
             // Our own spell (weapon, hero): it flies from the hand to the middle.
+            AddCreator(fromHand, fromHand.Size, played.CreatedBy);
             fromHand.ZIndex = 20;
             fromHand.PivotOffset = fromHand.Size / 2;
             var target = new Vector2(CenterX - 300, MiddleY - 40) - fromHand.Size / 2;
@@ -391,7 +420,7 @@ public partial class MatchScreen
         var start = fromHand is not null ? fromHand.GetGlobalRect().Position : new Vector2(CenterX, 0);
         if (fromHand is not null)
             fromHand.Visible = false;
-        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3));
+        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3), played.CreatedBy);
         _origin = BigCardCenter;
         await Wait(shown - 0.3);
         if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
@@ -447,6 +476,97 @@ public partial class MatchScreen
         tween.Parallel().TweenProperty(face, "scale", Vector2.One * 0.6f, 0.45).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
         tween.TweenCallback(Callable.From(face.QueueFree));
         await Wait(0.9);
+    }
+
+    /// <summary>Discarded cards (Doomguard, Soulfire): they leave the hand face up and burn away in violet.</summary>
+    private async Task DiscardStep(List<CardDiscarded> discarded)
+    {
+        if (!AnimationsOn || discarded.Count == 0)
+            return;
+
+        const float scale = 0.9f;
+        var size = CardFace.BaseSize * scale;
+        for (var n = 0; n < discarded.Count; n++)
+        {
+            var card = discarded[n];
+            var definition = Definition(card.CardDefinitionId);
+            Control face = definition is not null ? CardFace.Create(CardInfo.From(definition), scale) : CardFace.Back(scale);
+            face.Size = size;
+            face.PivotOffset = size / 2;
+            var start = _handWidgets.TryGetValue(card.CardId, out var inHand) ? inHand.GetGlobalRect().Position : DeckPoint(card.PlayerIndex) - size / 2;
+            if (inHand is not null)
+                inHand.Visible = false;
+            var mine = card.PlayerIndex == _viewer;
+            // On the left, out of the way of the board.
+            var shown = new Vector2(120 + n * (size.X + 16), mine ? MiddleY + 30 : MiddleY - 30 - size.Y);
+            face.Position = start;
+            face.Scale = Vector2.One * 0.6f;
+            _floats.AddChild(face);
+
+            var tween = Animate(face);
+            tween.TweenProperty(face, "position", shown, 0.28).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+            tween.Parallel().TweenProperty(face, "scale", Vector2.One, 0.28);
+            tween.TweenInterval(0.45);
+            var center = shown + size / 2;
+            tween.TweenCallback(Callable.From(() => Burst(center, new Color(0.7f, 0.35f, 1f), 36, 1f)));
+            tween.TweenProperty(face, "modulate", new Color(0.6f, 0.2f, 1f, 0), 0.45);
+            tween.Parallel().TweenProperty(face, "scale", Vector2.One * 0.6f, 0.45).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tween.TweenCallback(Callable.From(face.QueueFree));
+        }
+
+        await Wait(1.0);
+    }
+
+    /// <summary>Buffs to cards in hand: a spark from whatever gives it to each card, which flashes.</summary>
+    private async Task HandBuffStep(List<CardBuffedInHand> buffed)
+    {
+        if (!AnimationsOn || buffed.Count == 0)
+            return;
+
+        var from = _origin ?? new Vector2(CenterX, MiddleY);
+        var any = false;
+        foreach (var buff in buffed)
+        {
+            if (!_handWidgets.TryGetValue(buff.CardId, out var card) || !card.Visible)
+                continue;
+
+            any = true;
+            var to = card.GetGlobalRect().GetCenter();
+            var orb = Palette.Decor(Vector2.Zero, new Vector2(28, 28), Palette.WithShadow(Palette.Box(Palette.Selected, Colors.White, 2, 14), 12, 0, 0.9f));
+            orb.Position = from - orb.Size / 2;
+            _floats.AddChild(orb);
+            var label = buff.Attack != 0 || buff.Health != 0 ? $"{Signed(buff.Attack)}/{Signed(buff.Health)}" : "";
+            var tween = Animate(orb);
+            tween.TweenProperty(orb, "position", to - orb.Size / 2, 0.3).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.In);
+            tween.TweenCallback(Callable.From(() =>
+            {
+                orb.QueueFree();
+                if (!IsInstanceValid(card))
+                    return;
+                Flash(card, new Color(1, 0.9f, 0.3f, 0.55f));
+                Burst(to, Palette.Selected, 14, 0.6f);
+                if (label.Length > 0)
+                    Pop(buff.CardId, label, Palette.Selected, card);
+            }));
+        }
+
+        if (any)
+            await Wait(0.75);
+    }
+
+    /// <summary>A number over a card in hand.</summary>
+    private void Pop(int id, string text, Color color, Control card)
+    {
+        var label = Palette.MakeLabel(text, 30, color, Palette.Bold, HorizontalAlignment.Center, outline: 7);
+        label.Size = new Vector2(200, 46);
+        label.Position = card.GetGlobalRect().GetCenter() - label.Size / 2 - new Vector2(0, 40);
+        _floats.AddChild(label);
+        var tween = Animate(label);
+        tween.TweenInterval(0.3);
+        tween.TweenProperty(label, "position:y", label.Position.Y - 40, 0.5);
+        tween.Parallel().TweenProperty(label, "modulate:a", 0.0, 0.45);
+        tween.TweenCallback(Callable.From(label.QueueFree));
+        _ = id;
     }
 
     /// <summary>Cards shuffled into a deck (Jade Idol, Scroll of Wonder): they appear and fly into it.</summary>
@@ -733,7 +853,7 @@ public partial class MatchScreen
 
     /// <summary>A card shown big on the left side (played by the other player, cast by an effect, a Secret).</summary>
     /// <returns>How long to wait before going on.</returns>
-    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold)
+    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold, string? createdBy = null)
     {
         const float scale = 1.25f;
         HideBigCard();
@@ -742,6 +862,7 @@ public partial class MatchScreen
             : CardFace.Back(scale);
         var size = CardFace.BaseSize * scale;
         face.Size = size;
+        AddCreator(face, size, createdBy);
         face.PivotOffset = size / 2;
         face.Position = from;
         face.Scale = Vector2.One * 0.4f;
@@ -773,10 +894,21 @@ public partial class MatchScreen
         tween.TweenCallback(Callable.From(old.QueueFree));
     }
 
-    private async Task ShowCardStep(string definitionId, double hold)
+    /// <summary>"Создано: …" under a card being played or revealed that didn't come from the deck.</summary>
+    private void AddCreator(Control card, Vector2 size, string? createdBy)
+    {
+        if (Definition(createdBy ?? "") is not { } maker)
+            return;
+        var box = Palette.Decor(new Vector2(8, size.Y + 6), new Vector2(size.X - 16, 34),
+            Palette.Box(new Color(0.1f, 0.09f, 0.08f, 0.95f), new Color("8a7a5c"), 2, 8));
+        box.AddChild(Palette.Placed($"Создано: {maker.Name}", 15, Vector2.Zero, box.Size, Palette.Text, Palette.Condensed, 2));
+        card.AddChild(box);
+    }
+
+    private async Task ShowCardStep(string definitionId, double hold, string? createdBy = null)
     {
         var definition = definitionId.Length > 0 && _config.Cards?.TryGet(definitionId, out var card) == true ? card : null;
-        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold));
+        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold, createdBy));
     }
 
     private async Task AttackStep(AttackDeclared attack)

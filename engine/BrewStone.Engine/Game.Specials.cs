@@ -166,7 +166,7 @@ public sealed partial class Game
         if (Phase != GamePhase.Playing || spell.Type != CardType.Spell)
             return;
 
-        card ??= Register(new Card(NextId(), spell, player));
+        card ??= Register(new Card(NextId(), spell, player) { CreatedBy = CurrentEffectCardId() });
 
         var played = spell;
         var options = GetOptions(spell);

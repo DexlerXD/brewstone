@@ -50,7 +50,11 @@ public sealed record FatigueDamage(int PlayerIndex, int Amount) : GameEvent;
 
 public sealed record ManaGained(int PlayerIndex, int Amount) : GameEvent;
 
-public sealed record CardPlayed(int PlayerIndex, int CardId, string CardDefinitionId, int? TargetId) : GameEvent;
+public sealed record CardPlayed(int PlayerIndex, int CardId, string CardDefinitionId, int? TargetId) : GameEvent
+{
+    /// <summary>The card that made the played one, if it didn't come from the deck ("Created by ...").</summary>
+    public string? CreatedBy { get; init; }
+}
 
 public sealed record MinionSummoned(int PlayerIndex, int MinionId, string CardDefinitionId, int Position) : GameEvent;
 
@@ -101,7 +105,10 @@ public sealed record CardTransformedInHand(int PlayerIndex, int OldCardId, int N
 public sealed record SecretPlayed(int PlayerIndex, int CardId) : GameEvent;
 
 /// <summary>A Secret triggered: now everyone sees what it was.</summary>
-public sealed record SecretRevealed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
+public sealed record SecretRevealed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent
+{
+    public string? CreatedBy { get; init; }
+}
 
 public sealed record CardCastWhenDrawn(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
