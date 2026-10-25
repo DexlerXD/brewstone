@@ -38,6 +38,8 @@ public sealed class GameSession : IDisposable
     private readonly List<GameEvent> _pending = new();
     private readonly List<BoardStats?> _pendingStats = new();
     private readonly Dictionary<int, CharacterStats> _lastStats = new();
+    private readonly Dictionary<int, WeaponStats> _lastWeapons = new();
+    private readonly Dictionary<int, HandCardStats> _lastHand = new();
     private readonly Dictionary<int, string> _names = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly SessionOptions _options;
@@ -345,27 +347,66 @@ public sealed class GameSession : IDisposable
         Queue(new EventsUpdate(events, names) { Views = BuildViews(), HiddenFrom = HiddenCards(), Stats = stats });
     }
 
-    /// <summary>The characters whose stats changed since the last event (null: none did).</summary>
+    /// <summary>What changed on the table since the last event (null: nothing did).</summary>
     private BoardStats? TakeStats()
     {
-        List<CharacterStats>? changed = null;
+        List<CharacterStats>? characters = null;
         foreach (var character in Game.AllCharacters)
         {
+            var minion = character as Minion;
             var now = new CharacterStats(
                 character.Id,
                 character.Attack,
                 character.Health,
                 character.MaxHealth,
                 character is Hero hero ? hero.Armor : 0,
-                character is Minion minion && minion.HasKeyword(Cards.Keyword.DivineShield),
-                character.IsFrozen);
+                minion?.HasKeyword(Cards.Keyword.DivineShield) == true,
+                character.IsFrozen)
+            {
+                Keywords = minion?.AllKeywords ?? Cards.Keyword.None,
+                Silenced = minion?.IsSilenced == true,
+                Immune = character.IsImmune,
+                Stealth = character.HasStealth,
+                HasDeathrattle = minion?.Deathrattle.Count > 0,
+                HasTrigger = minion is not null && (minion.Triggers.Count > 0 || minion.Auras.Count > 0),
+            };
             if (_lastStats.TryGetValue(character.Id, out var before) && before == now)
                 continue;
             _lastStats[character.Id] = now;
-            (changed ??= new List<CharacterStats>()).Add(now);
+            (characters ??= new List<CharacterStats>()).Add(now);
         }
 
-        return changed is null ? null : new BoardStats(changed);
+        List<WeaponStats>? weapons = null;
+        foreach (var player in Game.Players)
+        {
+            if (player.Weapon is not { } weapon)
+                continue;
+            var now = new WeaponStats(player.Index, weapon.Id, weapon.Attack, weapon.Durability);
+            if (_lastWeapons.TryGetValue(player.Index, out var before) && before == now)
+                continue;
+            _lastWeapons[player.Index] = now;
+            (weapons ??= new List<WeaponStats>()).Add(now);
+        }
+
+        List<HandCardStats>? hand = null;
+        foreach (var card in Game.Players.SelectMany(p => p.Hand))
+        {
+            var definition = card.Definition;
+            var now = new HandCardStats(card.Id, Game.GetCost(card), definition.Attack + card.BuffAttack,
+                (definition.Type == Cards.CardType.Weapon ? definition.Durability : definition.Health) + card.BuffHealth);
+            if (_lastHand.TryGetValue(card.Id, out var before) && before == now)
+                continue;
+            _lastHand[card.Id] = now;
+            (hand ??= new List<HandCardStats>()).Add(now);
+        }
+
+        return characters is null && weapons is null && hand is null
+            ? null
+            : new BoardStats(characters ?? (IReadOnlyList<CharacterStats>)Array.Empty<CharacterStats>())
+            {
+                Weapons = weapons ?? (IReadOnlyList<WeaponStats>)Array.Empty<WeaponStats>(),
+                Hand = hand ?? (IReadOnlyList<HandCardStats>)Array.Empty<HandCardStats>(),
+            };
     }
 
     /// <summary>For each player: the ids of the cards in the other player's hand, deck and secrets.</summary>

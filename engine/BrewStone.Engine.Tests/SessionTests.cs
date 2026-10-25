@@ -382,6 +382,29 @@ public class VisibilityTests
     }
 
     [Fact]
+    public void Costs_of_the_other_players_hand_arent_sent()
+    {
+        using var session = Started();
+        session.Send(new RefreshCommand { Player = 0 });
+        var views = Next<EventsUpdate>(session).Views;
+        var stats = new BoardStats(Array.Empty<CharacterStats>())
+        {
+            Hand = new[] { new HandCardStats(5, 1, 0, 0), new HandCardStats(77, 2, 0, 0) },
+        };
+        var update = new EventsUpdate(new GameEvent[] { new TurnEnded(0) }, new Dictionary<int, string>())
+        {
+            Views = views,
+            HiddenFrom = new IReadOnlySet<int>[] { new HashSet<int> { 77 }, new HashSet<int> { 5 } },
+            Stats = new[] { stats },
+        };
+
+        var forAlice = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        Assert.Equal(5, Assert.Single(forAlice.Stats[0]!.Hand).Id);
+        var forBob = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.Equal(77, Assert.Single(forBob.Stats[0]!.Hand).Id);
+    }
+
+    [Fact]
     public void A_secret_cast_by_an_effect_stays_hidden_from_the_other_player()
     {
         using var session = Started();

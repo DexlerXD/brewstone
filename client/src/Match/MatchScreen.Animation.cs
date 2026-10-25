@@ -648,6 +648,19 @@ public partial class MatchScreen
                         break;
                 }
             }
+
+            foreach (var weapon in changed.Weapons)
+            {
+                if (_weaponWidgets.TryGetValue(weapon.Player, out var shown) && shown.Id == weapon.Id
+                    && shown.Widget is WeaponWidget widget && IsInstanceValid(widget))
+                    widget.Restat(weapon);
+            }
+
+            foreach (var card in changed.Hand)
+            {
+                if (_handWidgets.TryGetValue(card.Id, out var shown) && shown is HandCardWidget widget && IsInstanceValid(widget))
+                    widget.Restat(card);
+            }
         }
 
         _statsApplied = Math.Max(_statsApplied, Math.Min(index, _stats.Count - 1));

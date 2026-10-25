@@ -85,11 +85,37 @@ public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDict
     public IReadOnlyList<BoardStats?> Stats { get; init; } = Array.Empty<BoardStats?>();
 }
 
-/// <summary>A character's visible stats at one moment (all public: the board is open).</summary>
-public sealed record CharacterStats(int Id, int Attack, int Health, int MaxHealth, int Armor, bool DivineShield, bool Frozen);
+/// <summary>A character's visible state at one moment (all public: the board is open).</summary>
+/// <param name="Keywords">For a minion, all its keywords now (Taunt, Stealth, Poisonous...); for a hero, none.</param>
+public sealed record CharacterStats(int Id, int Attack, int Health, int MaxHealth, int Armor, bool DivineShield, bool Frozen)
+{
+    public Cards.Keyword Keywords { get; init; }
 
-/// <summary>The characters whose stats changed at one event.</summary>
-public sealed record BoardStats(IReadOnlyList<CharacterStats> Characters);
+    public bool Silenced { get; init; }
+
+    public bool Immune { get; init; }
+
+    public bool Stealth { get; init; }
+
+    public bool HasDeathrattle { get; init; }
+
+    public bool HasTrigger { get; init; }
+}
+
+/// <summary>A player's weapon at one moment.</summary>
+public sealed record WeaponStats(int Player, int Id, int Attack, int Durability);
+
+/// <summary>A card in hand at one moment: its cost right now and its stats with buffs from hand.</summary>
+public sealed record HandCardStats(int Id, int Cost, int Attack, int Health);
+
+/// <summary>What changed at one event: characters, weapons, cards in hand.</summary>
+public sealed record BoardStats(IReadOnlyList<CharacterStats> Characters)
+{
+    public IReadOnlyList<WeaponStats> Weapons { get; init; } = Array.Empty<WeaponStats>();
+
+    /// <summary>Cards in hand whose cost or stats changed; only the viewer's own (see <see cref="Visibility"/>).</summary>
+    public IReadOnlyList<HandCardStats> Hand { get; init; } = Array.Empty<HandCardStats>();
+}
 
 /// <summary>The game waits for a player's decision.</summary>
 public sealed record PromptUpdate(Prompt Prompt) : SessionUpdate

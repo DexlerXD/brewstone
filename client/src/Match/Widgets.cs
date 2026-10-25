@@ -91,15 +91,35 @@ public partial class HandCardWidget : Widget
 
     public HandCardView Card { get; private set; } = null!;
 
+    private float _scale;
+    private PlayerView _owner = null!;
+
     public static HandCardWidget Create(HandCardView card, float scale, PlayerView owner)
     {
-        var widget = new HandCardWidget { Card = card, Size = CardFace.BaseSize * scale };
+        var widget = new HandCardWidget { Card = card, Size = CardFace.BaseSize * scale, _scale = scale, _owner = owner };
+        widget.Build();
+        return widget;
+    }
+
+    /// <summary>The card's cost and stats at this point of an animation (a discount, a buff in hand).</summary>
+    public void Restat(HandCardStats stats)
+    {
+        if (Card.Card is null || (Card.Cost == stats.Cost && Card.Attack == stats.Attack && Card.Health == stats.Health))
+            return;
+        Card = Card with { Cost = stats.Cost, Attack = stats.Attack, Health = stats.Health };
+        Rebuild(Build);
+    }
+
+    private void Build()
+    {
+        var card = Card;
+        var (scale, owner) = (_scale, _owner);
         if (card.Card is { } info)
         {
-            widget._face = CardFace.Create(info, scale, card.Cost, card.Attack, card.Health, owner);
-            widget.AddChild(widget._face);
-            AddUpgradeProgress(widget._face, card, scale);
-            widget.Preview = () =>
+            _face = CardFace.Create(info, scale, card.Cost, card.Attack, card.Health, owner);
+            AddChild(_face);
+            AddUpgradeProgress(_face, card, scale);
+            Preview = () =>
             {
                 var preview = CardFace.Create(info, 1.3f, card.Cost, card.Attack, card.Health, owner);
                 AddUpgradeProgress(preview, card, 1.3f);
@@ -108,10 +128,8 @@ public partial class HandCardWidget : Widget
         }
         else
         {
-            widget.AddChild(CardFace.Back(scale));
+            AddChild(CardFace.Back(scale));
         }
-
-        return widget;
     }
 
     public void Highlight(Color? color) => _face?.SetGlow(color);
@@ -166,14 +184,17 @@ public partial class MinionWidget : Widget
     /// <summary>Shows the stats it has at this point of an animation (health dropping on the hit).</summary>
     public void Restat(CharacterStats stats)
     {
-        var keywords = stats.DivineShield ? Minion.Keywords | Keyword.DivineShield : Minion.Keywords & ~Keyword.DivineShield;
         var updated = Minion with
         {
             Attack = stats.Attack,
             Health = stats.Health,
             MaxHealth = stats.MaxHealth,
-            Keywords = keywords,
+            Keywords = stats.Keywords,
             Frozen = stats.Frozen,
+            Silenced = stats.Silenced,
+            Immune = stats.Immune,
+            HasDeathrattle = stats.HasDeathrattle,
+            HasTrigger = stats.HasTrigger,
         };
         if (updated == Minion)
             return;
@@ -288,6 +309,8 @@ public partial class HeroWidget : Widget
             MaxHealth = stats.MaxHealth,
             Armor = stats.Armor,
             Frozen = stats.Frozen,
+            Immune = stats.Immune,
+            Stealth = stats.Stealth,
         };
         if (updated == Hero)
             return;
@@ -372,24 +395,42 @@ public partial class HeroPowerWidget : Widget
 
 public partial class WeaponWidget : Widget
 {
+    private WeaponView _weapon = null!;
+    private PlayerView _owner = null!;
+
     public static WeaponWidget Create(WeaponView weapon, PlayerView owner)
     {
-        var widget = new WeaponWidget { Size = new Vector2(104, 104) };
-        widget.AddChild(Palette.Decor(Vector2.Zero, widget.Size, Palette.Box(new Color("3b3b40"), Colors.Black, 3, 52)));
-        Art.Frame(widget, new Vector2(3, 3), widget.Size - new Vector2(6, 6), 49, weapon.Card.Id);
+        var widget = new WeaponWidget { Size = new Vector2(104, 104), _weapon = weapon, _owner = owner };
+        widget.Build();
+        return widget;
+    }
+
+    /// <summary>Attack and durability at this point of an animation (a swing, a buff).</summary>
+    public void Restat(WeaponStats stats)
+    {
+        if (_weapon.Attack == stats.Attack && _weapon.Durability == stats.Durability)
+            return;
+        _weapon = _weapon with { Attack = stats.Attack, Durability = stats.Durability };
+        Rebuild(Build);
+    }
+
+    private void Build()
+    {
+        var (weapon, owner) = (_weapon, _owner);
+        AddChild(Palette.Decor(Vector2.Zero, Size, Palette.Box(new Color("3b3b40"), Colors.Black, 3, 52)));
+        Art.Frame(this, new Vector2(3, 3), Size - new Vector2(6, 6), 49, weapon.Card.Id);
         var name = Palette.MakeLabel(weapon.Card.Name, 11, Palette.Text, Palette.CondensedBold, HorizontalAlignment.Center, outline: 2);
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         name.Position = new Vector2(8, 16);
         name.Size = new Vector2(88, 50);
-        widget.AddChild(name);
-        widget.AddChild(Palette.Badge(weapon.Attack.ToString(), Palette.AttackColor, new Vector2(20, 84), 38, 20,
+        AddChild(name);
+        AddChild(Palette.Badge(weapon.Attack.ToString(), Palette.AttackColor, new Vector2(20, 84), 38, 20,
             weapon.Attack > weapon.Card.Attack ? Palette.Buffed : null));
-        widget.AddChild(Palette.Badge(weapon.Durability.ToString(), Palette.ArmorColor, new Vector2(84, 84), 38, 20,
+        AddChild(Palette.Badge(weapon.Durability.ToString(), Palette.ArmorColor, new Vector2(84, 84), 38, 20,
             weapon.Durability < weapon.Card.Durability ? Palette.Damaged : weapon.Durability > weapon.Card.Durability ? Palette.Buffed : null));
-        widget.TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
-        widget.Preview = () => EnchantmentPanels.Attach(
+        TooltipText = string.Join(", ", Texts.KeywordNames(weapon.Keywords));
+        Preview = () => EnchantmentPanels.Attach(
             CardFace.Create(weapon.Card, 1.3f, null, weapon.Attack, weapon.Durability, owner), weapon.Enchantments, weapon: true);
-        return widget;
     }
 }
 
