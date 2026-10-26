@@ -146,6 +146,7 @@ public partial class MatchScreen : Control
         changed |= PumpQueue();
         UpdateAim(delta);
         UpdateTilt();
+        UpdateBoardLean();
 
         if (changed)
             Render();
@@ -434,8 +435,9 @@ public partial class MatchScreen : Control
             return;
         }
 
-        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pending is not null)
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && (_pending is not null || _drag is not null))
         {
+            EndDrag();
             CancelAction();
             Render();
             GetViewport().SetInputAsHandled();

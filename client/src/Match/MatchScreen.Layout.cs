@@ -256,14 +256,18 @@ public partial class MatchScreen
     {
         var count = player.Board.Count;
         var spacing = choosingPosition ? 182f : 146f;
-        var width = count * spacing - (spacing - MinionWidget.TokenSize.X);
+        // A minion card dragged over our board opens a gap where it would go.
+        var gap = player.Index == _viewer && !choosingPosition ? _dragSlot : null;
+        var slots = count + (gap is null ? 0 : 1);
+        var width = slots * spacing - (spacing - MinionWidget.TokenSize.X);
         var left = CenterX - width / 2;
 
         for (var i = 0; i < count; i++)
         {
             var minion = player.Board[i];
             var widget = MinionWidget.Create(minion, player);
-            widget.Position = new Vector2(left + i * spacing, centerY - MinionWidget.TokenSize.Y / 2);
+            var slot = gap is { } g && i >= g ? i + 1 : i;
+            widget.Position = new Vector2(left + slot * spacing, centerY - MinionWidget.TokenSize.Y / 2);
             widget.Clicked += button => OnCharacterClicked(minion, button);
             widget.SetGlow(CharacterGlow(minion));
             AddWidget(widget);
@@ -323,6 +327,9 @@ public partial class MatchScreen
             var widget = HandCardWidget.Create(card, HandScale, me);
             widget.Position = new Vector2(left + i * spacing, 1080 - size.Y - 8);
             widget.Clicked += button => OnHandCardClicked(card, button);
+            widget.DragPressed += () => OnHandCardPressed(card);
+            if (_drag is { Ghost: not null } dragged && dragged.Card.Id == card.Id)
+                widget.Visible = false; // it's under the mouse
             widget.Highlight(_pending is { Kind: ActionKind.PlayCard } pending && pending.SourceId == card.Id ? Palette.Selected
                 : CanAct && _mode == Mode.Idle && card.Playable ? Palette.Ready : null);
             if (_pending is { Kind: ActionKind.PlayCard } p && p.SourceId == card.Id)

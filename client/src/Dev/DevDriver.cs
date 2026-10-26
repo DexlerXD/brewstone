@@ -14,6 +14,7 @@ namespace BrewStone.Client.Dev;
 ///   --seed N
 ///   --click "T:X,Y;..."     left clicks at seconds T on window position X,Y ("rT:X,Y" = right click)
 ///   --move "T:X,Y;..."      moves the mouse at seconds T (hover, aiming arrows)
+///   --drag "T:X,Y>X,Y;..."  presses at seconds T, drags over half a second, releases
 ///   --type "T:text;..."     types text at seconds T into the focused field
 ///   --shots "T;T;..."       screenshots at seconds T, saved as PREFIX-01.png, ...
 ///   --shot-prefix PATH      where screenshots go (default user://shot)
@@ -35,7 +36,7 @@ public partial class DevDriver : Node
     /// <summary>Adds the driver to the tree once, if any timed action was asked for.</summary>
     public static void Install(Node anyNode)
     {
-        if (!Has("click") && !Has("move") && !Has("type") && !Has("shots") && !Has("quit-after"))
+        if (!Has("click") && !Has("move") && !Has("drag") && !Has("type") && !Has("shots") && !Has("quit-after"))
             return;
         var root = anyNode.GetTree().Root;
         if (root.HasNode(nameof(DevDriver)))
@@ -70,6 +71,22 @@ public partial class DevDriver : Node
             }));
         }
 
+        foreach (var drag in (Get("drag") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var colon = drag.IndexOf(':');
+            var time = double.Parse(drag[..colon], CultureInfo.InvariantCulture);
+            var ends = drag[(colon + 1)..].Split('>').Select(Point).ToArray();
+            var (from, to) = (ends[0], ends[1]);
+            _schedule.Add((time, () => Mouse(from, MouseButton.Left, pressed: true)));
+            for (var step = 1; step <= 10; step++)
+            {
+                var at = from.Lerp(to, step / 10f);
+                _schedule.Add((time + step * 0.05, () => Move(at, MouseButton.Left)));
+            }
+
+            _schedule.Add((time + 0.6, () => Mouse(to, MouseButton.Left, pressed: false)));
+        }
+
         foreach (var typing in (Get("type") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var colon = typing.IndexOf(':');
@@ -101,6 +118,36 @@ public partial class DevDriver : Node
             _schedule.RemoveAt(0);
             action();
         }
+    }
+
+    private static Vector2 Point(string xy)
+    {
+        var parts = xy.Split(',');
+        return new Vector2(float.Parse(parts[0], CultureInfo.InvariantCulture), float.Parse(parts[1], CultureInfo.InvariantCulture));
+    }
+
+    private void Move(Vector2 position, MouseButton held)
+    {
+        GetViewport().WarpMouse(position);
+        Input.ParseInputEvent(new InputEventMouseMotion
+        {
+            Position = position,
+            GlobalPosition = position,
+            ButtonMask = held == MouseButton.Left ? MouseButtonMask.Left : 0,
+        });
+    }
+
+    private void Mouse(Vector2 position, MouseButton button, bool pressed)
+    {
+        GetViewport().WarpMouse(position);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = position, GlobalPosition = position });
+        Input.ParseInputEvent(new InputEventMouseButton
+        {
+            Position = position,
+            GlobalPosition = position,
+            ButtonIndex = button,
+            Pressed = pressed,
+        });
     }
 
     private void Click(Vector2 position, MouseButton button)

@@ -39,13 +39,22 @@ public partial class Widget : Control
         GuiInput += OnGuiInput;
     }
 
+    /// <summary>
+    /// A left press on a widget that can be dragged (a card in hand). Instead of <see cref="Clicked"/>:
+    /// the screen decides on release whether it was a click or a drag.
+    /// </summary>
+    public event Action? DragPressed;
+
     private void OnGuiInput(InputEvent input)
     {
         if (input is InputEventMouseButton { Pressed: true } button
             && button.ButtonIndex is MouseButton.Left or MouseButton.Right)
         {
             AcceptEvent();
-            Clicked?.Invoke(button.ButtonIndex);
+            if (button.ButtonIndex == MouseButton.Left && DragPressed is not null)
+                DragPressed.Invoke();
+            else
+                Clicked?.Invoke(button.ButtonIndex);
         }
     }
 
