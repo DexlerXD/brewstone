@@ -54,6 +54,9 @@ public sealed record CardPlayed(int PlayerIndex, int CardId, string CardDefiniti
 {
     /// <summary>The card that made the played one, if it didn't come from the deck ("Created by ...").</summary>
     public string? CreatedBy { get; init; }
+
+    /// <summary>The card's own text when it isn't the printed one (a Kazakus Potion, a Zombeast).</summary>
+    public string? Text { get; init; }
 }
 
 public sealed record MinionSummoned(int PlayerIndex, int MinionId, string CardDefinitionId, int Position) : GameEvent;

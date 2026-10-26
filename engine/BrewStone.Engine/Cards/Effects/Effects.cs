@@ -1033,14 +1033,29 @@ public sealed class DiscoverEffect : EffectSpec
             return;
         }
 
-        var classes = OpponentClass ? new[] { player.Opponent.Hero.Definition.Class }
-            : Classes.Count > 0 ? Classes
-            : new[] { CardClass.Neutral, player.Hero.Definition.Class };
-        var pool = game.RandomCardPool(Where)
-            .Where(c => c.Type != CardType.Hero || c.Cost > 0)
-            .Where(c => classes.Contains(c.Class) || c.Classes.Any(classes.Contains))
-            .ToList();
-        var offered = PickDistinct(game, pool);
+        var all = game.RandomCardPool(Where).Where(c => c.Type != CardType.Hero || c.Cost > 0).ToList();
+        List<CardDefinition> offered;
+        if (Classes.Count > 1 && !OpponentClass)
+        {
+            // Kabal Courier and friends: one card of each of the classes.
+            offered = Classes
+                .Select(cls => all.Where(c => c.Class == cls).ToList())
+                .Where(cards => cards.Count > 0)
+                .Select(cards => game.Rng.Pick(cards))
+                .ToList();
+        }
+        else
+        {
+            var classes = OpponentClass ? new[] { player.Opponent.Hero.Definition.Class }
+                : Classes.Count > 0 ? Classes
+                : new[] { CardClass.Neutral, player.Hero.Definition.Class };
+            var pool = InClasses(all, classes);
+            // Nothing for this class (Hydrologist for a class without Secrets): the card's own class.
+            if (pool.Count == 0 && Classes.Count == 0 && !OpponentClass && SourceClass(ctx) is { } own and not CardClass.Neutral)
+                pool = InClasses(all, new[] { own });
+            offered = PickDistinct(game, pool);
+        }
+
         if (offered.Count == 0)
             return;
 
@@ -1068,6 +1083,17 @@ public sealed class DiscoverEffect : EffectSpec
         if (CostChange != 0)
             ctx.Game.ChangeCost(added, CostChange);
     }
+
+    private static List<CardDefinition> InClasses(IEnumerable<CardDefinition> cards, IReadOnlyList<CardClass> classes) =>
+        cards.Where(c => classes.Contains(c.Class) || c.Classes.Any(classes.Contains)).ToList();
+
+    private static CardClass? SourceClass(EffectContext ctx) => ctx.Source switch
+    {
+        Card card => card.Definition.Class,
+        Minion minion => minion.Definition.Class,
+        Weapon weapon => weapon.Definition.Class,
+        _ => null,
+    };
 
     private static List<CardDefinition> PickDistinct(Game game, IReadOnlyList<CardDefinition> pool)
     {

@@ -240,7 +240,7 @@ public partial class MatchScreen
                         break;
                     case SpellCastByEffect cast:
                         _origin = BigCardCenter;
-                        await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4);
+                        await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4, owner: cast.PlayerIndex);
                         if (cast.TargetId is { } castAt && HeroCenter(cast.PlayerIndex) is { } caster)
                             await Projectile(caster, castAt, _config.Cards?.TryGet(cast.CardDefinitionId, out var cast2) == true ? cast2 : null);
                         break;
@@ -318,7 +318,7 @@ public partial class MatchScreen
                     }
                     case SecretRevealed secret:
                         ShowBanner($"Секрет: {CardName(secret.CardDefinitionId)}!");
-                        await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy);
+                        await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy, secret.PlayerIndex);
                         break;
                     case CharacterFrozen frozen:
                         await FreezeStep(frozen.CharacterId);
@@ -349,7 +349,7 @@ public partial class MatchScreen
                         break;
                     case CardCastWhenDrawn cast:
                         _origin = BigCardCenter;
-                        await ShowCardStep(cast.CardDefinitionId, 0.6);
+                        await ShowCardStep(cast.CardDefinitionId, 0.6, owner: cast.PlayerIndex);
                         break;
                     case TurnStarted turn:
                         _origin = null;
@@ -460,7 +460,8 @@ public partial class MatchScreen
         var start = fromHand is not null ? fromHand.GetGlobalRect().Position : new Vector2(CenterX, 0);
         if (fromHand is not null)
             fromHand.Visible = false;
-        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3), played.CreatedBy);
+        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3), played.CreatedBy,
+            played.PlayerIndex, played.Text);
         _origin = BigCardCenter;
         await Wait(shown - 0.3);
         if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
@@ -941,12 +942,16 @@ public partial class MatchScreen
 
     /// <summary>A card shown big on the left side (played by the other player, cast by an effect, a Secret).</summary>
     /// <returns>How long to wait before going on.</returns>
-    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold, string? createdBy = null)
+    /// <param name="owner">Whose card it is: fills in its Jade Golem size.</param>
+    /// <param name="text">The card's own text when it isn't the printed one (a Kazakus Potion).</param>
+    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold, string? createdBy = null,
+        int? owner = null, string? text = null)
     {
         const float scale = 1.25f;
         HideBigCard();
+        var ownerView = owner is { } index && View is { } view ? view.Players[index] : null;
         Control face = definition is not null
-            ? CardFace.Create(CardInfo.From(definition), scale)
+            ? CardFace.Create(text is null ? CardInfo.From(definition) : CardInfo.From(definition) with { Text = text }, scale, owner: ownerView)
             : CardFace.Back(scale);
         var size = CardFace.BaseSize * scale;
         face.Size = size;
@@ -993,10 +998,10 @@ public partial class MatchScreen
         card.AddChild(box);
     }
 
-    private async Task ShowCardStep(string definitionId, double hold, string? createdBy = null)
+    private async Task ShowCardStep(string definitionId, double hold, string? createdBy = null, int? owner = null)
     {
         var definition = definitionId.Length > 0 && _config.Cards?.TryGet(definitionId, out var card) == true ? card : null;
-        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold, createdBy));
+        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold, createdBy, owner));
     }
 
     private async Task AttackStep(AttackDeclared attack)

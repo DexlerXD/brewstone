@@ -78,10 +78,13 @@ public static partial class Texts
         }
 
         text = Escape(text);
-        if (owner is not null)
-            text = text.Replace("{0}", $"{owner.NextJade}/{owner.NextJade}").Replace("{1}", $"{owner.NextJade}/{owner.NextJade}");
+        text = owner is not null
+            ? text.Replace("{0}", $"{owner.NextJade}/{owner.NextJade}").Replace("{1}", $"{owner.NextJade}/{owner.NextJade}")
+            : Placeholders.Replace(text, ""); // nobody to count for: no "{0}" on the card
 
         text = Keywords.Replace(text, "[b]$1[/b]");
+        // "Боевой клич и предсмертный хрип": the second keyword is lowercase (Xaril).
+        text = SecondKeyword.Replace(text, "[/b] и [b]$1[/b]");
 
         return text.Trim();
     }
@@ -95,6 +98,13 @@ public static partial class Texts
         "Battlecry", "Deathrattle", "Taunt", "Charge", "Divine Shield", "Windfury", "Stealth",
         "Poisonous", "Lifesteal", "Secret", "Combo", "Overload", "Choose One", "Enrage", "Discover", "Adapt",
     };
+
+    private static readonly Regex Placeholders = new(@"\s*\{\d\}", RegexOptions.Compiled);
+
+    private static readonly Regex SecondKeyword = new(
+        @"\[/b\] и (" + string.Join("|", BoldWords.Where(w => char.IsUpper(w[0]) && w[0] > 'z')
+            .Select(w => char.ToLowerInvariant(w[0]) + w[1..]).OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")\b",
+        RegexOptions.Compiled);
 
     private static readonly Regex Keywords = new(
         @"\b(" + string.Join("|", BoldWords.OrderByDescending(w => w.Length).Select(Regex.Escape)) + @")\b",

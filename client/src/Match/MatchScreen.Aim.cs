@@ -38,6 +38,8 @@ public partial class MatchScreen
         SendAim(aim, HeldCard(), delta);
     }
 
+    private Tween? _aimTween;
+
     /// <summary>A valid target under the arrow grows and glows; an invalid one goes dark.</summary>
     private void HighlightAimed(AimInfo? aim)
     {
@@ -45,6 +47,9 @@ public partial class MatchScreen
         if (hovered == _aimHovered)
             return;
 
+        // A quick mouse leaves before the grow tween is done: stop it, or it grows the old target back.
+        _aimTween?.Kill();
+        _aimTween = null;
         if (_aimHovered is not null && IsInstanceValid(_aimHovered))
         {
             _aimHovered.Scale = Vector2.One;
@@ -63,7 +68,7 @@ public partial class MatchScreen
         if (aim!.Valid)
         {
             hovered.ZIndex = 5;
-            var tween = hovered.CreateTween();
+            var tween = _aimTween = hovered.CreateTween();
             tween.TweenProperty(hovered, "scale", Vector2.One * 1.12f, 0.08).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
             hovered.SetGlow(Palette.Selected);
         }

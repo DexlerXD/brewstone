@@ -838,8 +838,12 @@ public sealed partial class Game
             for (var i = 0; i < count && candidates.Count > 0 && !player.IsBoardFull; i++)
             {
                 var pick = Rng.Pick(candidates);
+                // Each dead minion comes back once (Twilight's Call: two different minions);
+                // Distinct also skips other copies of the same card.
                 if (distinct)
                     candidates.RemoveAll(c => c == pick);
+                else
+                    candidates.Remove(pick);
                 if (Summon(player, pick) is { } minion)
                     summoned.Add(minion);
             }
