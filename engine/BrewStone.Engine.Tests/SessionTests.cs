@@ -304,7 +304,9 @@ public class VisibilityTests
     {
         var cards = TestCards.With("""
             { "id": "T_NEGATE", "name": "Negate", "type": "spell", "cost": 3, "keywords": ["secret"],
-              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] }
+              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] },
+            { "id": "T_TWO_NEGATES", "name": "Two Negates", "type": "spell", "cost": 0,
+              "effects": [ { "do": "castRandomSpell", "where": { "id": "T_NEGATE" }, "count": 2 } ] }
             """);
         var session = new GameSession(new GameSetup
         {
@@ -402,6 +404,25 @@ public class VisibilityTests
         Assert.Equal(5, Assert.Single(forAlice.Stats[0]!.Hand).Id);
         var forBob = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
         Assert.Equal(77, Assert.Single(forBob.Stats[0]!.Hand).Id);
+    }
+
+    [Fact]
+    public void Secrets_cast_by_an_effect_stay_hidden_even_when_they_dont_stick()
+    {
+        using var session = Started();
+        session.Send(new DebugCommand(DebugAction.AddToHand, "T_TWO_NEGATES") { Player = 0 });
+        var views = Next<EventsUpdate>(session).Views;
+        var card = views[0].Me.Hand.Last(c => c.Card!.Id == "T_TWO_NEGATES");
+        session.Send(new PlayCardCommand(card.Id) { Player = 0 });
+
+        var update = Next<EventsUpdate>(session);
+        var casts = update.Events.OfType<SpellCastByEffect>().ToList();
+        Assert.Equal(2, casts.Count); // the second is a duplicate and doesn't become a secret
+        var bobs = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.All(bobs.Events.OfType<SpellCastByEffect>(), c => Assert.Equal("", c.CardDefinitionId));
+        Assert.DoesNotContain(bobs.Names.Values, n => n == "Negate");
+        var alices = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        Assert.All(alices.Events.OfType<SpellCastByEffect>(), c => Assert.Equal("T_NEGATE", c.CardDefinitionId));
     }
 
     [Fact]

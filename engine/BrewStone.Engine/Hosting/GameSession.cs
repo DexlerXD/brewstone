@@ -41,6 +41,13 @@ public sealed class GameSession : IDisposable
     private readonly Dictionary<int, WeaponStats> _lastWeapons = new();
     private readonly Dictionary<int, HandCardStats> _lastHand = new();
     private readonly Dictionary<int, string> _names = new();
+
+    /// <summary>
+    /// For each player: secrets they cast by an effect (Yogg-Saron) that haven't been revealed.
+    /// They stay hidden from the other player even when they never reach the secrets zone
+    /// (a duplicate, a full zone) or leave it again before the update goes out.
+    /// </summary>
+    private readonly HashSet<int>[] _effectSecrets = { new(), new() };
     private readonly CancellationTokenSource _stop = new();
     private readonly SessionOptions _options;
     private Thread? _thread;
@@ -314,6 +321,17 @@ public sealed class GameSession : IDisposable
         _pending.Add(gameEvent);
         _pendingStats.Add(TakeStats());
 
+        switch (gameEvent)
+        {
+            case SpellCastByEffect cast when Game.GetEntity(cast.CardId) is Card { Definition: var spell }
+                                             && spell.HasKeyword(Cards.Keyword.Secret):
+                _effectSecrets[cast.PlayerIndex].Add(cast.CardId);
+                break;
+            case SecretRevealed revealed:
+                _effectSecrets[revealed.PlayerIndex].Remove(revealed.CardId);
+                break;
+        }
+
         var properties = IdProperties.GetOrAdd(gameEvent.GetType(), type => type
             .GetProperties()
             .Where(p => p.Name.EndsWith("Id", StringComparison.Ordinal)
@@ -414,6 +432,7 @@ public sealed class GameSession : IDisposable
         Game.Players
             .Select(p => (IReadOnlySet<int>)p.Opponent.Hand.Concat(p.Opponent.Deck).Concat(p.Opponent.Secrets)
                 .Select(c => c.Id)
+                .Concat(_effectSecrets[p.Opponent.Index])
                 .ToHashSet())
             .ToList();
 
