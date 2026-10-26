@@ -36,7 +36,8 @@ public sealed record SendCommand(Command Command) : NetMessage;
 public sealed record AskRematch : NetMessage;
 
 /// <summary>Where the player is aiming right now (null: stopped); the other player sees the arrow.</summary>
-public sealed record Aim(AimInfo? Info) : NetMessage;
+/// <param name="HeldCard">The card in hand the player is holding (picked or under the mouse); the other player sees it lifted.</param>
+public sealed record Aim(AimInfo? Info, int? HeldCard = null) : NetMessage;
 
 // Server → client
 
@@ -80,7 +81,7 @@ public sealed record MatchUpdate(SessionUpdate Update, IReadOnlyDictionary<strin
 public sealed record Notice(string Text) : NetMessage;
 
 /// <summary>The other player's targeting arrow (null: they stopped aiming).</summary>
-public sealed record OpponentAim(AimInfo? Info) : NetMessage;
+public sealed record OpponentAim(AimInfo? Info, int? HeldCard = null) : NetMessage;
 
 /// <summary>The server won't take this connection; it closes right after.</summary>
 public sealed record Refused(string Reason) : NetMessage;

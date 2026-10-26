@@ -257,12 +257,12 @@ public sealed class NetworkTests : IDisposable
         var (alice, bob) = StartMatch();
         var aim = new AimInfo(AimSource.Character, 12, 34, 100, 200, true);
 
-        alice.SendAim(aim);
+        alice.SendAim(aim, heldCard: 7);
         WaitUntil(() =>
         {
             bob.Poll();
-            return bob.OpponentAim == aim;
-        }, "bob sees alice's arrow");
+            return bob.OpponentAim == aim && bob.OpponentHeldCard == 7;
+        }, "bob sees alice's arrow and the card she holds");
         alice.Poll();
         Assert.Null(alice.OpponentAim);
 
@@ -270,7 +270,7 @@ public sealed class NetworkTests : IDisposable
         WaitUntil(() =>
         {
             bob.Poll();
-            return bob.OpponentAim is null;
+            return bob.OpponentAim is null && bob.OpponentHeldCard is null;
         }, "the arrow goes away");
     }
 

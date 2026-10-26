@@ -200,7 +200,7 @@ public sealed class MatchServer : IDisposable
 
             case Aim aim when _session is not null:
                 foreach (var other in _seats.Where(s => s != seat))
-                    other.Connection?.Send(new OpponentAim(aim.Info));
+                    other.Connection?.Send(new OpponentAim(aim.Info, aim.HeldCard));
                 break;
 
             case Aim:

@@ -1,4 +1,5 @@
 using BrewStone.Client.Ui;
+using BrewStone.Engine.Hosting;
 using BrewStone.Net;
 using Godot;
 
@@ -12,7 +13,11 @@ public partial class MatchScreen
     private AimArrow _myArrow = null!;
     private AimArrow _theirArrow = null!;
     private AimInfo? _sentAim;
+    private int? _sentHeld;
     private double _sinceAimSent;
+
+    /// <summary>The character under the arrow, shown bigger (a target) or darker (not one).</summary>
+    private Widget? _aimHovered;
 
     private void UpdateAim(double delta)
     {
@@ -27,8 +32,77 @@ public partial class MatchScreen
             _myArrow.Hide();
         }
 
+        HighlightAimed(aim);
         ShowTheirAim();
-        SendAim(aim, delta);
+        ShowTheirHeldCard();
+        SendAim(aim, HeldCard(), delta);
+    }
+
+    /// <summary>A valid target under the arrow grows and glows; an invalid one goes dark.</summary>
+    private void HighlightAimed(AimInfo? aim)
+    {
+        var hovered = aim?.TargetId is { } id && _characterWidgets.TryGetValue(id, out var widget) ? widget : null;
+        if (hovered == _aimHovered)
+            return;
+
+        if (_aimHovered is not null && IsInstanceValid(_aimHovered))
+        {
+            _aimHovered.Scale = Vector2.One;
+            _aimHovered.Modulate = Colors.White;
+            _aimHovered.ZIndex = 0;
+            var stillTargetable = _pending is not null && _characterWidgets.FirstOrDefault(w => w.Value == _aimHovered).Key is var key
+                                  && _pending.Targeting.Targets.Contains(key);
+            _aimHovered.SetGlow(stillTargetable ? Palette.Targetable : null);
+        }
+
+        _aimHovered = hovered;
+        if (hovered is null)
+            return;
+
+        hovered.PivotOffset = hovered.Size / 2;
+        if (aim!.Valid)
+        {
+            hovered.ZIndex = 5;
+            var tween = hovered.CreateTween();
+            tween.TweenProperty(hovered, "scale", Vector2.One * 1.12f, 0.08).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+            hovered.SetGlow(Palette.Selected);
+        }
+        else
+        {
+            hovered.Modulate = new Color(0.5f, 0.5f, 0.5f);
+        }
+    }
+
+    /// <summary>The card we hold: the one picked to play, or else the one under the mouse.</summary>
+    private int? HeldCard()
+    {
+        if (!CanAct && _pending is null)
+            return null;
+        if (_pending is { Kind: ActionKind.PlayCard } pending)
+            return pending.SourceId;
+
+        var mouse = GetGlobalMousePosition();
+        foreach (var card in View?.Me.Hand ?? (IReadOnlyList<HandCardView>)Array.Empty<HandCardView>())
+        {
+            if (_handWidgets.TryGetValue(card.Id, out var widget) && IsInstanceValid(widget) && widget.GetGlobalRect().HasPoint(mouse))
+                return card.Id;
+        }
+
+        return null;
+    }
+
+    /// <summary>The other player's held card rises a little out of their hand (it hangs down at the top).</summary>
+    private void ShowTheirHeldCard()
+    {
+        var held = _connection.OpponentHeldCard;
+        foreach (var (id, rest) in _opponentHandRest)
+        {
+            if (!_handWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget) || _animating)
+                continue;
+            var target = id == held ? rest + new Vector2(0, 22) : rest;
+            if (widget.Position != target)
+                widget.Position = widget.Position.Lerp(target, 0.35f).DistanceTo(target) < 0.5f ? target : widget.Position.Lerp(target, 0.35f);
+        }
     }
 
     /// <summary>Where we're aiming, if we are: from the attacker, the card being played or the Hero Power.</summary>
@@ -105,17 +179,20 @@ public partial class MatchScreen
         _theirArrow.Show(source.GetGlobalRect().GetCenter(), to, aim.Valid ? new Color("ff5a3c") : new Color("ff8c2a"));
     }
 
-    private void SendAim(AimInfo? aim, double delta)
+    private void SendAim(AimInfo? aim, int? held, double delta)
     {
         if (_config.Network is null)
             return;
 
         _sinceAimSent += delta;
-        if (aim == _sentAim || (aim is not null && _sentAim is not null && _sinceAimSent < AimSendInterval))
+        if (aim == _sentAim && held == _sentHeld)
+            return;
+        if (aim is not null && _sentAim is not null && held == _sentHeld && _sinceAimSent < AimSendInterval)
             return;
 
-        _connection.SendAim(aim);
+        _connection.SendAim(aim, held);
         _sentAim = aim;
+        _sentHeld = held;
         _sinceAimSent = 0;
     }
 }

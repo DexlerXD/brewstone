@@ -81,6 +81,7 @@ public sealed class MatchClient : IDisposable
                     var isNewGame = Match?.Match != started.Match;
                     Match = started;
                     OpponentAim = null;
+                    OpponentHeldCard = null;
                     if (isNewGame)
                         _updates.Clear();
                     MatchStartedReceived?.Invoke(started);
@@ -95,6 +96,7 @@ public sealed class MatchClient : IDisposable
                     break;
                 case OpponentAim aim:
                     OpponentAim = aim.Info;
+                    OpponentHeldCard = aim.HeldCard;
                     break;
                 case Refused refused:
                     DisconnectReason = refused.Reason;
@@ -122,7 +124,10 @@ public sealed class MatchClient : IDisposable
     public void AskRematch() => _connection.Send(new AskRematch());
 
     /// <summary>Tells the other player where we're aiming (null: stopped).</summary>
-    public void SendAim(AimInfo? aim) => _connection.Send(new Aim(aim));
+    public void SendAim(AimInfo? aim, int? heldCard = null) => _connection.Send(new Aim(aim, heldCard));
+
+    /// <summary>The card the other player holds in their hand right now, if any.</summary>
+    public int? OpponentHeldCard { get; private set; }
 
     /// <summary>The other player's targeting arrow, if they're aiming.</summary>
     public AimInfo? OpponentAim { get; private set; }

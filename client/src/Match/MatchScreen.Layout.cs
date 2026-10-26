@@ -117,6 +117,8 @@ public partial class MatchScreen
         ClearChildren(_previewLayer);
         _characterWidgets.Clear();
         _handWidgets.Clear();
+        _opponentHandRest.Clear();
+        _aimHovered = null;
         _powerWidgets.Clear();
         _weaponWidgets.Clear();
         _crystalPanels.Clear();
@@ -305,6 +307,7 @@ public partial class MatchScreen
             widget.Position = new Vector2(smallLeft + i * smallSpacing, 6);
             AddWidget(widget);
             _handWidgets[card.Id] = widget;
+            _opponentHandRest[card.Id] = widget.Position;
         }
 
         // Own hand along the bottom.
@@ -321,7 +324,17 @@ public partial class MatchScreen
             widget.Highlight(_pending is { Kind: ActionKind.PlayCard } pending && pending.SourceId == card.Id ? Palette.Selected
                 : CanAct && _mode == Mode.Idle && card.Playable ? Palette.Ready : null);
             if (_pending is { Kind: ActionKind.PlayCard } p && p.SourceId == card.Id)
+            {
                 widget.Position -= new Vector2(0, 26);
+                if (_mode == Mode.ChoosingTarget)
+                {
+                    // Aiming: the card is held up over the table, the arrow comes from it.
+                    widget.PivotOffset = widget.Size / 2;
+                    widget.Scale = Vector2.One * 1.25f;
+                    widget.Position = new Vector2(230, MyBoardY - 20) - widget.Size / 2;
+                    widget.ZIndex = 10;
+                }
+            }
             AddWidget(widget);
             // A card under the mouse rises a little.
             var resting = widget.Position;
@@ -406,6 +419,8 @@ public partial class MatchScreen
     private void ShowPreview(Widget widget)
     {
         ClearChildren(_previewLayer);
+        if (_mode == Mode.ChoosingTarget)
+            return; // the arrow and the highlight are enough; a big card would cover the targets
         if (widget.Preview?.Invoke() is not { } preview)
             return;
 
@@ -427,6 +442,9 @@ public partial class MatchScreen
     }
 
     private (TiltView View, Widget Source)? _tilt;
+
+    /// <summary>Where the other player's cards in hand rest (one of them may be lifted, see ShowTheirHeldCard).</summary>
+    private readonly Dictionary<int, Vector2> _opponentHandRest = new();
     private Tween? _endTurnPulse;
 
     private static CardFace? FindCard(Node node)
