@@ -162,7 +162,8 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or WeaponDestroyed or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or WeaponDestroyed or CharacterFrozen or CharacterThawed or MinionSilenced
+            or StealthLost or FatigueDamage or GameOver or DivineShieldLost or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -171,6 +172,7 @@ public partial class MatchScreen
         _animationEpoch++;
         _queue.Clear();
         _introDone = false;
+        _exploded.Clear();
         _lastMana.Clear();
         _lastWeapon.Clear();
         _animating = false;
@@ -317,6 +319,29 @@ public partial class MatchScreen
                     case SecretRevealed secret:
                         ShowBanner($"Секрет: {CardName(secret.CardDefinitionId)}!");
                         await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy);
+                        break;
+                    case CharacterFrozen frozen:
+                        await FreezeStep(frozen.CharacterId);
+                        break;
+                    case CharacterThawed thawed:
+                        ThawStep(thawed.CharacterId);
+                        break;
+                    case MinionSilenced silenced:
+                        await SilenceStep(silenced.MinionId);
+                        break;
+                    case StealthLost revealed when CenterOf(revealed.MinionId) is { } at:
+                        Flash(_characterWidgets[revealed.MinionId], new Color(1, 1, 1, 0.6f));
+                        Burst(at, new Color(0.75f, 0.7f, 0.9f), 18, 0.7f);
+                        await Wait(0.25);
+                        break;
+                    case KeywordsGained gained when gained.Keywords.Contains("Stealth") && _characterWidgets.TryGetValue(gained.MinionId, out var hiding):
+                        await FadeIntoStealth(hiding);
+                        break;
+                    case FatigueDamage fatigue:
+                        await FatigueStep(fatigue);
+                        break;
+                    case GameOver over:
+                        await GameOverStep(over, views);
                         break;
                     case SpellCountered countered:
                         ShowBanner($"{CardName(countered.CardDefinitionId)} отменено!");
@@ -644,6 +669,8 @@ public partial class MatchScreen
                         minion.Restat(stats with { Health = Math.Max(0, stats.Health) });
                         break;
                     case HeroWidget hero:
+                        if (stats.Armor < hero.Hero.Armor)
+                            CrackArmor(hero);
                         hero.Restat(stats);
                         break;
                 }
@@ -1051,7 +1078,7 @@ public partial class MatchScreen
                         Flash(buffed, new Color(1, 0.9f, 0.3f, 0.4f));
                     break;
                 case DivineShieldLost lost when _characterWidgets.TryGetValue(lost.MinionId, out var shielded):
-                    Flash(shielded, new Color(1, 0.85f, 0.3f, 0.8f));
+                    PopShield(shielded);
                     break;
             }
         }
@@ -1132,6 +1159,178 @@ public partial class MatchScreen
         var tween = Animate(flash);
         tween.TweenProperty(flash, "modulate:a", 0.0, 0.45).SetDelay(0.05);
         tween.TweenCallback(Callable.From(flash.QueueFree));
+    }
+
+    #endregion
+
+    #region Keywords and endings
+
+    /// <summary>Heroes that blew up at the end of the game: they stay gone.</summary>
+    private readonly HashSet<int> _exploded = new();
+
+    /// <summary>The Divine Shield bubble bursts.</summary>
+    private void PopShield(Control minion)
+    {
+        if (!AnimationsOn || !IsInstanceValid(minion))
+            return;
+        var rect = minion.GetGlobalRect();
+        var bubble = Palette.Decor(rect.Position - new Vector2(8, 8), rect.Size + new Vector2(16, 16),
+            Palette.Box(new Color(1f, 0.88f, 0.4f, 0.35f), new Color(1f, 0.92f, 0.5f), 4, 70));
+        bubble.PivotOffset = bubble.Size / 2;
+        _floats.AddChild(bubble);
+        var tween = Animate(bubble);
+        tween.TweenProperty(bubble, "scale", Vector2.One * 1.35f, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(bubble, "modulate:a", 0.0, 0.25);
+        tween.TweenCallback(Callable.From(bubble.QueueFree));
+        Burst(rect.GetCenter(), new Color(1f, 0.88f, 0.4f), 30, 1.1f);
+    }
+
+    /// <summary>Ice grows over a character.</summary>
+    private async Task FreezeStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var rect = widget.GetGlobalRect();
+        var ice = Palette.Decor(rect.Position, rect.Size, Palette.Box(new Color(0.7f, 0.9f, 1f, 0.75f), Colors.White, 3, 50));
+        ice.PivotOffset = ice.Size / 2;
+        ice.Scale = Vector2.One * 0.2f;
+        _floats.AddChild(ice);
+        var tween = Animate(ice);
+        tween.TweenProperty(ice, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(ice, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(ice.QueueFree));
+        Burst(rect.GetCenter(), new Color(0.75f, 0.92f, 1f), 24, 0.6f);
+        await Wait(0.35);
+    }
+
+    /// <summary>The ice cracks and falls off in shards.</summary>
+    private void ThawStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var rect = widget.GetGlobalRect();
+        var ice = Palette.Decor(rect.Position, rect.Size, Palette.Box(new Color(0.7f, 0.9f, 1f, 0.5f), Palette.Frozen, 3, 50));
+        _floats.AddChild(ice);
+        Shake(ice, 4);
+        var tween = Animate(ice);
+        tween.TweenInterval(0.2);
+        tween.TweenCallback(Callable.From(() => Burst(rect.GetCenter(), new Color(0.8f, 0.95f, 1f), 30, 1f)));
+        tween.TweenProperty(ice, "modulate:a", 0.0, 0.25);
+        tween.TweenCallback(Callable.From(ice.QueueFree));
+    }
+
+    /// <summary>A wave goes out from the minion and its text goes grey.</summary>
+    private async Task SilenceStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var center = widget.GetGlobalRect().GetCenter();
+        var ring = Palette.Box(new Color(0, 0, 0, 0), new Color(0.85f, 0.85f, 1f, 0.9f), 6, 200);
+        ring.DrawCenter = false;
+        var wave = Palette.Decor(center - new Vector2(100, 100), new Vector2(200, 200), ring);
+        wave.PivotOffset = wave.Size / 2;
+        wave.Scale = Vector2.One * 0.2f;
+        _floats.AddChild(wave);
+        var tween = Animate(wave);
+        tween.TweenProperty(wave, "scale", Vector2.One * 1.6f, 0.4).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(wave, "modulate:a", 0.0, 0.4);
+        tween.TweenCallback(Callable.From(wave.QueueFree));
+        var grey = widget.CreateTween();
+        grey.TweenProperty(widget, "modulate", new Color(0.55f, 0.55f, 0.6f), 0.15);
+        grey.TweenProperty(widget, "modulate", Colors.White, 0.35);
+        await Wait(0.4);
+    }
+
+    /// <summary>The minion fades into the shadows (Stealth).</summary>
+    private async Task FadeIntoStealth(Control widget)
+    {
+        if (!AnimationsOn || !IsInstanceValid(widget))
+            return;
+        var tween = Animate(widget);
+        tween.TweenProperty(widget, "modulate", new Color(0.6f, 0.6f, 0.8f, 0.4f), 0.25);
+        tween.TweenProperty(widget, "modulate", Colors.White, 0.25);
+        await Wait(0.3);
+    }
+
+    /// <summary>The armor shield cracks when damage gets through it.</summary>
+    private void CrackArmor(HeroWidget hero)
+    {
+        if (!AnimationsOn || !IsInstanceValid(hero))
+            return;
+        var rect = hero.GetGlobalRect();
+        var at = rect.Position + new Vector2(rect.Size.X - 20, rect.Size.Y - 70);
+        Burst(at, new Color(0.75f, 0.78f, 0.82f), 26, 0.9f);
+        var crack = Palette.Placed("✕", 40, at - new Vector2(30, 30), new Vector2(60, 60), new Color(0.95f, 0.95f, 1f), Palette.Bold, 5);
+        _floats.AddChild(crack);
+        var tween = Animate(crack);
+        tween.TweenInterval(0.15);
+        tween.TweenProperty(crack, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(crack.QueueFree));
+    }
+
+    /// <summary>An empty deck: a ghost card says so, then the hero takes the damage (the next event).</summary>
+    private async Task FatigueStep(FatigueDamage fatigue)
+    {
+        if (!AnimationsOn)
+            return;
+        var size = CardFace.BaseSize * 0.9f;
+        var card = Palette.Decor(Vector2.Zero, size, Palette.WithShadow(Palette.Box(new Color(0.15f, 0.12f, 0.18f, 0.92f), new Color("8a7aa8"), 3, 14)));
+        card.AddChild(Palette.Placed("Колода пуста", 22, new Vector2(0, 60), new Vector2(size.X, 40), Palette.Text, Palette.Bold, 4));
+        card.AddChild(Palette.Placed($"Усталость: −{fatigue.Amount}", 20, new Vector2(0, 120), new Vector2(size.X, 36), Palette.Damaged, Palette.Bold, 4));
+        var deck = DeckPoint(fatigue.PlayerIndex) - size / 2;
+        var shown = new Vector2(deck.X - 280, deck.Y + (fatigue.PlayerIndex == _viewer ? -120 : 60));
+        card.Position = deck;
+        card.PivotOffset = size / 2;
+        card.Scale = Vector2.One * 0.4f;
+        card.Modulate = new Color(1, 1, 1, 0);
+        _floats.AddChild(card);
+        var tween = Animate(card);
+        tween.TweenProperty(card, "position", shown, 0.3).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(card, "scale", Vector2.One, 0.3);
+        tween.Parallel().TweenProperty(card, "modulate:a", 0.85, 0.2);
+        tween.TweenInterval(0.6);
+        tween.TweenProperty(card, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(card.QueueFree));
+        await Wait(0.8);
+    }
+
+    /// <summary>The loser's portrait cracks, shakes and blows up, like in Hearthstone.</summary>
+    private async Task GameOverStep(GameOver over, IReadOnlyList<GameView> views)
+    {
+        var losers = views[0].Players.Where(p => over.WinnerIndex != p.Index).Select(p => p.Hero.Id).ToList();
+        foreach (var id in losers)
+            _exploded.Add(id);
+        if (!AnimationsOn)
+            return;
+
+        var widgets = losers.Where(_characterWidgets.ContainsKey).Select(id => _characterWidgets[id]).Where(IsInstanceValid).ToList();
+        foreach (var hero in widgets)
+        {
+            // Cracks across the portrait.
+            foreach (var (from, to) in new[] { (new Vector2(30, 20), new Vector2(110, 140)), (new Vector2(130, 30), new Vector2(50, 120)), (new Vector2(80, 10), new Vector2(90, 150)) })
+            {
+                var line = new Line2D { Points = new[] { from, (from + to) / 2 + new Vector2(12, -8), to }, Width = 4, DefaultColor = new Color(1, 0.95f, 0.8f) };
+                hero.AddChild(line);
+            }
+
+            Shake(hero, 8);
+        }
+
+        await Wait(0.6);
+        foreach (var hero in widgets)
+        {
+            hero.PivotOffset = hero.Size / 2;
+            Burst(hero.GetGlobalRect().GetCenter(), new Color(1f, 0.6f, 0.25f), 70, 2.2f);
+            Burst(hero.GetGlobalRect().GetCenter(), new Color(0.45f, 0.4f, 0.35f), 50, 1.6f);
+            var tween = Animate(hero);
+            tween.TweenProperty(hero, "scale", Vector2.One * 1.4f, 0.12);
+            tween.TweenProperty(hero, "scale", Vector2.One * 0.2f, 0.25);
+            tween.Parallel().TweenProperty(hero, "modulate:a", 0.0, 0.25);
+        }
+
+        if (widgets.Count > 0)
+            ShakeTable(16);
+        await Wait(1.0);
     }
 
     #endregion

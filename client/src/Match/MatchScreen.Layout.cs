@@ -162,6 +162,8 @@ public partial class MatchScreen
         hero.Position = new Vector2(CenterX, heroY) - HeroWidget.PortraitSize / 2;
         hero.Clicked += button => OnCharacterClicked(player.Hero, button);
         hero.SetGlow(CharacterGlow(player.Hero));
+        if (_exploded.Contains(player.Hero.Id))
+            hero.Modulate = new Color(1, 1, 1, 0); // blew up at the end of the game
         AddWidget(hero);
         _characterWidgets[player.Hero.Id] = hero;
 

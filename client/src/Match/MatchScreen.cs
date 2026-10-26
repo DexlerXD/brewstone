@@ -168,6 +168,8 @@ public partial class MatchScreen : Control
                 if (!log)
                     break;
                 _newEvents.AddRange(events.Events);
+                foreach (var over in events.Events.OfType<GameOver>())
+                    _exploded.UnionWith(_views[0].Players.Where(p => over.WinnerIndex != p.Index).Select(p => p.Hero.Id));
                 foreach (var line in LogLines(events, _views))
                     AppendLog(line);
                 break;

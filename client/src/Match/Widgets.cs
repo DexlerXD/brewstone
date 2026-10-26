@@ -257,6 +257,15 @@ public partial class MinionWidget : Widget
             AddChild(Palette.Placed("☾ спит", 16, new Vector2(0, 104), new Vector2(size.X, 22), new Color("c9c3ff"), Palette.Bold, 2));
         }
 
+        if (m.Keywords.HasFlag(Keyword.DivineShield))
+        {
+            // A golden bubble around the minion.
+            var bubble = Palette.Box(new Color(1f, 0.85f, 0.3f, 0.16f), new Color(1f, 0.88f, 0.4f, 0.9f), 3, 70);
+            bubble.ShadowColor = new Color(1f, 0.85f, 0.3f, 0.45f);
+            bubble.ShadowSize = 10;
+            AddChild(Palette.Decor(new Vector2(-8, -8), size + new Vector2(16, 16), bubble));
+        }
+
         if (m.Frozen)
         {
             AddChild(Palette.Decor(Vector2.Zero, size, Palette.Box(new Color(0.55f, 0.82f, 1f, 0.45f), Palette.Frozen, 3, 58)));
@@ -354,7 +363,14 @@ public partial class HeroWidget : Widget
         if (h.Attack > 0)
             AddChild(Palette.Badge(h.Attack.ToString(), Palette.AttackColor, new Vector2(20, Size.Y - 22), 48, 24));
         if (h.Armor > 0)
-            AddChild(Palette.Badge(h.Armor.ToString(), Palette.ArmorColor, new Vector2(Size.X - 20, Size.Y - 70), 40, 20));
+        {
+            // A grey shield behind the armor number.
+            var shield = Palette.Box(new Color("6f747c"), new Color("c8ccd2"), 2, 10);
+            shield.CornerRadiusBottomLeft = 22;
+            shield.CornerRadiusBottomRight = 22;
+            AddChild(Palette.Decor(new Vector2(Size.X - 44, Size.Y - 96), new Vector2(48, 54), shield));
+            AddChild(Palette.Placed(h.Armor.ToString(), 20, new Vector2(Size.X - 44, Size.Y - 92), new Vector2(48, 40), Colors.White, Palette.Bold, 4));
+        }
 
         TooltipText = h.Frozen ? "Заморожен" : h.Immune ? "Неуязвимость" : h.Stealth ? "Маскировка" : "";
         var card = h.Card;
