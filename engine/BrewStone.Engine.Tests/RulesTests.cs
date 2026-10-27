@@ -27,6 +27,22 @@ public class RulesTests
         return player.Secrets.Last();
     }
 
+    // ---------- R1: depth-first resolution ----------
+
+    [Fact(Skip = NotYet + "R1 (resolution is depth-first: what a trigger causes resolves before the next queued trigger)")]
+    public void R1_TriggersCausedByATrigger_ResolveBeforeTheNextQueuedTrigger()
+    {
+        var game = Start();
+        var first = game.PutOnBoard(game.P2(), RulesCards.Echo);
+        var second = game.PutOnBoard(game.P2(), RulesCards.Echo);
+        var warden = game.PutOnBoard(game.P2(), RulesCards.Warden);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Equal(new[] { first.Id, warden.Id, second.Id, warden.Id }, TriggeredSince(game, before));
+    }
+
     // ---------- R2: order of play ----------
 
     [Fact(Skip = NotYet + "R2a (Secrets and minions share one order of play)")]

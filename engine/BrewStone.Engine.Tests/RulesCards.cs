@@ -60,6 +60,11 @@ internal static class RulesCards
             // A minion that reacts to the same event as Snipe-like Secrets.
             { "id": "R_SPOTTER", "name": "Lookout", "type": "minion", "cost": 1, "attack": 1, "health": 1,
               "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // A chain: damage to this minion hurts its hero, and the Warden reacts to that.
+            { "id": "R_ECHO", "name": "Echoing Husk", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "damage", "amount": 1, "to": "friendlyHero" } ] } ] },
+            { "id": "R_WARDEN", "name": "Hearth Warden", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "damageTaken", "scope": "friendlyHero", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
             // Auchenai Soulpriest and a Lifesteal minion.
             { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
               "playerAuras": ["healingDamages"] },
@@ -131,6 +136,8 @@ internal static class RulesCards
     public static CardDefinition EotImp => Get("R_EOT_IMP");
     public static CardDefinition Dawn => Get("R_DAWN");
     public static CardDefinition Spotter => Get("R_SPOTTER");
+    public static CardDefinition Echo => Get("R_ECHO");
+    public static CardDefinition Warden => Get("R_WARDEN");
     public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
     public static CardDefinition Leech => Get("R_LEECH");
     public static CardDefinition Smite => Get("R_SMITE");
