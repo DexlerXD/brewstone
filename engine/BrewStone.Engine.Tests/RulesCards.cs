@@ -65,6 +65,20 @@ internal static class RulesCards
               "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "damage", "amount": 1, "to": "friendlyHero" } ] } ] },
             { "id": "R_WARDEN", "name": "Hearth Warden", "type": "minion", "cost": 2, "attack": 1, "health": 3,
               "triggers": [ { "on": "damageTaken", "scope": "friendlyHero", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // Shadowboxer-like: hits the defender while the attack is being prepared.
+            { "id": "R_STRIKER", "name": "Opening Striker", "type": "minion", "cost": 2, "attack": 2, "health": 3,
+              "triggers": [ { "on": "attack", "scope": "self", "effects": [ { "do": "damage", "amount": 2, "to": "defender" } ] } ] },
+            // Anub'ar Ambusher: its Deathrattle bounces a friendly minion.
+            { "id": "R_SNATCHER", "name": "Tunnel Snatcher", "type": "minion", "cost": 2, "attack": 1, "health": 1,
+              "deathrattle": [ { "do": "returnToHand", "to": "friendlyMinions" } ] },
+            // Chromaggus/Shadowfiend-like "whenever you draw a card", and a "Casts When Drawn" spell.
+            { "id": "R_SCRIBE", "name": "Draw Scribe", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "triggers": [ { "on": "cardDrawn", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            { "id": "R_TRIPWIRE", "name": "Tripwire", "type": "spell", "cost": 0, "castWhenDrawn": true, "collectible": false,
+              "effects": [ { "do": "gainArmor", "amount": 2 } ] },
+            // Flesheating Ghoul-like, for both players.
+            { "id": "R_GRAVEWATCH", "name": "Gravewatcher", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "minionDied", "scope": "anyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
             // Auchenai Soulpriest and a Lifesteal minion.
             { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
               "playerAuras": ["healingDamages"] },
@@ -138,6 +152,11 @@ internal static class RulesCards
     public static CardDefinition Spotter => Get("R_SPOTTER");
     public static CardDefinition Echo => Get("R_ECHO");
     public static CardDefinition Warden => Get("R_WARDEN");
+    public static CardDefinition Striker => Get("R_STRIKER");
+    public static CardDefinition Snatcher => Get("R_SNATCHER");
+    public static CardDefinition Scribe => Get("R_SCRIBE");
+    public static CardDefinition Tripwire => Get("R_TRIPWIRE");
+    public static CardDefinition Gravewatch => Get("R_GRAVEWATCH");
     public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
     public static CardDefinition Leech => Get("R_LEECH");
     public static CardDefinition Smite => Get("R_SMITE");

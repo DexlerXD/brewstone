@@ -86,6 +86,21 @@ public class RulesTests
         Assert.Equal(new[] { older.Id, newer.Id }, TriggeredSince(game, before));
     }
 
+    [Fact(Skip = NotYet + "DP1 (both players' triggers on one event: the dominant player's first, each side in order of play; decision needed)")]
+    public void DP1_DominantPlayersTriggers_ResolveFirst_RegardlessOfOrderOfPlay()
+    {
+        // Two Flesheating Ghouls: the dominant player's (Players[0]) goes first even if it is newer.
+        var game = Start();
+        var theirs = game.PutOnBoard(game.P2(), RulesCards.Gravewatch);
+        var ours = game.PutOnBoard(game.P1(), RulesCards.Gravewatch);
+        var victim = game.PutOnBoard(game.P2(), RulesCards.Footman);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, victim).AssertOk();
+
+        Assert.Equal(new[] { ours.Id, theirs.Id }, TriggeredSince(game, before));
+    }
+
     // ---------- R4 / R5: mortally wounded characters ----------
 
     [Fact]
@@ -173,6 +188,22 @@ public class RulesTests
         game.Play(RulesCards.Ripple).AssertOk();
 
         Assert.Empty(game.P2().Board);
+        Assert.Equal(0, game.P2().Hero.Armor);
+    }
+
+    [Fact(Skip = NotYet + "MPR1 (a minion removed from play mid-phase loses its queued triggers; Deathrattles are the exception, MPR2)")]
+    public void MPR1_TriggerOfAMinionBouncedByAnEarlierDeathrattle_DoesNotResolve()
+    {
+        // Anub'ar Ambusher then Cult Master: the Deathrattle returns the Cult Master before it can draw.
+        var game = Start();
+        game.PutOnBoard(game.P2(), RulesCards.Snatcher);
+        game.PutOnBoard(game.P2(), RulesCards.Mourner);
+        var snatcher = game.P2().Board[0];
+
+        game.Play(RulesCards.Smite, snatcher).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+        Assert.Contains(game.P2().Hand, c => c.Definition == RulesCards.Mourner);
         Assert.Equal(0, game.P2().Hero.Armor);
     }
 
@@ -335,6 +366,40 @@ public class RulesTests
         // 29 - 2 (trap) + 2 (heal) = 29. Healing first would be capped at 30 and end at 28.
         Assert.Equal(29, game.P1().Hero.Health);
         Assert.Equal(28, game.P2().Hero.Health);
+    }
+
+    [Fact(Skip = NotYet + "S6 (combat cancelled because the defender died in the preparation phase doesn't use up the attack)")]
+    public void S6_CancelledCombat_DoesNotUseUpTheAttack()
+    {
+        // Truesilver into Novice Engineer with a Shadowboxer: no combat, and you can attack again.
+        var game = Start();
+        var striker = game.PutOnBoard(game.P1(), RulesCards.Striker);
+        var footman = game.PutOnBoard(game.P2(), RulesCards.Footman);
+
+        game.Attack(striker.Id, footman.Id).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+        Assert.Equal(0, striker.Damage);
+        Assert.True(striker.CanAttack, "the cancelled attack is not used up");
+    }
+
+    // ---------- S8: drawing a card ----------
+
+    [Fact(Skip = NotYet + "S8/DC2 (\"whenever you draw\" triggers resolve first, then the drawn card's own effect)")]
+    public void S8_DrawTriggers_ResolveBeforeACastsWhenDrawnCard()
+    {
+        var game = TestGame.Start(firstDeck: new[] { RulesCards.Tripwire }.Concat(TestGame.Motes(29)), cards: RulesCards.Database);
+        var scribe = game.PutOnBoard(game.P1(), RulesCards.Scribe);
+        var before = game.Log.Count;
+
+        game.DrawCard(game.P1());
+        game.Settle();
+
+        var events = game.Log.Skip(before).ToList();
+        var triggered = events.FindIndex(e => e is EffectTriggered t && t.SourceId == scribe.Id);
+        var cast = events.FindIndex(e => e is CardCastWhenDrawn);
+        Assert.True(triggered >= 0 && cast > triggered, "the draw trigger comes before the card's effect");
+        Assert.Equal(3, game.P1().Hero.Armor);
     }
 
     // ---------- Known bugs found while checking the rules ----------
