@@ -15,6 +15,12 @@ dotnet run --project tools/TestRunner/Engine -- Kc    # только класс�
 dotnet run --project tools/TestRunner/Net             # сетевые тесты
 ```
 
+Тесты с `[Fact(Skip = "...")]` пропускаются, как в xUnit. Так помечены тесты правил Hearthstone,
+которым движок пока не следует (`RulesTests`, свод правил — `claude/rules.md` в документах проекта).
+Прогнать и их: `dotnet run --project tools/TestRunner/Engine -- Rules --skipped` — их падения выводятся
+как `EXPECTED FAIL`, а если такой тест начал проходить, раннер просит снять с него `Skip`.
+Тесты с `[crash]` в причине не запускаются и с `--skipped`: они роняют весь процесс.
+
 Проекты подхватывают все `*.cs` из папок тестов сами, ничего добавлять не нужно. Если тест
 использует метод `Assert`, которого нет в `Shim.cs`, его надо дописать туда.
 

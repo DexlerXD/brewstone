@@ -1,7 +1,7 @@
 // A tiny stand-in for xUnit: runs the [Fact]/[Theory] tests of the engine and network test
 // projects as a console app, without NuGet packages. For machines where `dotnet test` can't
 // restore xunit (an offline sandbox); with internet, `dotnet test` is the normal way.
-// Usage: dotnet run --project tools/TestRunner/Engine [-- <part of a test class name>]
+// Usage: dotnet run --project tools/TestRunner/Engine [-- <part of a test class name>] [--skipped]
 using System.Collections;
 using System.Reflection;
 namespace Xunit
@@ -56,24 +56,49 @@ namespace Xunit
 }
 public static class Runner
 {
+    // Tests with [Fact(Skip = "...")] are skipped, like in xUnit. With --skipped they run too
+    // (except ones whose reason contains "[crash]": they would take the whole process down), and a
+    // failure there is expected: such tests describe Hearthstone rules the engine doesn't follow yet.
     public static int Main(string[] args)
     {
-        int pass = 0, fail = 0;
+        var runSkipped = args.Contains("--skipped");
+        var filter = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        int pass = 0, fail = 0, skipped = 0, expectedFail = 0, unexpectedPass = 0;
         foreach (var t in typeof(Runner).Assembly.GetTypes())
         foreach (var m in t.GetMethods().Where(m => m.GetCustomAttribute<Xunit.FactAttribute>() != null))
         {
-            if (args.Length > 0 && !t.Name.Contains(args[0])) continue;
+            if (filter is not null && !t.Name.Contains(filter)) continue;
+            var skip = m.GetCustomAttribute<Xunit.FactAttribute>()!.Skip;
+            if (skip is not null && (!runSkipped || skip.Contains("[crash]")))
+            {
+                skipped++;
+                if (runSkipped) Console.WriteLine($"NOT RUN {t.Name}.{m.Name}: {skip}");
+                continue;
+            }
             var rows = m.GetCustomAttributes<Xunit.InlineDataAttribute>().Select(d => d.Data).ToList();
             if (rows.Count == 0) rows.Add(null!);
             foreach (var row in rows)
             {
                 object? inst = null;
-            try { inst = Activator.CreateInstance(t); m.Invoke(inst, row); pass++; }
-                catch (TargetInvocationException ex) { fail++; Console.WriteLine($"FAIL {t.Name}.{m.Name}: {ex.InnerException?.GetType().Name}: {ex.InnerException?.Message} {ex.InnerException?.InnerException?.Message}"); }
+                try
+                {
+                    inst = Activator.CreateInstance(t);
+                    m.Invoke(inst, row);
+                    if (skip is null) pass++;
+                    else { unexpectedPass++; Console.WriteLine($"PASSES NOW {t.Name}.{m.Name}: remove its Skip ({skip})"); }
+                }
+                catch (TargetInvocationException ex)
+                {
+                    var message = $"{ex.InnerException?.GetType().Name}: {ex.InnerException?.Message} {ex.InnerException?.InnerException?.Message}";
+                    if (skip is null) { fail++; Console.WriteLine($"FAIL {t.Name}.{m.Name}: {message}"); }
+                    else { expectedFail++; Console.WriteLine($"EXPECTED FAIL {t.Name}.{m.Name}: {message}"); }
+                }
                 finally { (inst as IDisposable)?.Dispose(); }
             }
         }
-        Console.WriteLine($"Passed: {pass}, Failed: {fail}");
+        Console.WriteLine(runSkipped
+            ? $"Passed: {pass}, Failed: {fail}, expected failures: {expectedFail}, skipped tests that pass now: {unexpectedPass}, not run: {skipped}"
+            : $"Passed: {pass}, Failed: {fail}, Skipped: {skipped}");
         return fail == 0 ? 0 : 1;
     }
 }

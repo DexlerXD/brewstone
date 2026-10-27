@@ -1,0 +1,150 @@
+using BrewStone.Engine.Cards;
+
+namespace BrewStone.Engine.Tests;
+
+/// <summary>
+/// Made-up cards for <see cref="RulesTests"/>: each one is the smallest card that shows one
+/// Hearthstone rule (the real card it stands in for is named in the comment). Loaded on top of
+/// <see cref="TestCards"/>, so heroes, the Coin and the Mote decks come from there.
+/// </summary>
+internal static class RulesCards
+{
+    public const string Json = """
+        {
+          "set": "TEST_RULES",
+          "cards": [
+            // ---------- Minions ----------
+            // Knife Juggler: after you summon a minion, deal damage (to the hero, not random, for exact checks).
+            { "id": "R_JUGGLER", "name": "Ring Juggler", "type": "minion", "cost": 2, "attack": 2, "health": 2,
+              "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion",
+                              "effects": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] } ] },
+            // Unstable Ghoul without Taunt.
+            { "id": "R_GHOUL", "name": "Pop Ghoul", "type": "minion", "cost": 2, "attack": 1, "health": 1,
+              "deathrattle": [ { "do": "damage", "amount": 1, "to": "allMinions" } ] },
+            // Elven Archer.
+            { "id": "R_ARCHER", "name": "Twig Archer", "type": "minion", "cost": 1, "attack": 1, "health": 1, "target": "anyMinion",
+              "battlecry": [ { "do": "damage", "amount": 1, "to": "target" } ] },
+            // Wild Pyromancer.
+            { "id": "R_PYRO", "name": "Ember Juggler", "type": "minion", "cost": 2, "attack": 2, "health": 2,
+              "triggers": [ { "on": "afterSpellCast", "effects": [ { "do": "damage", "amount": 1, "to": "allMinions" } ] } ] },
+            // Violet Teacher / Mana Wyrm: a "whenever you cast a spell" trigger, here hurting enemy minions.
+            { "id": "R_TEACHER", "name": "Spark Tutor", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "spellCast", "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" } ] } ] },
+            // Harvest Golem shrunk to 1/1.
+            { "id": "R_SEEDLING", "name": "Seedling", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "deathrattle": [ { "do": "summon", "card": "R_SPROUT" } ] },
+            { "id": "R_SPROUT", "name": "Sprout", "type": "minion", "cost": 1, "attack": 1, "health": 1, "collectible": false },
+            { "id": "R_TURTLE", "name": "Shell Turtle", "type": "minion", "cost": 2, "attack": 2, "health": 3 },
+            { "id": "R_FOOTMAN", "name": "Plain Footman", "type": "minion", "cost": 1, "attack": 2, "health": 1 },
+            { "id": "R_SHEEP", "name": "Woolly", "type": "minion", "cost": 1, "attack": 1, "health": 1, "collectible": false },
+            // Cult Master, with armor instead of a card so the log order is easy to read.
+            { "id": "R_MOURNER", "name": "Grave Mourner", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "minionDied", "scope": "otherFriendlyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            { "id": "R_BOOMER", "name": "Last Gasp", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "deathrattle": [ { "do": "gainArmor", "amount": 2 } ] },
+            // Acolyte of Pain, with armor instead of a card.
+            { "id": "R_SUFFERER", "name": "Pained Monk", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // A Deathrattle that hurts its own hero (for a game that ends in a draw).
+            { "id": "R_MARTYR", "name": "Doomed Zealot", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "deathrattle": [ { "do": "damage", "amount": 5, "to": "friendlyHero" } ] },
+            // Baron Geddon and Healing Totem.
+            { "id": "R_SCORCHER", "name": "Scorcher", "type": "minion", "cost": 7, "attack": 7, "health": 5,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "damage", "amount": 2, "to": "allOtherCharacters" } ] } ] },
+            { "id": "R_MENDER", "name": "Mending Idol", "type": "minion", "cost": 1, "attack": 0, "health": 2,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "heal", "amount": 1, "to": "friendlyMinions" } ] } ] },
+            { "id": "R_EOT_IMP", "name": "Dusk Imp", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            { "id": "R_DAWN", "name": "Dawn Herald", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "triggers": [ { "on": "turnStart", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // A minion that reacts to the same event as Snipe-like Secrets.
+            { "id": "R_SPOTTER", "name": "Lookout", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // Auchenai Soulpriest and a Lifesteal minion.
+            { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
+              "playerAuras": ["healingDamages"] },
+            { "id": "R_LEECH", "name": "Blood Leech", "type": "minion", "cost": 2, "attack": 2, "health": 3, "keywords": ["lifesteal"] },
+
+            // ---------- Spells ----------
+            { "id": "R_SMITE", "name": "Smite", "type": "spell", "cost": 1, "target": "anyMinion",
+              "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
+            { "id": "R_RIPPLE", "name": "Ripple", "type": "spell", "cost": 1,
+              "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" } ] },
+            { "id": "R_BACKFIRE", "name": "Backfire", "type": "spell", "cost": 1,
+              "effects": [ { "do": "damage", "amount": 1, "to": "friendlyHero" }, { "do": "damage", "amount": 1, "to": "enemyMinions" } ] },
+            { "id": "R_CALL_PYRO", "name": "Call the Juggler", "type": "spell", "cost": 1,
+              "effects": [ { "do": "summon", "card": "R_PYRO" } ] },
+            { "id": "R_SURGE", "name": "Static Surge", "type": "spell", "cost": 1, "overload": 2,
+              "effects": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] },
+
+            // ---------- Weapons ----------
+            // Truesilver Champion.
+            { "id": "R_BLADE", "name": "Mending Blade", "type": "weapon", "cost": 4, "attack": 2, "durability": 2,
+              "triggers": [ { "on": "attack", "scope": "friendlyHero", "effects": [ { "do": "heal", "amount": 2, "to": "friendlyHero" } ] } ] },
+            { "id": "R_EOT_BLADE", "name": "Dusk Blade", "type": "weapon", "cost": 1, "attack": 1, "durability": 2,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+
+            // ---------- Secrets ----------
+            // Explosive Trap.
+            { "id": "R_TRAP", "name": "Blast Trap", "type": "spell", "cost": 2, "keywords": ["secret"],
+              "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
+            // Counterspell.
+            { "id": "R_COUNTER", "name": "Nullify", "type": "spell", "cost": 3, "keywords": ["secret"],
+              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] },
+            // Spellbender.
+            { "id": "R_BENDER", "name": "Mirror Ward", "type": "spell", "cost": 3, "keywords": ["secret"],
+              "triggers": [ { "on": "spellCast", "scope": "enemy", "if": { "castOn": { "type": "minion" } },
+                              "effects": [ { "do": "summon", "card": "R_BENDER_TOKEN" }, { "do": "redirectSpell" } ] } ] },
+            { "id": "R_BENDER_TOKEN", "name": "Ward Image", "type": "minion", "cost": 1, "attack": 1, "health": 3, "collectible": false },
+            // Explosive Runes (without the excess damage) and Potion of Polymorph.
+            { "id": "R_RUNES", "name": "Blast Runes", "type": "spell", "cost": 3, "keywords": ["secret"],
+              "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "damage", "amount": 6, "to": "eventSubject" } ] } ] },
+            { "id": "R_POTION", "name": "Woolly Draught", "type": "spell", "cost": 3, "keywords": ["secret"],
+              "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "transform", "card": "R_SHEEP", "to": "eventSubject" } ] } ] },
+            // Snipe-like, but harmless: for checking the order against minion triggers.
+            { "id": "R_WATCH", "name": "Watchful Eye", "type": "spell", "cost": 2, "keywords": ["secret"],
+              "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] }
+          ]
+        }
+        """;
+
+    public static readonly CardDatabase Database = TestCards.Database.With(("rules.json", Json));
+
+    private static CardDefinition Get(string id) => Database.Get(id);
+
+    public static CardDefinition Juggler => Get("R_JUGGLER");
+    public static CardDefinition Ghoul => Get("R_GHOUL");
+    public static CardDefinition Archer => Get("R_ARCHER");
+    public static CardDefinition Pyro => Get("R_PYRO");
+    public static CardDefinition Teacher => Get("R_TEACHER");
+    public static CardDefinition Seedling => Get("R_SEEDLING");
+    public static CardDefinition Sprout => Get("R_SPROUT");
+    public static CardDefinition Turtle => Get("R_TURTLE");
+    public static CardDefinition Footman => Get("R_FOOTMAN");
+    public static CardDefinition Sheep => Get("R_SHEEP");
+    public static CardDefinition Mourner => Get("R_MOURNER");
+    public static CardDefinition Boomer => Get("R_BOOMER");
+    public static CardDefinition Sufferer => Get("R_SUFFERER");
+    public static CardDefinition Martyr => Get("R_MARTYR");
+    public static CardDefinition Scorcher => Get("R_SCORCHER");
+    public static CardDefinition Mender => Get("R_MENDER");
+    public static CardDefinition EotImp => Get("R_EOT_IMP");
+    public static CardDefinition Dawn => Get("R_DAWN");
+    public static CardDefinition Spotter => Get("R_SPOTTER");
+    public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
+    public static CardDefinition Leech => Get("R_LEECH");
+    public static CardDefinition Smite => Get("R_SMITE");
+    public static CardDefinition Ripple => Get("R_RIPPLE");
+    public static CardDefinition Backfire => Get("R_BACKFIRE");
+    public static CardDefinition CallPyro => Get("R_CALL_PYRO");
+    public static CardDefinition Surge => Get("R_SURGE");
+    public static CardDefinition Blade => Get("R_BLADE");
+    public static CardDefinition EotBlade => Get("R_EOT_BLADE");
+    public static CardDefinition Trap => Get("R_TRAP");
+    public static CardDefinition Counter => Get("R_COUNTER");
+    public static CardDefinition Bender => Get("R_BENDER");
+    public static CardDefinition BenderToken => Get("R_BENDER_TOKEN");
+    public static CardDefinition Runes => Get("R_RUNES");
+    public static CardDefinition Potion => Get("R_POTION");
+    public static CardDefinition Watch => Get("R_WATCH");
+}
