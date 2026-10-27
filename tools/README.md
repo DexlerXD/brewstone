@@ -1,0 +1,88 @@
+# Инструменты разработки
+
+Всё здесь — для проверки изменений: тесты без NuGet, прогон ботов на реальных картах,
+скриншоты клиента без экрана. Нужен .NET 8 SDK; для клиента — Godot 4.7 .NET.
+
+## Тесты без NuGet: `TestRunner/`
+
+Обычный способ — `dotnet test engine/BrewStone.Engine.Tests` и `dotnet test server/BrewStone.Net.Tests`.
+Там, где NuGet недоступен (песочница без интернета), xUnit не восстановить. Тогда те же тесты
+запускаются консольным приложением с маленькой заменой xUnit (`TestRunner/Shim.cs`):
+
+```bash
+dotnet run --project tools/TestRunner/Engine          # все тесты движка
+dotnet run --project tools/TestRunner/Engine -- Kc    # только классы, в имени которых есть "Kc"
+dotnet run --project tools/TestRunner/Net             # сетевые тесты
+```
+
+Проекты подхватывают все `*.cs` из папок тестов сами, ничего добавлять не нужно. Если тест
+использует метод `Assert`, которого нет в `Shim.cs`, его надо дописать туда.
+
+## Данные карт
+
+Данные карт Hearthstone принадлежат Blizzard и в репозиторий не попадают. Импорт (один раз):
+
+```bash
+dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU
+# -> cards-cache/hsjson-22611-ruRU.json
+```
+
+Если api.hearthstonejson.com недоступен, файлы `cards.json` можно скачать вручную и
+сконвертировать: `import --file cards.ruRU.json --english cards.enUS.json --build 22611 --lang ruRU`
+(подробнее в `docs/cards.md`).
+
+## Партии ботов: `BotFuzz/`
+
+Играет много партий бот против бота случайными колодами на реальных картах и сообщает о падениях,
+ошибках движка и зависших партиях. Самая быстрая проверка, что изменение движка ничего не сломало.
+
+```bash
+dotnet run --project tools/BotFuzz -- cards-cache/hsjson-22611-ruRU.json 100
+dotnet run --project tools/BotFuzz -- <данные> 100 --format standard-2017-12 --focus ids.txt
+```
+
+`--focus` — файл с id карт (по одному в строке): колоды собираются в основном из них,
+в конце выводятся те, что так и не были разыграны. Код возврата не 0, если что-то пошло не так.
+
+## Клиент без экрана: `shot.sh` и DevDriver
+
+Клиент понимает аргументы после `--` (`client/src/Dev/DevDriver.cs`). С `xvfb-run` его можно
+запустить без монитора, нажать что нужно и сохранить скриншоты:
+
+```bash
+GODOT=/path/to/godot-mono tools/shot.sh -- \
+  --quickstart --mode hotseat --data "$PWD/cards-cache/hsjson-22611-ruRU.json" \
+  --p1 mage --p2 warlock --seed 3 --no-art \
+  --click "8:960,700" --shots "6;12" --shot-prefix /tmp/shot --quit-after 13
+```
+
+| Аргумент | Что делает |
+|---|---|
+| `--quickstart` | сразу начать матч с настройками меню |
+| `--data FILE` | файл данных карт |
+| `--p1 KEY`, `--p2 KEY` | колоды: `mage`, `warlock`, `warrior` или код колоды |
+| `--mode bot\|hotseat\|bots` | `bots` — играют два бота |
+| `--seed N` | сид партии |
+| `--click "T:X,Y;…"` | клик в секунду T по точке окна X,Y (`rT:X,Y` — правой кнопкой) |
+| `--move "T:X,Y;…"` | передвинуть мышь (наведение, стрелка прицеливания) |
+| `--drag "T:X,Y>X,Y;…"` | нажать, протянуть за полсекунды, отпустить |
+| `--type "T:текст;…"` | ввести текст в поле с фокусом |
+| `--shots "T;T;…"` | скриншоты, сохраняются как `PREFIX-01.png`, `PREFIX-02.png`, … |
+| `--shot-prefix PATH` | куда сохранять скриншоты |
+| `--quit-after T` | выйти через T секунд |
+| `--no-art`, `--no-art-download` | без артов карт / не скачивать недостающие |
+| `--cheats`, `--open-decks` | в лобби: разрешить читы, открытые колоды |
+
+Сетевая игра двух клиентов на одной машине (для проверки протокола):
+
+```bash
+tools/shot.sh -- --net host --port 7790 --name A --deck mage --auto-ready --data … --shots … --shot-prefix /tmp/host --quit-after 40 &
+tools/shot.sh -- --net join --address 127.0.0.1:7790 --name B --deck warlock --auto-ready --data … --shots … --shot-prefix /tmp/join --quit-after 40
+```
+
+Под Xvfb кадров в секунду мало, анимации на скриншотах выглядят застывшими — это не баг.
+
+## Прочее
+
+- `publish-server.sh` / `publish-server.bat` — сборка сервера для VPS.
+- `make_deckcode_remap.py` — таблица соответствия id карт для кодов колод.

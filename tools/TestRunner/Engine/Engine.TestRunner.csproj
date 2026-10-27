@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Engine tests without xUnit from NuGet: see ../Shim.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The engine's InternalsVisibleTo is for this name. -->
+    <AssemblyName>BrewStone.Engine.Tests</AssemblyName>
+    <NoWarn>CS8600;CS8602;CS8604;CS8625;CS0618</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Compile Include="../Shim.cs" />
+    <Compile Include="../../../engine/BrewStone.Engine.Tests/*.cs" />
+    <ProjectReference Include="../../../engine/BrewStone.Engine/BrewStone.Engine.csproj" />
+  </ItemGroup>
+</Project>
