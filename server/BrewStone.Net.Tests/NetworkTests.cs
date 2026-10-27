@@ -252,6 +252,29 @@ public sealed class NetworkTests : IDisposable
     }
 
     [Fact]
+    public void The_targeting_arrow_goes_to_the_other_player()
+    {
+        var (alice, bob) = StartMatch();
+        var aim = new AimInfo(AimSource.Character, 12, 34, 100, 200, true);
+
+        alice.SendAim(aim, heldCard: 7);
+        WaitUntil(() =>
+        {
+            bob.Poll();
+            return bob.OpponentAim == aim && bob.OpponentHeldCard == 7;
+        }, "bob sees alice's arrow and the card she holds");
+        alice.Poll();
+        Assert.Null(alice.OpponentAim);
+
+        alice.SendAim(null);
+        WaitUntil(() =>
+        {
+            bob.Poll();
+            return bob.OpponentAim is null && bob.OpponentHeldCard is null;
+        }, "the arrow goes away");
+    }
+
+    [Fact]
     public void A_player_who_drops_out_gets_their_seat_and_game_back()
     {
         var (alice, bob) = StartMatch();

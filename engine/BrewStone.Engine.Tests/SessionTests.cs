@@ -304,7 +304,9 @@ public class VisibilityTests
     {
         var cards = TestCards.With("""
             { "id": "T_NEGATE", "name": "Negate", "type": "spell", "cost": 3, "keywords": ["secret"],
-              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] }
+              "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] },
+            { "id": "T_TWO_NEGATES", "name": "Two Negates", "type": "spell", "cost": 0,
+              "effects": [ { "do": "castRandomSpell", "where": { "id": "T_NEGATE" }, "count": 2 } ] }
             """);
         var session = new GameSession(new GameSetup
         {
@@ -357,6 +359,70 @@ public class VisibilityTests
         Assert.False(bobs.Names.ContainsKey(secret.Id));
         Assert.Null(bobs.Views.Single().Opponent.Secrets.Single().Card);
         Assert.Equal("T_NEGATE", ((EventsUpdate)Visibility.ForPlayer(update, 0)!).Events.OfType<CardPlayed>().Single().CardDefinitionId);
+    }
+
+    [Fact]
+    public void Updates_carry_the_stats_as_they_change()
+    {
+        using var session = Started();
+        session.Send(new DebugCommand(DebugAction.Summon, TestCards.Brute.Id, TargetPlayer: 1) { Player = 0 });
+        var summoned = Next<EventsUpdate>(session);
+        var brute = summoned.Views[0].Opponent.Board.Single();
+        Assert.Equal(summoned.Events.Count, summoned.Stats.Count);
+
+        session.Send(new DebugCommand(DebugAction.AddToHand, TestCards.Blaze.Id) { Player = 0 });
+        var added = Next<EventsUpdate>(session).Views[0].Me.Hand.Last();
+        session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        Next<EventsUpdate>(session);
+        session.Send(new PlayCardCommand(added.Id, brute.Id, null, null) { Player = 0 });
+        var played = Next<EventsUpdate>(session);
+
+        // At the damage event the 4/5 is at -1 health, before it dies.
+        var hit = played.Events.ToList().FindIndex(e => e is DamageDealt d && d.TargetId == brute.Id);
+        var atHit = played.Stats[hit]!.Characters.Single(c => c.Id == brute.Id);
+        Assert.Equal(-1, atHit.Health);
+    }
+
+    [Fact]
+    public void Costs_of_the_other_players_hand_arent_sent()
+    {
+        using var session = Started();
+        session.Send(new RefreshCommand { Player = 0 });
+        var views = Next<EventsUpdate>(session).Views;
+        var stats = new BoardStats(Array.Empty<CharacterStats>())
+        {
+            Hand = new[] { new HandCardStats(5, 1, 0, 0), new HandCardStats(77, 2, 0, 0) },
+        };
+        var update = new EventsUpdate(new GameEvent[] { new TurnEnded(0) }, new Dictionary<int, string>())
+        {
+            Views = views,
+            HiddenFrom = new IReadOnlySet<int>[] { new HashSet<int> { 77 }, new HashSet<int> { 5 } },
+            Stats = new[] { stats },
+        };
+
+        var forAlice = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        Assert.Equal(5, Assert.Single(forAlice.Stats[0]!.Hand).Id);
+        var forBob = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.Equal(77, Assert.Single(forBob.Stats[0]!.Hand).Id);
+    }
+
+    [Fact]
+    public void Secrets_cast_by_an_effect_stay_hidden_even_when_they_dont_stick()
+    {
+        using var session = Started();
+        session.Send(new DebugCommand(DebugAction.AddToHand, "T_TWO_NEGATES") { Player = 0 });
+        var views = Next<EventsUpdate>(session).Views;
+        var card = views[0].Me.Hand.Last(c => c.Card!.Id == "T_TWO_NEGATES");
+        session.Send(new PlayCardCommand(card.Id) { Player = 0 });
+
+        var update = Next<EventsUpdate>(session);
+        var casts = update.Events.OfType<SpellCastByEffect>().ToList();
+        Assert.Equal(2, casts.Count); // the second is a duplicate and doesn't become a secret
+        var bobs = (EventsUpdate)Visibility.ForPlayer(update, 1)!;
+        Assert.All(bobs.Events.OfType<SpellCastByEffect>(), c => Assert.Equal("", c.CardDefinitionId));
+        Assert.DoesNotContain(bobs.Names.Values, n => n == "Negate");
+        var alices = (EventsUpdate)Visibility.ForPlayer(update, 0)!;
+        Assert.All(alices.Events.OfType<SpellCastByEffect>(), c => Assert.Equal("T_NEGATE", c.CardDefinitionId));
     }
 
     [Fact]

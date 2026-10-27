@@ -91,6 +91,11 @@ public partial class MatchScreen
         _banner.Modulate = Colors.Transparent;
         _floats.AddChild(_banner);
 
+        _theirArrow = new AimArrow { Visible = false };
+        AddChild(_theirArrow);
+        _myArrow = new AimArrow { Visible = false };
+        AddChild(_myArrow);
+
         _previewLayer = new Control { Size = new Vector2(1920, 1080), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_previewLayer);
 
@@ -112,7 +117,11 @@ public partial class MatchScreen
         ClearChildren(_previewLayer);
         _characterWidgets.Clear();
         _handWidgets.Clear();
+        _opponentHandRest.Clear();
+        _aimHovered = null;
         _powerWidgets.Clear();
+        _weaponWidgets.Clear();
+        _crystalPanels.Clear();
 
         if (_views is null)
         {
@@ -153,6 +162,8 @@ public partial class MatchScreen
         hero.Position = new Vector2(CenterX, heroY) - HeroWidget.PortraitSize / 2;
         hero.Clicked += button => OnCharacterClicked(player.Hero, button);
         hero.SetGlow(CharacterGlow(player.Hero));
+        if (_exploded.Contains(player.Hero.Id))
+            hero.Modulate = new Color(1, 1, 1, 0); // blew up at the end of the game
         AddWidget(hero);
         _characterWidgets[player.Hero.Id] = hero;
 
@@ -173,6 +184,7 @@ public partial class MatchScreen
             var weaponWidget = WeaponWidget.Create(weapon, player);
             weaponWidget.Position = new Vector2(CenterX - 104 - 104, heroY - 52);
             AddWidget(weaponWidget);
+            _weaponWidgets[player.Index] = (weapon.Id, weaponWidget);
         }
 
         for (var i = 0; i < player.Secrets.Count; i++)
@@ -212,15 +224,20 @@ public partial class MatchScreen
 
         var crystals = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         crystals.AddThemeConstantOverride("separation", 4);
+        var panels = new List<Panel>();
+        _crystalPanels[player.Index] = panels;
         for (var i = 0; i < 10; i++)
         {
             var color = i < player.Mana ? Palette.Mana
                 : i < player.MaxMana - player.LockedMana ? new Color("23324a")
                 : i < player.MaxMana ? new Color("6b2a2a")
                 : new Color(0, 0, 0, 0.25f);
-            var crystal = new Panel { CustomMinimumSize = new Vector2(20, 20), MouseFilter = MouseFilterEnum.Ignore };
+            var crystal = new Panel { CustomMinimumSize = new Vector2(20, 20), MouseFilter = MouseFilterEnum.Ignore, PivotOffset = new Vector2(10, 10) };
             crystal.AddThemeStyleboxOverride("panel", Palette.Box(color, Colors.Black, 1, 5));
+            if (i >= player.MaxMana - player.LockedMana && i < player.MaxMana)
+                crystal.AddChild(Palette.Placed("✖", 13, Vector2.Zero, new Vector2(20, 20), new Color("ff9a8a"), Palette.Bold, 2));
             crystals.AddChild(crystal);
+            panels.Add(crystal);
         }
 
         box.AddChild(crystals);
@@ -239,14 +256,18 @@ public partial class MatchScreen
     {
         var count = player.Board.Count;
         var spacing = choosingPosition ? 182f : 146f;
-        var width = count * spacing - (spacing - MinionWidget.TokenSize.X);
+        // A minion card dragged over our board opens a gap where it would go.
+        var gap = player.Index == _viewer && !choosingPosition ? _dragSlot : null;
+        var slots = count + (gap is null ? 0 : 1);
+        var width = slots * spacing - (spacing - MinionWidget.TokenSize.X);
         var left = CenterX - width / 2;
 
         for (var i = 0; i < count; i++)
         {
             var minion = player.Board[i];
             var widget = MinionWidget.Create(minion, player);
-            widget.Position = new Vector2(left + i * spacing, centerY - MinionWidget.TokenSize.Y / 2);
+            var slot = gap is { } g && i >= g ? i + 1 : i;
+            widget.Position = new Vector2(left + slot * spacing, centerY - MinionWidget.TokenSize.Y / 2);
             widget.Clicked += button => OnCharacterClicked(minion, button);
             widget.SetGlow(CharacterGlow(minion));
             AddWidget(widget);
@@ -292,6 +313,7 @@ public partial class MatchScreen
             widget.Position = new Vector2(smallLeft + i * smallSpacing, 6);
             AddWidget(widget);
             _handWidgets[card.Id] = widget;
+            _opponentHandRest[card.Id] = widget.Position;
         }
 
         // Own hand along the bottom.
@@ -305,10 +327,23 @@ public partial class MatchScreen
             var widget = HandCardWidget.Create(card, HandScale, me);
             widget.Position = new Vector2(left + i * spacing, 1080 - size.Y - 8);
             widget.Clicked += button => OnHandCardClicked(card, button);
+            widget.DragPressed += () => OnHandCardPressed(card);
+            if (_drag is { Ghost: not null } dragged && dragged.Card.Id == card.Id)
+                widget.Visible = false; // it's under the mouse
             widget.Highlight(_pending is { Kind: ActionKind.PlayCard } pending && pending.SourceId == card.Id ? Palette.Selected
                 : CanAct && _mode == Mode.Idle && card.Playable ? Palette.Ready : null);
             if (_pending is { Kind: ActionKind.PlayCard } p && p.SourceId == card.Id)
+            {
                 widget.Position -= new Vector2(0, 26);
+                if (_mode == Mode.ChoosingTarget)
+                {
+                    // Aiming: the card is held up over the table, the arrow comes from it.
+                    widget.PivotOffset = widget.Size / 2;
+                    widget.Scale = Vector2.One * 1.25f;
+                    widget.Position = new Vector2(230, MyBoardY - 20) - widget.Size / 2;
+                    widget.ZIndex = 10;
+                }
+            }
             AddWidget(widget);
             // A card under the mouse rises a little.
             var resting = widget.Position;
@@ -352,7 +387,23 @@ public partial class MatchScreen
                           && !view.Me.HeroPower.Usable
                           && (!view.Me.Hero.CanAttack || view.Me.Hero.AttackTargets.Count == 0)
                           && view.Me.Board.All(m => !m.CanAttack || m.AttackTargets.Count == 0);
-        _endTurn.Modulate = nothingLeft ? new Color(0.7f, 1.4f, 0.7f) : Colors.White;
+        // Nothing left to do: the button glows green and gently pulses.
+        if (nothingLeft && _endTurnPulse is null)
+        {
+            _endTurn.PivotOffset = _endTurn.Size / 2;
+            _endTurnPulse = _endTurn.CreateTween().SetLoops();
+            _endTurnPulse.TweenProperty(_endTurn, "modulate", new Color(0.7f, 1.5f, 0.7f), 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.Parallel().TweenProperty(_endTurn, "scale", Vector2.One * 1.05f, 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.TweenProperty(_endTurn, "modulate", new Color(0.6f, 1.15f, 0.6f), 0.6).SetTrans(Tween.TransitionType.Sine);
+            _endTurnPulse.Parallel().TweenProperty(_endTurn, "scale", Vector2.One, 0.6).SetTrans(Tween.TransitionType.Sine);
+        }
+        else if (!nothingLeft && _endTurnPulse is not null)
+        {
+            _endTurnPulse.Kill();
+            _endTurnPulse = null;
+            _endTurn.Modulate = Colors.White;
+            _endTurn.Scale = Vector2.One;
+        }
 
         _hint.Text = _crash is not null ? "Движок упал — подробности в журнале."
             : view.Phase == GamePhase.Over ? ""
@@ -377,8 +428,19 @@ public partial class MatchScreen
     private void ShowPreview(Widget widget)
     {
         ClearChildren(_previewLayer);
+        if (_mode == Mode.ChoosingTarget)
+            return; // the arrow and the highlight are enough; a big card would cover the targets
         if (widget.Preview?.Invoke() is not { } preview)
             return;
+
+        // The card in the preview leans towards the mouse (see UpdateTilt).
+        if (FindCard(preview) is { } face)
+        {
+            var tilt = TiltView.Wrap(face);
+            if (face == preview)
+                preview = tilt;
+            _tilt = (tilt, widget);
+        }
 
         var center = widget.GetGlobalRect().GetCenter();
         var x = center.X < CenterX ? center.X + widget.Size.X / 2 + 30 : center.X - widget.Size.X / 2 - 30 - preview.Size.X;
@@ -386,6 +448,40 @@ public partial class MatchScreen
         var y = Math.Clamp(center.Y - preview.Size.Y / 2, 10, 1070 - preview.Size.Y);
         preview.Position = new Vector2(x, y);
         _previewLayer.AddChild(preview);
+    }
+
+    private (TiltView View, Widget Source)? _tilt;
+
+    /// <summary>Where the other player's cards in hand rest (one of them may be lifted, see ShowTheirHeldCard).</summary>
+    private readonly Dictionary<int, Vector2> _opponentHandRest = new();
+    private Tween? _endTurnPulse;
+
+    private static CardFace? FindCard(Node node)
+    {
+        if (node is CardFace face)
+            return face;
+        foreach (var child in node.GetChildren())
+        {
+            if (FindCard(child) is { } found)
+                return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>The previewed card leans the way the mouse is on the thing it previews.</summary>
+    private void UpdateTilt()
+    {
+        if (_tilt is not { } tilt || !IsInstanceValid(tilt.View) || !IsInstanceValid(tilt.Source))
+        {
+            _tilt = null;
+            return;
+        }
+
+        var rect = tilt.Source.GetGlobalRect();
+        var mouse = GetGlobalMousePosition();
+        var lean = (mouse - rect.GetCenter()) / (rect.Size / 2);
+        tilt.View.Lean(lean);
     }
 
     #endregion

@@ -144,6 +144,9 @@ public partial class MatchScreen : Control
         while (_connection.TryGetUpdate(out var update))
             Enqueue(update);
         changed |= PumpQueue();
+        UpdateAim(delta);
+        UpdateTilt();
+        UpdateBoardLean();
 
         if (changed)
             Render();
@@ -166,6 +169,8 @@ public partial class MatchScreen : Control
                 if (!log)
                     break;
                 _newEvents.AddRange(events.Events);
+                foreach (var over in events.Events.OfType<GameOver>())
+                    _exploded.UnionWith(_views[0].Players.Where(p => over.WinnerIndex != p.Index).Select(p => p.Hero.Id));
                 foreach (var line in LogLines(events, _views))
                     AppendLog(line);
                 break;
@@ -430,8 +435,9 @@ public partial class MatchScreen : Control
             return;
         }
 
-        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && _pending is not null)
+        if (input is InputEventKey { Pressed: true, Keycode: Key.Escape } && (_pending is not null || _drag is not null))
         {
+            EndDrag();
             CancelAction();
             Render();
             GetViewport().SetInputAsHandled();

@@ -38,7 +38,7 @@ public static class Visibility
             CardAddedToHand a when Hidden(a.CardId) => a with { CardDefinitionId = "" },
             CardShuffledIntoDeck s when Hidden(s.CardId) => s with { CardDefinitionId = "" },
             CardTransformedInHand t when Hidden(t.NewCardId) => t with { CardDefinitionId = "" },
-            CardPlayed c when Hidden(c.CardId) => c with { CardDefinitionId = "", CreatedBy = null },
+            CardPlayed c when Hidden(c.CardId) => c with { CardDefinitionId = "", CreatedBy = null, Text = null },
             // A Secret cast by an effect (Yogg-Saron) stays secret.
             SpellCastByEffect c when Hidden(c.CardId) => c with { CardDefinitionId = "" },
             CardExpired x when x.PlayerIndex != player => x with { CardDefinitionId = "" },
@@ -47,7 +47,11 @@ public static class Visibility
         }).ToList();
 
         var names = update.Names.Where(n => !Hidden(n.Key)).ToDictionary(n => n.Key, n => n.Value);
-        return new EventsUpdate(events, names) { Views = update.Views };
+        // Costs of the other player's cards in hand aren't for us.
+        var stats = update.Stats.Select(s => s is null || s.Hand.Count == 0 || !s.Hand.Any(h => Hidden(h.Id))
+            ? s
+            : s with { Hand = s.Hand.Where(h => !Hidden(h.Id)).ToList() }).ToList();
+        return new EventsUpdate(events, names) { Views = update.Views, Stats = stats };
     }
 
     private static Prompt HideFrom(Prompt prompt, int player) => prompt.Player == player ? prompt : Hide(prompt);

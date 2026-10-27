@@ -39,7 +39,7 @@
     { "id": "ICC_201", "name": "Roll the Bones", "type": "spell",
       "effects": [ { "do": "script", "name": "rollTheBones" } ] },
     { "id": "LOOT_210", "name": "Sudden Betrayal", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyHero",
+      "triggers": [ { "on": "attacked", "scope": "friendlyHero", "causeWhere": { "type": "minion" },
                       "effects": [ { "do": "redirectAttack", "to": { "from": "adjacentToAttacker", "random": 1 } } ] } ] },
     { "id": "EX1_131", "name": "Defias Ringleader", "type": "minion",
       "battlecry": [ { "do": "summon", "card": "EX1_131t", "if": "combo" } ] },

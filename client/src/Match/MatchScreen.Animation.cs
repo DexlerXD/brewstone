@@ -162,7 +162,8 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
+        update.Events.Any(e => e is CardPlayed or WeaponDestroyed or CharacterFrozen or CharacterThawed or MinionSilenced
+            or StealthLost or FatigueDamage or GameOver or DivineShieldLost or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
@@ -171,6 +172,9 @@ public partial class MatchScreen
         _animationEpoch++;
         _queue.Clear();
         _introDone = false;
+        _exploded.Clear();
+        _lastMana.Clear();
+        _lastWeapon.Clear();
         _animating = false;
         _queueBusy = false;
         _skipping = false;
@@ -206,8 +210,13 @@ public partial class MatchScreen
         try
         {
             var events = update.Events;
+            _stats = update.Stats;
+            _statsApplied = -1;
             for (var i = 0; i < events.Count && epoch == _animationEpoch; i++)
             {
+                // The table catches up with everything before this event.
+                ApplyStatsUpTo(i - 1);
+                _eventIndex = i;
                 switch (events[i])
                 {
                     case CardPlayed played:
@@ -231,7 +240,7 @@ public partial class MatchScreen
                         break;
                     case SpellCastByEffect cast:
                         _origin = BigCardCenter;
-                        await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4);
+                        await ShowCardStep(cast.CardDefinitionId, cast.TargetId is null ? 0.7 : 0.4, owner: cast.PlayerIndex);
                         if (cast.TargetId is { } castAt && HeroCenter(cast.PlayerIndex) is { } caster)
                             await Projectile(caster, castAt, _config.Cards?.TryGet(cast.CardDefinitionId, out var cast2) == true ? cast2 : null);
                         break;
@@ -250,6 +259,13 @@ public partial class MatchScreen
                         break;
                     case CardAddedToHand added when _origin is { } from:
                         _addedFrom[added.CardId] = from;
+                        break;
+                    case WeaponDestroyed destroyed:
+                        await BreakWeaponStep(destroyed);
+                        break;
+                    case WeaponDurabilityLost lost when _weaponWidgets.Values.FirstOrDefault(w => w.Id == lost.WeaponId).Widget is { } worn
+                                                         && IsInstanceValid(worn):
+                        Flash(worn, new Color(1, 0.4f, 0.3f, 0.5f));
                         break;
                     case CardBurned burned:
                         await BurnStep(burned.PlayerIndex, burned.CardDefinitionId, null);
@@ -302,7 +318,30 @@ public partial class MatchScreen
                     }
                     case SecretRevealed secret:
                         ShowBanner($"Секрет: {CardName(secret.CardDefinitionId)}!");
-                        await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy);
+                        await ShowCardStep(secret.CardDefinitionId, 0.9, secret.CreatedBy, secret.PlayerIndex);
+                        break;
+                    case CharacterFrozen frozen:
+                        await FreezeStep(frozen.CharacterId);
+                        break;
+                    case CharacterThawed thawed:
+                        ThawStep(thawed.CharacterId);
+                        break;
+                    case MinionSilenced silenced:
+                        await SilenceStep(silenced.MinionId);
+                        break;
+                    case StealthLost revealed when CenterOf(revealed.MinionId) is { } at:
+                        Flash(_characterWidgets[revealed.MinionId], new Color(1, 1, 1, 0.6f));
+                        Burst(at, new Color(0.75f, 0.7f, 0.9f), 18, 0.7f);
+                        await Wait(0.25);
+                        break;
+                    case KeywordsGained gained when gained.Keywords.Contains("Stealth") && _characterWidgets.TryGetValue(gained.MinionId, out var hiding):
+                        await FadeIntoStealth(hiding);
+                        break;
+                    case FatigueDamage fatigue:
+                        await FatigueStep(fatigue);
+                        break;
+                    case GameOver over:
+                        await GameOverStep(over, views);
                         break;
                     case SpellCountered countered:
                         ShowBanner($"{CardName(countered.CardDefinitionId)} отменено!");
@@ -310,7 +349,7 @@ public partial class MatchScreen
                         break;
                     case CardCastWhenDrawn cast:
                         _origin = BigCardCenter;
-                        await ShowCardStep(cast.CardDefinitionId, 0.6);
+                        await ShowCardStep(cast.CardDefinitionId, 0.6, owner: cast.PlayerIndex);
                         break;
                     case TurnStarted turn:
                         _origin = null;
@@ -325,6 +364,7 @@ public partial class MatchScreen
                                    or DivineShieldLost or WeaponDurabilityLost or EffectTriggered)
                             group.Add(events[i++]);
                         i--;
+                        ApplyStatsUpTo(i); // health drops together with the numbers
                         await HitStep(group, views);
                         break;
                     }
@@ -420,7 +460,8 @@ public partial class MatchScreen
         var start = fromHand is not null ? fromHand.GetGlobalRect().Position : new Vector2(CenterX, 0);
         if (fromHand is not null)
             fromHand.Visible = false;
-        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3), played.CreatedBy);
+        var shown = ShowBigCard(definition, start, 0.8 + (definition?.Type == CardType.Minion ? 0 : 0.3), played.CreatedBy,
+            played.PlayerIndex, played.Text);
         _origin = BigCardCenter;
         await Wait(shown - 0.3);
         if (played.TargetId is { } aimedAt && definition?.Type != CardType.Minion)
@@ -606,6 +647,53 @@ public partial class MatchScreen
         await Wait(0.9 + shuffled.Count * 0.1);
     }
 
+    /// <summary>The stats changes of the update being played, by event (see <see cref="EventsUpdate.Stats"/>).</summary>
+    private IReadOnlyList<BoardStats?> _stats = Array.Empty<BoardStats?>();
+
+    private int _statsApplied = -1;
+    private int _eventIndex;
+
+    /// <summary>Shows the stats as they were after the event at <paramref name="index"/> (and all before it).</summary>
+    private void ApplyStatsUpTo(int index)
+    {
+        for (var k = _statsApplied + 1; k <= index && k < _stats.Count; k++)
+        {
+            if (_stats[k] is not { } changed)
+                continue;
+            foreach (var stats in changed.Characters)
+            {
+                if (!_characterWidgets.TryGetValue(stats.Id, out var widget) || !IsInstanceValid(widget))
+                    continue;
+                switch (widget)
+                {
+                    case MinionWidget minion:
+                        minion.Restat(stats with { Health = Math.Max(0, stats.Health) });
+                        break;
+                    case HeroWidget hero:
+                        if (stats.Armor < hero.Hero.Armor)
+                            CrackArmor(hero);
+                        hero.Restat(stats);
+                        break;
+                }
+            }
+
+            foreach (var weapon in changed.Weapons)
+            {
+                if (_weaponWidgets.TryGetValue(weapon.Player, out var shown) && shown.Id == weapon.Id
+                    && shown.Widget is WeaponWidget widget && IsInstanceValid(widget))
+                    widget.Restat(weapon);
+            }
+
+            foreach (var card in changed.Hand)
+            {
+                if (_handWidgets.TryGetValue(card.Id, out var shown) && shown is HandCardWidget widget && IsInstanceValid(widget))
+                    widget.Restat(card);
+            }
+        }
+
+        _statsApplied = Math.Max(_statsApplied, Math.Min(index, _stats.Count - 1));
+    }
+
     /// <summary>Battlecry targets of minions being played, by minion id.</summary>
     private readonly Dictionary<int, (int Target, CardDefinition Card)> _battlecries = new();
 
@@ -670,6 +758,7 @@ public partial class MatchScreen
         _dynamic.AddChild(widget);
         _characterWidgets[summoned.MinionId] = widget;
         _origin = place + MinionWidget.TokenSize / 2; // its Battlecry gives cards from here
+        ApplyStatsUpTo(_eventIndex); // as it is when it arrives (before its Battlecry's buffs)
 
         if (_handWidgets.TryGetValue(summoned.MinionId, out var card) && card.Visible)
         {
@@ -853,12 +942,16 @@ public partial class MatchScreen
 
     /// <summary>A card shown big on the left side (played by the other player, cast by an effect, a Secret).</summary>
     /// <returns>How long to wait before going on.</returns>
-    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold, string? createdBy = null)
+    /// <param name="owner">Whose card it is: fills in its Jade Golem size.</param>
+    /// <param name="text">The card's own text when it isn't the printed one (a Kazakus Potion).</param>
+    private double ShowBigCard(CardDefinition? definition, Vector2 from, double hold, string? createdBy = null,
+        int? owner = null, string? text = null)
     {
         const float scale = 1.25f;
         HideBigCard();
+        var ownerView = owner is { } index && View is { } view ? view.Players[index] : null;
         Control face = definition is not null
-            ? CardFace.Create(CardInfo.From(definition), scale)
+            ? CardFace.Create(text is null ? CardInfo.From(definition) : CardInfo.From(definition) with { Text = text }, scale, owner: ownerView)
             : CardFace.Back(scale);
         var size = CardFace.BaseSize * scale;
         face.Size = size;
@@ -905,10 +998,10 @@ public partial class MatchScreen
         card.AddChild(box);
     }
 
-    private async Task ShowCardStep(string definitionId, double hold, string? createdBy = null)
+    private async Task ShowCardStep(string definitionId, double hold, string? createdBy = null, int? owner = null)
     {
         var definition = definitionId.Length > 0 && _config.Cards?.TryGet(definitionId, out var card) == true ? card : null;
-        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold, createdBy));
+        await Wait(ShowBigCard(definition, new Vector2(CenterX, MiddleY), hold, createdBy, owner));
     }
 
     private async Task AttackStep(AttackDeclared attack)
@@ -990,7 +1083,7 @@ public partial class MatchScreen
                         Flash(buffed, new Color(1, 0.9f, 0.3f, 0.4f));
                     break;
                 case DivineShieldLost lost when _characterWidgets.TryGetValue(lost.MinionId, out var shielded):
-                    Flash(shielded, new Color(1, 0.85f, 0.3f, 0.8f));
+                    PopShield(shielded);
                     break;
             }
         }
@@ -1075,6 +1168,313 @@ public partial class MatchScreen
 
     #endregion
 
+    #region Keywords and endings
+
+    /// <summary>Heroes that blew up at the end of the game: they stay gone.</summary>
+    private readonly HashSet<int> _exploded = new();
+
+    /// <summary>The Divine Shield bubble bursts.</summary>
+    private void PopShield(Control minion)
+    {
+        if (!AnimationsOn || !IsInstanceValid(minion))
+            return;
+        var rect = minion.GetGlobalRect();
+        var bubble = Palette.Decor(rect.Position - new Vector2(8, 8), rect.Size + new Vector2(16, 16),
+            Palette.Box(new Color(1f, 0.88f, 0.4f, 0.35f), new Color(1f, 0.92f, 0.5f), 4, 70));
+        bubble.PivotOffset = bubble.Size / 2;
+        _floats.AddChild(bubble);
+        var tween = Animate(bubble);
+        tween.TweenProperty(bubble, "scale", Vector2.One * 1.35f, 0.25).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(bubble, "modulate:a", 0.0, 0.25);
+        tween.TweenCallback(Callable.From(bubble.QueueFree));
+        Burst(rect.GetCenter(), new Color(1f, 0.88f, 0.4f), 30, 1.1f);
+    }
+
+    /// <summary>Ice grows over a character.</summary>
+    private async Task FreezeStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var rect = widget.GetGlobalRect();
+        var ice = Palette.Decor(rect.Position, rect.Size, Palette.Box(new Color(0.7f, 0.9f, 1f, 0.75f), Colors.White, 3, 50));
+        ice.PivotOffset = ice.Size / 2;
+        ice.Scale = Vector2.One * 0.2f;
+        _floats.AddChild(ice);
+        var tween = Animate(ice);
+        tween.TweenProperty(ice, "scale", Vector2.One, 0.3).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(ice, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(ice.QueueFree));
+        Burst(rect.GetCenter(), new Color(0.75f, 0.92f, 1f), 24, 0.6f);
+        await Wait(0.35);
+    }
+
+    /// <summary>The ice cracks and falls off in shards.</summary>
+    private void ThawStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var rect = widget.GetGlobalRect();
+        var ice = Palette.Decor(rect.Position, rect.Size, Palette.Box(new Color(0.7f, 0.9f, 1f, 0.5f), Palette.Frozen, 3, 50));
+        _floats.AddChild(ice);
+        Shake(ice, 4);
+        var tween = Animate(ice);
+        tween.TweenInterval(0.2);
+        tween.TweenCallback(Callable.From(() => Burst(rect.GetCenter(), new Color(0.8f, 0.95f, 1f), 30, 1f)));
+        tween.TweenProperty(ice, "modulate:a", 0.0, 0.25);
+        tween.TweenCallback(Callable.From(ice.QueueFree));
+    }
+
+    /// <summary>A wave goes out from the minion and its text goes grey.</summary>
+    private async Task SilenceStep(int id)
+    {
+        if (!AnimationsOn || !_characterWidgets.TryGetValue(id, out var widget) || !IsInstanceValid(widget))
+            return;
+        var center = widget.GetGlobalRect().GetCenter();
+        var ring = Palette.Box(new Color(0, 0, 0, 0), new Color(0.85f, 0.85f, 1f, 0.9f), 6, 200);
+        ring.DrawCenter = false;
+        var wave = Palette.Decor(center - new Vector2(100, 100), new Vector2(200, 200), ring);
+        wave.PivotOffset = wave.Size / 2;
+        wave.Scale = Vector2.One * 0.2f;
+        _floats.AddChild(wave);
+        var tween = Animate(wave);
+        tween.TweenProperty(wave, "scale", Vector2.One * 1.6f, 0.4).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(wave, "modulate:a", 0.0, 0.4);
+        tween.TweenCallback(Callable.From(wave.QueueFree));
+        var grey = widget.CreateTween();
+        grey.TweenProperty(widget, "modulate", new Color(0.55f, 0.55f, 0.6f), 0.15);
+        grey.TweenProperty(widget, "modulate", Colors.White, 0.35);
+        await Wait(0.4);
+    }
+
+    /// <summary>The minion fades into the shadows (Stealth).</summary>
+    private async Task FadeIntoStealth(Control widget)
+    {
+        if (!AnimationsOn || !IsInstanceValid(widget))
+            return;
+        var tween = Animate(widget);
+        tween.TweenProperty(widget, "modulate", new Color(0.6f, 0.6f, 0.8f, 0.4f), 0.25);
+        tween.TweenProperty(widget, "modulate", Colors.White, 0.25);
+        await Wait(0.3);
+    }
+
+    /// <summary>The armor shield cracks when damage gets through it.</summary>
+    private void CrackArmor(HeroWidget hero)
+    {
+        if (!AnimationsOn || !IsInstanceValid(hero))
+            return;
+        var rect = hero.GetGlobalRect();
+        var at = rect.Position + new Vector2(rect.Size.X - 20, rect.Size.Y - 70);
+        Burst(at, new Color(0.75f, 0.78f, 0.82f), 26, 0.9f);
+        var crack = Palette.Placed("✕", 40, at - new Vector2(30, 30), new Vector2(60, 60), new Color(0.95f, 0.95f, 1f), Palette.Bold, 5);
+        _floats.AddChild(crack);
+        var tween = Animate(crack);
+        tween.TweenInterval(0.15);
+        tween.TweenProperty(crack, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(crack.QueueFree));
+    }
+
+    /// <summary>An empty deck: a ghost card says so, then the hero takes the damage (the next event).</summary>
+    private async Task FatigueStep(FatigueDamage fatigue)
+    {
+        if (!AnimationsOn)
+            return;
+        var size = CardFace.BaseSize * 0.9f;
+        var card = Palette.Decor(Vector2.Zero, size, Palette.WithShadow(Palette.Box(new Color(0.15f, 0.12f, 0.18f, 0.92f), new Color("8a7aa8"), 3, 14)));
+        card.AddChild(Palette.Placed("Колода пуста", 22, new Vector2(0, 60), new Vector2(size.X, 40), Palette.Text, Palette.Bold, 4));
+        card.AddChild(Palette.Placed($"Усталость: −{fatigue.Amount}", 20, new Vector2(0, 120), new Vector2(size.X, 36), Palette.Damaged, Palette.Bold, 4));
+        var deck = DeckPoint(fatigue.PlayerIndex) - size / 2;
+        var shown = new Vector2(deck.X - 280, deck.Y + (fatigue.PlayerIndex == _viewer ? -120 : 60));
+        card.Position = deck;
+        card.PivotOffset = size / 2;
+        card.Scale = Vector2.One * 0.4f;
+        card.Modulate = new Color(1, 1, 1, 0);
+        _floats.AddChild(card);
+        var tween = Animate(card);
+        tween.TweenProperty(card, "position", shown, 0.3).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
+        tween.Parallel().TweenProperty(card, "scale", Vector2.One, 0.3);
+        tween.Parallel().TweenProperty(card, "modulate:a", 0.85, 0.2);
+        tween.TweenInterval(0.6);
+        tween.TweenProperty(card, "modulate:a", 0.0, 0.3);
+        tween.TweenCallback(Callable.From(card.QueueFree));
+        await Wait(0.8);
+    }
+
+    /// <summary>The loser's portrait cracks, shakes and blows up, like in Hearthstone.</summary>
+    private async Task GameOverStep(GameOver over, IReadOnlyList<GameView> views)
+    {
+        var losers = views[0].Players.Where(p => over.WinnerIndex != p.Index).Select(p => p.Hero.Id).ToList();
+        foreach (var id in losers)
+            _exploded.Add(id);
+        if (!AnimationsOn)
+            return;
+
+        var widgets = losers.Where(_characterWidgets.ContainsKey).Select(id => _characterWidgets[id]).Where(IsInstanceValid).ToList();
+        foreach (var hero in widgets)
+        {
+            // Cracks across the portrait.
+            foreach (var (from, to) in new[] { (new Vector2(30, 20), new Vector2(110, 140)), (new Vector2(130, 30), new Vector2(50, 120)), (new Vector2(80, 10), new Vector2(90, 150)) })
+            {
+                var line = new Line2D { Points = new[] { from, (from + to) / 2 + new Vector2(12, -8), to }, Width = 4, DefaultColor = new Color(1, 0.95f, 0.8f) };
+                hero.AddChild(line);
+            }
+
+            Shake(hero, 8);
+        }
+
+        await Wait(0.6);
+        foreach (var hero in widgets)
+        {
+            hero.PivotOffset = hero.Size / 2;
+            Burst(hero.GetGlobalRect().GetCenter(), new Color(1f, 0.6f, 0.25f), 70, 2.2f);
+            Burst(hero.GetGlobalRect().GetCenter(), new Color(0.45f, 0.4f, 0.35f), 50, 1.6f);
+            var tween = Animate(hero);
+            tween.TweenProperty(hero, "scale", Vector2.One * 1.4f, 0.12);
+            tween.TweenProperty(hero, "scale", Vector2.One * 0.2f, 0.25);
+            tween.Parallel().TweenProperty(hero, "modulate:a", 0.0, 0.25);
+        }
+
+        if (widgets.Count > 0)
+            ShakeTable(16);
+        await Wait(1.0);
+    }
+
+    #endregion
+
+    #region Mana and weapons
+
+    /// <summary>Weapons on the table, by player: the weapon's id and its widget.</summary>
+    private readonly Dictionary<int, (int Id, Widget Widget)> _weaponWidgets = new();
+
+    /// <summary>The ten mana crystals of each player, as drawn.</summary>
+    private readonly Dictionary<int, List<Panel>> _crystalPanels = new();
+
+    private readonly Dictionary<int, (int Mana, int Max, int Locked, int Overload)> _lastMana = new();
+    private readonly Dictionary<int, int?> _lastWeapon = new();
+
+    /// <summary>
+    /// After drawing: crystals that filled light up one by one (the start of a turn), spent ones
+    /// flash out, newly locked ones (Overload) flash red; a new weapon slams down.
+    /// </summary>
+    private void AnimateManaAndWeapons()
+    {
+        if (View is not { } view)
+            return;
+
+        foreach (var player in view.Players)
+        {
+            var now = (player.Mana, player.MaxMana, player.LockedMana, player.Overload);
+            var known = _lastMana.TryGetValue(player.Index, out var before);
+            _lastMana[player.Index] = now;
+            var weaponNow = _weaponWidgets.TryGetValue(player.Index, out var weapon) ? weapon.Id : (int?)null;
+            var weaponKnown = _lastWeapon.TryGetValue(player.Index, out var weaponBefore);
+            _lastWeapon[player.Index] = weaponNow;
+
+            if (Speed == AnimationSpeed.Off || _skipping)
+                continue;
+
+            if (known && _crystalPanels.TryGetValue(player.Index, out var crystals))
+                AnimateCrystals(crystals, before, now);
+
+            if (weaponKnown && weaponNow is not null && weaponNow != weaponBefore)
+                SlamWeapon(weapon.Widget);
+        }
+    }
+
+    private void AnimateCrystals(List<Panel> crystals, (int Mana, int Max, int Locked, int Overload) before,
+        (int Mana, int Max, int Locked, int Overload) now)
+    {
+        var lit = 0;
+        for (var i = 0; i < crystals.Count; i++)
+        {
+            var crystal = crystals[i];
+            var wasFull = i < before.Mana;
+            var isFull = i < now.Mana;
+            var wasLocked = i >= before.Max - before.Locked && i < before.Max;
+            var isLocked = i >= now.Max - now.Locked && i < now.Max;
+
+            if (isFull && !wasFull || i >= before.Max && i < now.Max)
+            {
+                // Lights up: a pop and a flash, one crystal after the other.
+                crystal.Scale = Vector2.One * 0.3f;
+                crystal.Modulate = new Color(2.2f, 2.2f, 2.6f);
+                var tween = Animate(crystal);
+                tween.TweenInterval(lit++ * 0.06);
+                tween.TweenProperty(crystal, "scale", Vector2.One, 0.25).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+                tween.Parallel().TweenProperty(crystal, "modulate", Colors.White, 0.4);
+            }
+            else if (wasFull && !isFull && !isLocked)
+            {
+                // Spent: the blue drains away.
+                var spent = Palette.Decor(Vector2.Zero, new Vector2(20, 20), Palette.Box(Palette.Mana.Lightened(0.3f), Colors.White, 1, 5));
+                crystal.AddChild(spent);
+                var tween = Animate(spent);
+                tween.TweenProperty(spent, "modulate:a", 0.0, 0.45).SetDelay(0.05);
+                tween.TweenCallback(Callable.From(spent.QueueFree));
+            }
+
+            if (isLocked && !wasLocked)
+            {
+                crystal.Modulate = new Color(2.5f, 0.8f, 0.6f);
+                var tween = Animate(crystal);
+                tween.TweenProperty(crystal, "modulate", Colors.White, 0.6);
+                Shake(crystal, 3);
+            }
+        }
+
+        if (now.Overload > before.Overload && crystals.Count > 0 && crystals[0].IsInsideTree())
+        {
+            var label = Palette.MakeLabel($"Перегрузка +{now.Overload - before.Overload}", 22, new Color("ff9a8a"), Palette.Bold, outline: 5);
+            label.Size = new Vector2(260, 34);
+            label.Position = crystals[0].GetGlobalRect().Position + new Vector2(0, -36);
+            _floats.AddChild(label);
+            var tween = Animate(label);
+            tween.TweenInterval(0.6);
+            tween.TweenProperty(label, "position:y", label.Position.Y - 24, 0.6);
+            tween.Parallel().TweenProperty(label, "modulate:a", 0.0, 0.6);
+            tween.TweenCallback(Callable.From(label.QueueFree));
+        }
+    }
+
+    /// <summary>A new weapon comes down on the table.</summary>
+    private void SlamWeapon(Widget weapon)
+    {
+        weapon.PivotOffset = weapon.Size / 2;
+        weapon.Scale = Vector2.One * 1.8f;
+        weapon.Modulate = new Color(1, 1, 1, 0);
+        var tween = Animate(weapon);
+        tween.TweenProperty(weapon, "scale", Vector2.One, 0.22).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.Parallel().TweenProperty(weapon, "modulate:a", 1.0, 0.12);
+        tween.TweenCallback(Callable.From(() =>
+        {
+            if (!IsInstanceValid(weapon))
+                return;
+            Burst(weapon.GetGlobalRect().GetCenter(), new Color(0.85f, 0.85f, 0.9f), 20, 0.8f);
+            ShakeTable(5);
+        }));
+    }
+
+    /// <summary>A weapon breaks: it cracks, tilts and falls apart.</summary>
+    private async Task BreakWeaponStep(WeaponDestroyed destroyed)
+    {
+        if (!_weaponWidgets.TryGetValue(destroyed.PlayerIndex, out var weapon) || weapon.Id != destroyed.WeaponId
+            || !IsInstanceValid(weapon.Widget) || !AnimationsOn)
+            return;
+
+        var widget = weapon.Widget;
+        widget.PivotOffset = widget.Size / 2;
+        Flash(widget, new Color(1, 1, 1, 0.6f));
+        Shake(widget, 6);
+        var tween = Animate(widget);
+        tween.TweenInterval(0.2);
+        tween.TweenCallback(Callable.From(() => Burst(widget.GetGlobalRect().GetCenter(), new Color(0.6f, 0.6f, 0.65f), 30, 1f)));
+        tween.TweenProperty(widget, "rotation", 0.5f, 0.35).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        tween.Parallel().TweenProperty(widget, "scale", Vector2.One * 0.6f, 0.35);
+        tween.Parallel().TweenProperty(widget, "modulate", new Color(0.5f, 0.5f, 0.5f, 0), 0.35);
+        await Wait(0.55);
+    }
+
+    #endregion
+
     #region Sliding into place
 
     /// <summary>
@@ -1083,6 +1483,7 @@ public partial class MatchScreen
     /// </summary>
     private void AnimateLayout()
     {
+        AnimateManaAndWeapons();
         var board = _characterWidgets.ToDictionary(w => w.Key, w => w.Value.Position);
         var hand = _handWidgets.ToDictionary(w => w.Key, w => w.Value.Position);
         var viewerChanged = _viewer != _lastViewer;

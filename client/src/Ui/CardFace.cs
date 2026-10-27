@@ -149,7 +149,9 @@ public partial class CardFace : Control
             AddChild(rich);
         }
 
-        AddChild(Palette.Badge(cost.ToString(), Palette.Mana, V(24, 24), 46 * s, F(26),
+        // A starting hero has no cost to show (hero cards that are played, like Death Knights, do).
+        if (!(card.Type == CardType.Hero && card.Cost == 0))
+            AddChild(Palette.Badge(cost.ToString(), Palette.Mana, V(24, 24), 46 * s, F(26),
             cost < card.Cost ? Palette.Buffed : cost > card.Cost ? Palette.Damaged : null));
 
         if (card.Race != Race.None && card.Type == CardType.Minion)

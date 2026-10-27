@@ -76,6 +76,45 @@ public sealed record EventsUpdate(IReadOnlyList<GameEvent> Events, IReadOnlyDict
     /// </summary>
     [JsonIgnore]
     public IReadOnlyList<IReadOnlySet<int>> HiddenFrom { get; init; } = Array.Empty<IReadOnlySet<int>>();
+
+    /// <summary>
+    /// The table as it goes: for each event (same index), the characters whose stats changed by
+    /// then, or null if none did. Lets the client show health dropping on the hit and buffs as
+    /// they come, instead of only the final <see cref="SessionUpdate.Views"/>.
+    /// </summary>
+    public IReadOnlyList<BoardStats?> Stats { get; init; } = Array.Empty<BoardStats?>();
+}
+
+/// <summary>A character's visible state at one moment (all public: the board is open).</summary>
+/// <param name="Keywords">For a minion, all its keywords now (Taunt, Stealth, Poisonous...); for a hero, none.</param>
+public sealed record CharacterStats(int Id, int Attack, int Health, int MaxHealth, int Armor, bool DivineShield, bool Frozen)
+{
+    public Cards.Keyword Keywords { get; init; }
+
+    public bool Silenced { get; init; }
+
+    public bool Immune { get; init; }
+
+    public bool Stealth { get; init; }
+
+    public bool HasDeathrattle { get; init; }
+
+    public bool HasTrigger { get; init; }
+}
+
+/// <summary>A player's weapon at one moment.</summary>
+public sealed record WeaponStats(int Player, int Id, int Attack, int Durability);
+
+/// <summary>A card in hand at one moment: its cost right now and its stats with buffs from hand.</summary>
+public sealed record HandCardStats(int Id, int Cost, int Attack, int Health);
+
+/// <summary>What changed at one event: characters, weapons, cards in hand.</summary>
+public sealed record BoardStats(IReadOnlyList<CharacterStats> Characters)
+{
+    public IReadOnlyList<WeaponStats> Weapons { get; init; } = Array.Empty<WeaponStats>();
+
+    /// <summary>Cards in hand whose cost or stats changed; only the viewer's own (see <see cref="Visibility"/>).</summary>
+    public IReadOnlyList<HandCardStats> Hand { get; init; } = Array.Empty<HandCardStats>();
 }
 
 /// <summary>The game waits for a player's decision.</summary>

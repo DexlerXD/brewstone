@@ -85,7 +85,10 @@ public partial class MatchScreen
 
     private void RenderMulligan(MulliganPrompt mulligan, GameView view)
     {
-        if (!ReferenceEquals(_mulliganFor, mulligan))
+        // The same prompt comes again when the other player finishes their mulligan (or on a
+        // refresh) as a new object: keep the marks unless the cards are different.
+        if (_mulliganFor is not MulliganPrompt before || before.Player != mulligan.Player
+            || !before.CardIds.SequenceEqual(mulligan.CardIds))
         {
             _mulliganFor = mulligan;
             _mulliganMarked.Clear();

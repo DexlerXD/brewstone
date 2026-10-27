@@ -198,6 +198,14 @@ public sealed class MatchServer : IDisposable
                 connection.Send(new Notice("Партия ещё не началась."));
                 break;
 
+            case Aim aim when _session is not null:
+                foreach (var other in _seats.Where(s => s != seat))
+                    other.Connection?.Send(new OpponentAim(aim.Info, aim.HeldCard));
+                break;
+
+            case Aim:
+                break;
+
             case AskRematch when _session is not null:
                 seat.WantsRematch = true;
                 if (_seats.All(s => s.WantsRematch))
@@ -302,6 +310,7 @@ public sealed class MatchServer : IDisposable
             else
             {
                 Other(index).Connection?.Send(new Notice($"{seat.Name} отключился. Партия ждёт, пока он вернётся."));
+                Other(index).Connection?.Send(new OpponentAim(null)); // their arrow goes away
             }
 
             UpdateAudience();

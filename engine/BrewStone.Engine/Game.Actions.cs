@@ -53,7 +53,11 @@ public sealed partial class Game
         player.Overload += definition.Overload;
         player.OverloadedThisGame += definition.Overload;
         card.CastOn = target;
-        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id) { CreatedBy = card.CreatedBy });
+        Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id)
+        {
+            CreatedBy = card.CreatedBy,
+            Text = Cards.TryGet(definition.Id, out var printed) && printed.Text != definition.Text ? definition.Text : null,
+        });
 
         // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
         Minion? placed = null;
@@ -199,7 +203,7 @@ public sealed partial class Game
         // can change the defender.
         CurrentAttack = (attacker, defender);
         Fire(TriggerEvent.Attack, attacker);
-        Fire(TriggerEvent.Attacked, defender);
+        Fire(TriggerEvent.Attacked, defender, attacker);
         ResolvePending();
         defender = CurrentAttack.Value.Defender;
         CurrentAttack = null;
