@@ -147,6 +147,9 @@ public sealed class Player
     /// <summary>Bonus damage for spells, from minions with Spell Damage.</summary>
     public int SpellDamage => Board.Sum(m => m.SpellDamage);
 
+    /// <summary>The hero died: the player loses when the current action ends (Hearthstone's PLAYSTATE LOSING).</summary>
+    public bool IsLosing { get; internal set; }
+
     /// <summary>The Hero Power's place in the order of play (for its triggers); new when it's replaced.</summary>
     public long HeroPowerOrder { get; internal set; }
 

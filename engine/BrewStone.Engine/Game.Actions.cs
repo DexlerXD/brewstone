@@ -208,26 +208,33 @@ public sealed partial class Game
         ResolvePending();
         defender = CurrentAttack.Value.Defender;
         CurrentAttack = null;
-        if (attacker.IsMortallyWounded || defender.IsMortallyWounded || !IsInPlay(attacker) || !IsInPlay(defender))
-        {
-            Settle();
+
+        // Deaths from the preparation are processed, and the game can end here, before combat
+        // (Advanced rulebook, Combat). Combat happens only if both are still in play.
+        Settle();
+        if (Phase != GamePhase.Playing || !IsInPlay(attacker) || !IsInPlay(defender))
             return ActionResult.Ok();
-        }
 
         // Combat damage is simultaneous: read both values before dealing any.
         // A defending hero deals no damage (weapons only count on your own turn).
         var damageToDefender = attacker.Attack;
         var damageToAttacker = defender is Hero ? 0 : defender.Attack;
-        DealDamage(attacker, defender, damageToDefender);
-        DealDamage(defender, attacker, damageToAttacker);
 
-        if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
+        // Combat damage is one batch in the order it's dealt: the defender's "takes damage"
+        // triggers resolve first (Advanced rulebook, Combat).
+        Step(() =>
         {
-            // Before it can break: Frostmourne's last swing counts too.
-            if (weapon.Definition.RemembersKills && defender is Minion { IsMortallyWounded: true } victim)
-                weapon.Remembered.Add(victim.Definition);
-            LoseDurability(weapon, defender);
-        }
+            DealDamage(attacker, defender, damageToDefender);
+            DealDamage(defender, attacker, damageToAttacker);
+
+            if (attacker is Hero && attacker.Controller.Weapon is { } weapon)
+            {
+                // Before it can break: Frostmourne's last swing counts too.
+                if (weapon.Definition.RemembersKills && defender is Minion { IsMortallyWounded: true } victim)
+                    weapon.Remembered.Add(victim.Definition);
+                LoseDurability(weapon, defender);
+            }
+        }, keepOrder: true);
 
         // "After this attacks a minion" (Knuckles) can still see who was attacked.
         CurrentAttack = (attacker, defender);

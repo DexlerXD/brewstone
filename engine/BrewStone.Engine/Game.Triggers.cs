@@ -6,18 +6,46 @@ using BrewStone.Engine.Events;
 namespace BrewStone.Engine;
 
 /// <summary>
-/// Triggers, deathrattles, auras and the death phase.
+/// Triggers, deathrattles, auras and the death phase, following the Advanced rulebook
+/// (claude/rules.md in the project docs).
 ///
-/// Triggers and deathrattles don't run immediately: they are queued and resolved
-/// in order once the current step is finished (like Hearthstone's queue).
-/// After every player action the game "settles": it resolves the queue,
-/// removes dead minions (queueing their deathrattles), and repeats until stable.
+/// Events are collected in the current <see cref="EventFrame"/>: one step of an effect ("deal 1
+/// damage to all minions"), one trigger resolving, or the player action itself. When the step
+/// ends, its events resolve: simultaneous ones in the order of play of their subjects (Rule 2b),
+/// each with its own queue of triggers, made when the event starts resolving (Rule 2c). A trigger
+/// resolves completely, with everything it causes, before the next one starts (Rule 1:
+/// depth-first). Deaths are only processed at the end of the action (or in a forced death phase),
+/// and the game ends only when the action is over (Rule 9).
 /// </summary>
 public sealed partial class Game
 {
     private const int MaxChainLength = 10_000;
 
-    private readonly Queue<PendingEffect> _pending = new();
+    /// <summary>How deep triggers may nest (a trigger caused by a trigger caused by...).</summary>
+    private const int MaxNesting = 250;
+
+    /// <summary>Events waiting to resolve, innermost frame on top. The bottom one is the action itself.</summary>
+    private readonly Stack<EventFrame> _frames = new(new[] { new EventFrame(keepOrder: false) });
+
+    /// <summary>Triggers resolved in the current action, against infinite loops.</summary>
+    private int _resolvedInAction;
+
+    /// <summary>Events raised in one step, waiting to resolve.</summary>
+    private sealed class EventFrame(bool keepOrder)
+    {
+        public List<FiredEvent> Events { get; } = new();
+
+        /// <summary>Resolve in the order they happened (combat damage: the defender's first), not sorted.</summary>
+        public bool KeepOrder { get; } = keepOrder;
+    }
+
+    /// <summary>
+    /// An event waiting to resolve. <paramref name="Queue"/> makes its queue of triggers when the event
+    /// starts resolving, so whoever entered play in the meantime can answer it (Rule 2c).
+    /// </summary>
+    /// <param name="Kind">The kind of event: simultaneous events of one kind resolve together.</param>
+    /// <param name="SubjectOrder">The subject's place in the order of play.</param>
+    private sealed record FiredEvent(string Kind, long SubjectOrder, Func<IEnumerable<PendingEffect>> Queue);
 
     private sealed record PendingEffect(
         string Kind,
@@ -54,13 +82,16 @@ public sealed partial class Game
             .ThenBy(l => l.Order)
             .Select(l => l.Effect);
 
-    /// <summary>Queues every trigger that listens to this event, in queue order.</summary>
+    /// <summary>
+    /// Raises an event in the current step. Every trigger that listens to it resolves when the step
+    /// ends, in queue order.
+    /// </summary>
     /// <param name="cause">What caused the event (the damage source), for triggers with "by".</param>
     /// <param name="amount">Damage dealt, health restored, armor gained ("deal that much damage").</param>
     internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null, int? amount = null)
     {
-        foreach (var pending in InQueueOrder(Listeners(triggerEvent, subject, cause, amount)))
-            _pending.Enqueue(pending);
+        _frames.Peek().Events.Add(new FiredEvent(triggerEvent.ToString(), subject.Order,
+            () => InQueueOrder(Listeners(triggerEvent, subject, cause, amount))));
     }
 
     /// <summary>Every trigger that listens to this event, in no particular order.</summary>
@@ -228,47 +259,116 @@ public sealed partial class Game
         };
     }
 
+    /// <summary>Adds an effect that runs by itself when the current step ends (a Deathrattle triggered on purpose, a discard effect).</summary>
     private void Enqueue(string kind, Entity source, Player controller, IReadOnlyList<EffectSpec> effects,
         Entity? subject, int? position, int? amount = null)
     {
-        if (effects.Count > 0)
-            _pending.Enqueue(new PendingEffect(kind, source, controller, effects, subject, position) { Amount = amount });
+        if (effects.Count == 0)
+            return;
+        var pending = new PendingEffect(kind, source, controller, effects, subject, position) { Amount = amount };
+        _frames.Peek().Events.Add(new FiredEvent(kind, subject?.Order ?? 0, () => new[] { pending }));
     }
 
-    /// <summary>Runs queued triggers and deathrattles (and whatever they queue) in order.</summary>
-    private void ResolvePending()
+    /// <summary>
+    /// Runs one step of an effect: events it raises resolve when it ends, before the next step
+    /// (Blizzard: the Dragon Egg's Whelp appears before the freeze, and gets frozen).
+    /// </summary>
+    internal void Step(Action body, bool keepOrder = false)
     {
-        var steps = 0;
-        while (_pending.Count > 0 && Phase == GamePhase.Playing)
+        if (_frames.Count > MaxNesting)
+            throw new InvalidOperationException("Triggers nest too deep; is there an infinite loop?");
+
+        var frame = new EventFrame(keepOrder);
+        _frames.Push(frame);
+        try
         {
-            if (++steps > MaxChainLength)
-                throw new InvalidOperationException("Too many chained effects; is there an infinite loop?");
+            body();
+            ResolveFrame(frame);
+        }
+        finally
+        {
+            _frames.Pop();
+        }
+    }
 
-            var pending = _pending.Dequeue();
+    /// <summary>Resolves the events raised so far in the current step (one missile of several).</summary>
+    internal void ResolvePending() => ResolveFrame(_frames.Peek());
 
-            // A minion or weapon that left play in the middle of the phase (returned to hand,
-            // transformed) takes its queued triggers with it. Deathrattles still resolve
-            // (Advanced rulebook, "Mid-Phase removal and triggers").
-            if (pending.Kind == "trigger" && pending.Source switch
-                {
-                    Minion minion => !IsInPlay(minion),
-                    Weapon weapon => weapon.Owner.Weapon != weapon,
-                    _ => false,
-                })
-                continue;
+    private void ResolveFrame(EventFrame frame)
+    {
+        while (frame.Events.Count > 0 && Phase == GamePhase.Playing)
+        {
+            var events = frame.Events.ToList();
+            frame.Events.Clear();
+            if (!frame.KeepOrder)
+                events = Simultaneous(events);
 
-            if (pending.Kind == "secret")
+            foreach (var fired in events)
             {
-                // A Secret triggers only once, even if two events queued it.
-                if (pending.Source is not Card secret || !pending.Controller.Secrets.Contains(secret))
-                    continue;
-                // A minion that's already dead or gone (Explosive Runes before Potion of Polymorph)
-                // doesn't set off the next Secret; that one stays.
-                if (pending.Event is TriggerEvent.MinionPlayed or TriggerEvent.MinionSummoned
-                    && pending.Subject is Minion played && (played.IsMortallyWounded || !IsInPlay(played)))
-                    continue;
-                RevealSecret(secret);
+                if (Phase != GamePhase.Playing)
+                    return;
+                // The queue is made when the event starts resolving and doesn't change after (Rule 2c).
+                foreach (var pending in fired.Queue().ToList())
+                    Resolve(pending);
             }
+        }
+    }
+
+    /// <summary>
+    /// Simultaneous events in resolution order (Rule 2b): events of the same kind together, in the order
+    /// of play of their subjects; kinds in the order they first happened (all damage, then the healing
+    /// from Lifesteal).
+    /// </summary>
+    private static List<FiredEvent> Simultaneous(List<FiredEvent> events)
+    {
+        var kindRank = new Dictionary<string, int>();
+        foreach (var fired in events)
+            kindRank.TryAdd(fired.Kind, kindRank.Count);
+
+        return events
+            .Select((fired, index) => (fired, index))
+            .OrderBy(e => kindRank[e.fired.Kind])
+            .ThenBy(e => e.fired.SubjectOrder)
+            .ThenBy(e => e.index)
+            .Select(e => e.fired)
+            .ToList();
+    }
+
+    /// <summary>Resolves one trigger, Deathrattle or Secret completely, with everything it causes (Rule 1).</summary>
+    private void Resolve(PendingEffect pending)
+    {
+        if (Phase != GamePhase.Playing)
+            return;
+        if (++_resolvedInAction > MaxChainLength)
+            throw new InvalidOperationException("Too many chained effects; is there an infinite loop?");
+
+        // A minion or weapon that left play in the middle of the phase (returned to hand,
+        // transformed) takes its queued triggers with it. Deathrattles still resolve
+        // (Advanced rulebook, "Mid-Phase removal and triggers").
+        if (pending.Kind == "trigger" && pending.Source switch
+            {
+                Minion minion => !IsInPlay(minion),
+                Weapon weapon => weapon.Owner.Weapon != weapon,
+                _ => false,
+            })
+            return;
+
+        if (pending.Kind == "secret")
+        {
+            // A Secret triggers only once, even if two events queued it.
+            if (pending.Source is not Card secret || !pending.Controller.Secrets.Contains(secret))
+                return;
+            // A minion that's already dead or gone (Explosive Runes before Potion of Polymorph)
+            // doesn't set off the next Secret; that one stays.
+            if (pending.Event is TriggerEvent.MinionPlayed or TriggerEvent.MinionSummoned
+                && pending.Subject is Minion played && (played.IsMortallyWounded || !IsInPlay(played)))
+                return;
+        }
+
+        Step(() =>
+        {
+            if (pending.Kind == "secret")
+                RevealSecret((Card)pending.Source);
 
             Raise(new EffectTriggered(pending.Source.Id, pending.Kind));
 
@@ -279,15 +379,19 @@ public sealed partial class Game
                 EventAmount = pending.Amount,
             };
             RunEffects(pending.Effects, context);
-        }
+        });
     }
 
     /// <summary>
-    /// Resolves everything that's pending and removes the dead until nothing changes.
-    /// Runs after every complete action.
+    /// The end of a player action (or of a step of the turn): resolves what's pending, then
+    /// processes deaths until nobody dies (Rules 3, 7, 8), then checks whether the game is over (Rule 9).
     /// </summary>
     internal void Settle()
     {
+        var outermost = _frames.Count == 1;
+        if (outermost)
+            _resolvedInAction = 0;
+
         var rounds = 0;
         while (Phase == GamePhase.Playing)
         {
@@ -295,28 +399,47 @@ public sealed partial class Game
                 throw new InvalidOperationException("The game doesn't settle; is there an infinite loop?");
 
             ResolvePending();
-            var someoneDied = ProcessDeaths();
-            if (!someoneDied && _pending.Count == 0)
+            if (!ProcessDeaths() && _frames.Peek().Events.Count == 0)
                 break;
         }
 
-        if (Phase != GamePhase.Playing)
-            _pending.Clear();
+        CheckGameOver();
     }
 
     /// <summary>
-    /// Removes mortally wounded minions in play order, queues their deathrattles
-    /// and checks for the end of the game. Returns true if anything died.
+    /// A death phase in the middle of an effect (Defile between casts, Yogg-Saron between spells):
+    /// the dead are removed and their deaths resolve once; deaths this causes wait for the end of the
+    /// action, and the game doesn't end here (Advanced rulebook, "Forced Death Phase").
+    /// </summary>
+    internal void ForcedDeathPhase()
+    {
+        ResolvePending();
+        ProcessDeaths();
+    }
+
+    /// <summary>
+    /// The Death Creation Step and the death phase: removes everything mortally wounded at once,
+    /// then resolves the deaths in the order of play, each with its Deathrattles and "when a minion
+    /// dies" triggers in queue order (Rule 7). A hero that is mortally wounded here loses when the
+    /// action ends, even if it's replaced later. Returns true if a minion died.
     /// </summary>
     private bool ProcessDeaths()
     {
         if (Phase != GamePhase.Playing)
             return false;
 
+        foreach (var player in Players)
+        {
+            if (player.Hero.IsMortallyWounded)
+                player.IsLosing = true;
+        }
+
         var dead = AllMinions
             .Where(m => m.IsMortallyWounded)
             .OrderBy(m => m.Order)
             .ToList();
+        if (dead.Count == 0)
+            return false;
 
         // Remove everyone first, so a minion dying at the same time
         // (e.g. Cult Master) doesn't react to the others' deaths.
@@ -330,43 +453,55 @@ public sealed partial class Game
             Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
         }
 
-        // Deaths in the order of play; for each, its Deathrattles and the "when a minion dies"
-        // triggers together in queue order: Deathrattles have no priority (Advanced rulebook, Rule 7).
-        for (var i = 0; i < dead.Count; i++)
+        RefreshAuras();
+
+        // Each death's queue is made when it starts resolving: a Secret put into play by an earlier
+        // Deathrattle (Mad Scientist) can answer a later death.
+        Step(() =>
         {
-            var minion = dead[i];
-            var listeners = Listeners(TriggerEvent.MinionDied, minion, cause: null, amount: null);
-            foreach (var (effects, order) in minion.DeathrattlesInOrder())
+            for (var i = 0; i < dead.Count; i++)
             {
-                if (effects.Count > 0)
-                    listeners.Add(new Listener(
-                        new PendingEffect("deathrattle", minion, minion.Controller, effects, minion, positions[i]),
-                        minion.Controller, InPlay, order));
+                var (minion, position) = (dead[i], positions[i]);
+                _frames.Peek().Events.Add(new FiredEvent("death", minion.Order, () =>
+                {
+                    var listeners = Listeners(TriggerEvent.MinionDied, minion, cause: null, amount: null);
+                    foreach (var (effects, order) in minion.DeathrattlesInOrder())
+                    {
+                        if (effects.Count > 0)
+                            listeners.Add(new Listener(
+                                new PendingEffect("deathrattle", minion, minion.Controller, effects, minion, position),
+                                minion.Controller, InPlay, order));
+                    }
+
+                    return InQueueOrder(listeners);
+                }));
             }
+        }, keepOrder: true);
 
-            foreach (var pending in InQueueOrder(listeners))
-                _pending.Enqueue(pending);
-        }
+        return true;
+    }
 
-        if (dead.Count > 0)
-            RefreshAuras();
-
-        var firstDead = Players[0].Hero.IsMortallyWounded;
-        var secondDead = Players[1].Hero.IsMortallyWounded;
-        if (firstDead || secondDead)
+    /// <summary>The game ends when an action is over and a hero died during it (both: a draw).</summary>
+    private void CheckGameOver()
+    {
+        if (Phase == GamePhase.Playing)
         {
+            var (first, second) = (Players[0].IsLosing, Players[1].IsLosing);
+            if (!first && !second)
+                return;
+
             Phase = GamePhase.Over;
-            Winner = (firstDead, secondDead) switch
+            Winner = (first, second) switch
             {
                 (true, true) => null,
                 (true, false) => Players[1],
                 _ => Players[0],
             };
             Raise(new GameOver(Winner?.Index));
-            return true;
         }
 
-        return dead.Count > 0;
+        foreach (var frame in _frames)
+            frame.Events.Clear();
     }
 
     /// <summary>

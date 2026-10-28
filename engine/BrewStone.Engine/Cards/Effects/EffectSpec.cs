@@ -17,10 +17,11 @@ public abstract class EffectSpec
             return;
 
         // Changes made while this runs are remembered as coming from this card (enchantments).
+        // Each step is its own phase: the events it raises resolve when it ends, before the next step.
         context.Game.EffectSources.Push(context);
         try
         {
-            Run(context);
+            context.Game.Step(() => Run(context));
         }
         finally
         {
@@ -193,7 +194,7 @@ internal static partial class BuiltInScripts
             foreach (var minion in game.AllMinions.ToList())
                 game.DealDamage(ctx.Source, minion, amount);
 
-            game.Settle();
+            game.ForcedDeathPhase();
             if (game.Log.Count(e => e is Events.MinionDied) == before)
                 break;
         }

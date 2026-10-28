@@ -79,6 +79,14 @@ internal static class RulesCards
             // Flesheating Ghoul-like, for both players.
             { "id": "R_GRAVEWATCH", "name": "Gravewatcher", "type": "minion", "cost": 2, "attack": 1, "health": 3,
               "triggers": [ { "on": "minionDied", "scope": "anyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // Dragon Egg and its Whelp; a two-step spell like Blizzard; missiles like Mad Bomber.
+            { "id": "R_EGG", "name": "Shell Egg", "type": "minion", "cost": 1, "attack": 0, "health": 2,
+              "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "summon", "card": "R_WHELP" } ] } ] },
+            { "id": "R_WHELP", "name": "Hatchling", "type": "minion", "cost": 1, "attack": 2, "health": 1, "collectible": false },
+            { "id": "R_FROSTFALL", "name": "Frostfall", "type": "spell", "cost": 2,
+              "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" }, { "do": "freeze", "to": "enemyMinions" } ] },
+            { "id": "R_MISSILES", "name": "Two Sparks", "type": "spell", "cost": 1,
+              "effects": [ { "do": "splitDamage", "amount": 2, "among": "enemyMinions" } ] },
             // Auchenai Soulpriest and a Lifesteal minion.
             { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
               "playerAuras": ["healingDamages"] },
@@ -157,6 +165,10 @@ internal static class RulesCards
     public static CardDefinition Scribe => Get("R_SCRIBE");
     public static CardDefinition Tripwire => Get("R_TRIPWIRE");
     public static CardDefinition Gravewatch => Get("R_GRAVEWATCH");
+    public static CardDefinition Egg => Get("R_EGG");
+    public static CardDefinition Whelp => Get("R_WHELP");
+    public static CardDefinition Frostfall => Get("R_FROSTFALL");
+    public static CardDefinition Missiles => Get("R_MISSILES");
     public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
     public static CardDefinition Leech => Get("R_LEECH");
     public static CardDefinition Smite => Get("R_SMITE");

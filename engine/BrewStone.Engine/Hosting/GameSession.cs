@@ -93,7 +93,9 @@ public sealed class GameSession : IDisposable
         if (_thread is not null)
             throw new InvalidOperationException("The session has already started.");
 
-        _thread = new Thread(Run) { IsBackground = true, Name = "BrewStone game" };
+        // Triggers resolve depth-first (a trigger inside a trigger inside...), so the game gets a
+        // roomy stack; Game limits the nesting itself.
+        _thread = new Thread(Run, maxStackSize: 16 * 1024 * 1024) { IsBackground = true, Name = "BrewStone game" };
         _thread.Start();
     }
 

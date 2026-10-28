@@ -381,7 +381,7 @@ internal static partial class BuiltInScripts
                 break;
 
             game.CastSpellRandomly(ctx.Controller, game.Rng.Pick(spells));
-            game.SettleNow();
+            game.ForcedDeathPhase();
         }
     }
 
@@ -679,6 +679,7 @@ internal static partial class BuiltInScripts
             if (self.IsMortallyWounded || !OnBoard(self) || ctx.Game.Phase != GamePhase.Playing)
                 break;
             ctx.Game.CastSpell(ctx.Controller, spell, null, self);
+            ctx.Game.ForcedDeathPhase();
         }
     }
 

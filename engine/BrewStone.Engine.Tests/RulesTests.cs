@@ -29,7 +29,7 @@ public class RulesTests
 
     // ---------- R1: depth-first resolution ----------
 
-    [Fact(Skip = NotYet + "R1 (resolution is depth-first: what a trigger causes resolves before the next queued trigger)")]
+    [Fact]
     public void R1_TriggersCausedByATrigger_ResolveBeforeTheNextQueuedTrigger()
     {
         var game = Start();
@@ -41,6 +41,32 @@ public class RulesTests
         game.Play(RulesCards.Ripple).AssertOk();
 
         Assert.Equal(new[] { first.Id, warden.Id, second.Id, warden.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact]
+    public void R1_TriggersResolveBetweenTheStepsOfASpell()
+    {
+        // Blizzard on a Dragon Egg: the Whelp appears after the damage step and gets frozen too.
+        var game = Start();
+        game.PutOnBoard(game.P2(), RulesCards.Egg);
+
+        game.Play(RulesCards.Frostfall).AssertOk();
+
+        var whelp = Assert.Single(game.P2().Board, m => m.Definition == RulesCards.Whelp);
+        Assert.True(whelp.IsFrozen);
+    }
+
+    [Fact]
+    public void R1_EachMissileResolvesBeforeTheNextOne()
+    {
+        // Mad Bomber on a 1-health Dragon Egg: the Whelp appears after the first bomb, and the second
+        // bomb can only hit the Whelp (the Egg is mortally wounded).
+        var game = Start();
+        game.PutOnBoard(game.P2(), RulesCards.Egg).Damage = 1;
+
+        game.Play(RulesCards.Missiles).AssertOk();
+
+        Assert.Empty(game.P2().Board);
     }
 
     // ---------- R2: order of play ----------
@@ -104,7 +130,7 @@ public class RulesTests
         Assert.True(game.P1().Hero.Order < minion.Order);
     }
 
-    [Fact(Skip = NotYet + "R2b (simultaneous damage events resolve in order of play, not board order)")]
+    [Fact]
     public void R2b_SimultaneousDamage_TriggersInOrderOfPlay_NotBoardOrder()
     {
         var game = Start();
@@ -259,7 +285,7 @@ public class RulesTests
 
     // ---------- R9: the game ends when the sequence ends ----------
 
-    [Fact(Skip = NotYet + "R9 (win/loss is checked at the end of the sequence: both heroes dying in one sequence is a draw)")]
+    [Fact]
     public void R9_BothHeroesDieInOneSequence_IsADraw()
     {
         var game = Start();
@@ -287,6 +313,24 @@ public class RulesTests
         Assert.Equal(GamePhase.Over, game.Phase);
         Assert.Same(game.P2(), game.Winner);
         Assert.Equal(30, game.P2().Hero.Health);
+    }
+
+    [Fact]
+    public void R9_AttackerKillsItsOwnHeroInThePreparation_LosesBeforeCombat()
+    {
+        // Stormwind Knight into Explosive Trap at 2 Health each: the trap kills you, the game is
+        // decided before combat, and you lose instead of a draw.
+        var game = Start();
+        game.P1().Hero.Damage = 28;
+        game.P2().Hero.Damage = 28;
+        var turtle = game.PutOnBoard(game.P1(), RulesCards.Turtle);
+        PutSecret(game, game.P2(), RulesCards.Trap);
+
+        game.Attack(turtle.Id, game.P2().Hero.Id).AssertOk();
+
+        Assert.Equal(GamePhase.Over, game.Phase);
+        Assert.Same(game.P2(), game.Winner);
+        Assert.Equal(2, game.P2().Hero.Health);
     }
 
     // ---------- R11: "after" triggers need to be there when the sequence starts ----------
