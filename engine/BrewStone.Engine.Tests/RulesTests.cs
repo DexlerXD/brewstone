@@ -584,10 +584,11 @@ public class RulesTests
 
     // ---------- S8: drawing a card ----------
 
-    [Fact(Skip = NotYet + "S8/DC2 (\"whenever you draw\" triggers resolve first, then the drawn card's own effect)")]
+    [Fact]
     public void S8_DrawTriggers_ResolveBeforeACastsWhenDrawnCard()
     {
-        var game = TestGame.Start(firstDeck: new[] { RulesCards.Tripwire }.Concat(TestGame.Motes(29)), cards: RulesCards.Database);
+        // The opening hand and the first turn take 4 cards; the Tripwire is the 5th.
+        var game = TestGame.Start(firstDeck: TestGame.Motes(4).Append(RulesCards.Tripwire).Concat(TestGame.Motes(25)), cards: RulesCards.Database);
         var scribe = game.PutOnBoard(game.P1(), RulesCards.Scribe);
         var before = game.Log.Count;
 
@@ -598,7 +599,9 @@ public class RulesTests
         var triggered = events.FindIndex(e => e is EffectTriggered t && t.SourceId == scribe.Id);
         var cast = events.FindIndex(e => e is CardCastWhenDrawn);
         Assert.True(triggered >= 0 && cast > triggered, "the draw trigger comes before the card's effect");
-        Assert.Equal(3, game.P1().Hero.Armor);
+        // Scribe for the Tripwire (1) + the Tripwire (2) + Scribe for the next card, drawn by the keyword (1).
+        Assert.Equal(4, game.P1().Hero.Armor);
+        Assert.Contains(game.P1().Hand, c => c.Definition == TestCards.Mote);
     }
 
     // ---------- Known bugs found while checking the rules ----------

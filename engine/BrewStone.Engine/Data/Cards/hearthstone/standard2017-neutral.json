@@ -735,7 +735,7 @@
     { "id": "LOOT_526", "name": "The Darkness", "type": "minion", "startsDormant": true,
       "battlecry": [ { "do": "shuffleIntoDeck", "card": "LOOT_526t", "count": 3, "player": "enemy" } ] },
     { "id": "LOOT_526t", "name": "Darkness Candle", "type": "spell", "castWhenDrawn": true,
-      "effects": [ { "do": "awaken", "card": "LOOT_526", "player": "enemy" }, { "do": "draw" } ] },
+      "effects": [ { "do": "awaken", "card": "LOOT_526", "player": "enemy" } ] },
     { "id": "OG_123", "name": "Shifter Zerus", "type": "minion", "shiftsInHand": { "type": "minion" } },
     { "id": "KAR_096", "name": "Prince Malchezaar", "type": "minion", "startOfGame": [ { "do": "script", "name": "princeMalchezaar" } ] },
 

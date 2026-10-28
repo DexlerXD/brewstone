@@ -103,8 +103,24 @@ public class ClassMechanicsTests
     }
 
     [Fact]
-    public void CastWhenDrawn_EvenWithAFullHand()
+    public void CastWhenDrawn_DrawsTheNextCardToo()
     {
+        var deck = TestGame.Motes(4).Append(Card("T_AMBUSH")).Concat(TestGame.Motes(25));
+        var game = Start(deck);
+        var hand = game.P1().Hand.Count;
+
+        game.EndTurn().AssertOk();
+        game.EndTurn().AssertOk();
+
+        Assert.Equal(hand + 1, game.P1().Hand.Count); // the Mote after the Ambush
+    }
+
+    [Fact]
+    public void CastWhenDrawn_WithAFullHand_BurnsWithoutItsEffect()
+    {
+        // Changed with the rules summary (rules.md S8; Advanced rulebook, Rule Z4 / DC4): a card drawn
+        // into a full hand never enters it, so its effect when drawn doesn't happen (Burrowing Mine).
+        // Before, the engine cast it anyway.
         var deck = TestGame.Motes(4).Append(Card("T_AMBUSH")).Concat(TestGame.Motes(25));
         var game = Start(deck);
         while (game.P1().Hand.Count < Player.MaxHandSize)
@@ -113,8 +129,8 @@ public class ClassMechanicsTests
         game.EndTurn().AssertOk();
         game.EndTurn().AssertOk();
 
-        Assert.Contains(game.P1().Board, m => m.Definition.Id == "T_RECRUIT");
-        Assert.DoesNotContain(game.Log, e => e is Events.CardBurned { CardDefinitionId: "T_AMBUSH" });
+        Assert.DoesNotContain(game.P1().Board, m => m.Definition.Id == "T_RECRUIT");
+        Assert.Contains(game.Log, e => e is Events.CardBurned { CardDefinitionId: "T_AMBUSH" });
     }
 
     [Fact]
