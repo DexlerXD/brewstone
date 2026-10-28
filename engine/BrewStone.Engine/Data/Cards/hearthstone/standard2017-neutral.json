@@ -639,7 +639,7 @@
     { "id": "UNG_075", "name": "Vicious Fledgling", "type": "minion",
       "triggers": [ { "on": "afterAttack", "scope": "self", "effects": [ { "do": "adapt", "if": { "all": [ "attackedHero", "selfAlive" ] } } ] } ] },
     { "id": "CFM_808", "name": "Genzo, the Shark", "type": "minion",
-      "triggers": [ { "on": "attack", "scope": "self", "effects": [ { "do": "script", "name": "genzo" } ] } ] },
+      "triggers": [ { "on": "proposedAttack", "scope": "self", "effects": [ { "do": "script", "name": "genzo" } ] } ] },
     { "id": "CFM_344", "name": "Finja, the Flying Star", "type": "minion",
       "triggers": [ { "on": "afterAttack", "scope": "self",
                       "effects": [ { "do": "recruit", "where": { "race": "murloc" }, "count": 2, "if": { "all": [ "attackedMinion", "defenderDied" ] } } ] } ] },

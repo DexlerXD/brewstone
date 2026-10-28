@@ -226,6 +226,14 @@ public sealed partial class Game
         if (card.IsCountered)
             return;
 
+        // Spellbender and the like at the start of the Spell Text phase.
+        CurrentSpellTarget = target;
+        Fire(TriggerEvent.SpellText, card);
+        ResolvePending();
+        target = CurrentSpellTarget;
+        CurrentSpellTarget = null;
+        card.CastOn = target;
+
         if (spell.HasKeyword(Keyword.Secret))
         {
             if (player.Secrets.Count < Player.MaxSecrets && player.Secrets.All(s => s.Definition.Id != spell.Id))

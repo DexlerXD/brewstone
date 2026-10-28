@@ -59,7 +59,7 @@ public class RareMechanicsTests
         { "id": "T_ARMORER", "name": "Armorer", "type": "minion", "cost": 5, "attack": 2, "health": 7,
           "triggers": [ { "on": "damageTaken", "scope": "any", "byThis": true, "effects": [ { "do": "gainArmor", "amountFrom": "eventAmount" } ] } ] },
         { "id": "T_MIRROR", "name": "Mirror", "type": "spell", "cost": 3, "keywords": ["secret"],
-          "triggers": [ { "on": "spellCast", "scope": "enemy", "if": { "castOn": { "type": "minion" } },
+          "triggers": [ { "on": "spellText", "scope": "enemy", "if": { "castOn": { "type": "minion" } },
                           "effects": [ { "do": "summon", "card": "T_TURTLE" }, { "do": "redirectSpell" } ] } ] },
 
         { "id": "T_CLAWS", "name": "Claws", "type": "weapon", "cost": 1, "attack": 1, "durability": 3,

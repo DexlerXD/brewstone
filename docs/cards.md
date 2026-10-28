@@ -174,7 +174,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `adapt` | `to`, `times` | Адаптация: одна из трёх случайных адаптаций для всех выбранных существ (по умолчанию `self`) |
 | `giveDeathrattle` | `to`, `effects` | дать предсмертный хрип (Soul of the Forest, Spikeridged Steed); немота снимает |
 | `summonJade` | `count`, `player` | следующий нефритовый голем: 1/1, 2/2, ... |
-| `counter` | — | в секрете на `spellCast`: заклинание противника не срабатывает (Counterspell) |
+| `counter` | — | в секрете на `spellCast`: заклинание противника не срабатывает (Counterspell); отменяются только перегрузка и текст |
 | `giveImmune` | `to` | неуязвимость до конца хода (Ice Block, Deathspeaker) |
 | `redirectAttack` | `to`, `random` | в секрете на `attack`: новая цель атаки (Noble Sacrifice: `"to": "lastSummoned"`) |
 | `unlockOverload` | — | снять Перегрузку (Lava Shock) |
@@ -217,7 +217,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `thisTurnRule` | `rule` | правило игрока до конца хода: `healingDamages` (Embrace the Shadow), `minionsSurvive` (Commanding Shout) |
 | `buffThisCard` | `attack`, `health` | в `handTriggers`: карта растёт в руке (Blubber Baron) |
 | `doubleNextBattlecry` | — | следующий боевой клич на этом ходу срабатывает дважды (Murmuring Elemental) |
-| `redirectSpell` | `to` | в секрете на `spellCast`: заклинание уходит в новую цель (Spellbender: `lastSummoned`) |
+| `redirectSpell` | `to` | в секрете на `spellText`: заклинание уходит в новую цель (Spellbender: `lastSummoned`) |
 | `heroStealth` | — | маскировка вашего героя до вашего следующего хода (Valeera the Hollow) |
 | `stealAtTurnStart` | `to` | забрать существо в начале вашего следующего хода (Embrace Darkness) |
 | `minionsAreFiveFive` | — | ваши существа 5/5 до конца игры (Crystal Core) |
@@ -300,22 +300,28 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 ]
 ```
 
-`on`: `turnStart`, `turnEnd`, `minionSummoned`, `minionDied`,
-`spellCast` (до розыгрыша заклинания, как Mana Wyrm), `afterSpellCast`,
-`cardPlayed` (любая карта из руки, до её эффекта), `minionPlayed` (после боевого
-клича разыгранного из руки существа — Repentance), `damageTaken`, `healed`,
-`attack` (атакующий, до боя), `attacked` (тот, кого атакуют, до боя), `afterAttack`,
-`discarded` (карту сбросили из руки; Malchezaar's Imp), `cardDrawn`,
-`divineShieldLost`, `secretRevealed`, `weaponEquipped`, `weaponDestroyed`, `frozen`,
-`armorGained`, `fatalDamage` (только для секретов: герой вот-вот получит
-смертельный урон — Ice Block).
+`on` — событие. Оно же задаёт, **когда** срабатывает карта (фазу розыгрыша или атаки), поэтому
+выбирается по тому, как карта работает в Hearthstone, а не только по словам на ней
+(подробно — свод правил `claude/rules.md` в документах проекта):
 
-Порядок для существа из руки как в Hearthstone: оно занимает место на столе,
-срабатывают «когда вы разыгрываете карту», затем боевой клич, затем «после того
-как вы призываете существо».
+| Событие | Когда | Примеры |
+|---|---|---|
+| `cardPlayed`, `spellCast` | розыгрыш карты / заклинания, до её эффекта (одна очередь) | Questing Adventurer, Mana Wyrm, Counterspell |
+| `spellText` | начало текста заклинания, после всех `spellCast`; не для отменённого | Spellbender |
+| `summoned` | «всякий раз, когда вы призываете»: в конце фазы, где существо появилось; для разыгранного — до его боевого клича | Starving Buzzard, Murloc Tidecaller |
+| `minionPlayed` | «после того как вы разыграли существо», после боевого клича | Snipe, Mirror Entity, Repentance |
+| `minionSummoned` | «после того как вы призвали существо»: для разыгранного — после `minionPlayed`, для призванного эффектом — сразу | Knife Juggler, задания |
+| `afterSpellCast` | после заклинания, его смертей и хрипов | Wild Pyromancer |
+| `proposedAttack` (атакующий), `proposedAttacked` (тот, кого атакуют) | подготовка атаки: могут сменить цель или остановить атаку; смена цели — новая подготовка | Freezing Trap, Noble Sacrifice / Explosive Trap, Misdirection, Ice Barrier |
+| `attack` (атакующий), `attacked` (финальная цель) | после всей подготовки, когда цель известна | Truesilver Champion, Blessing of Wisdom |
+| `afterAttack` | после урона в бою | Bear Trap, Cave Hydra, Knuckles |
+| `damageTaken`, `healed`, `armorGained`, `divineShieldLost`, `frozen`, `cardDrawn`, `discarded`, `secretRevealed`, `weaponEquipped`, `weaponDestroyed` | сразу после события | Acolyte of Pain, Armorsmith |
+| `minionDied` | фаза смертей | Cult Master |
+| `turnStart`, `turnEnd` | начало / конец хода | |
+| `fatalDamage` | только для секретов: герой вот-вот получит смертельный урон | Ice Block |
 
 `where` — фильтр того, с кем случилось событие: Murloc Tidecaller слушает
-`"on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" }`.
+`"on": "summoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" }`.
 
 `scope` — чьи события слушать (по умолчанию `friendly`): `self`, `friendly`,
 `otherFriendly`, `enemy`, `any`, `otherAny`, а также варианты только для

@@ -29,7 +29,7 @@
       "battlecry": [ { "do": "addRandomToHand", "where": { "race": "beast" } } ] },
     { "id": "LOOT_222", "name": "Candleshot", "type": "weapon",
       "triggers": [
-        { "on": "attack", "scope": "friendlyHero", "effects": [ { "do": "giveImmune", "to": "friendlyHero" } ] },
+        { "on": "proposedAttack", "scope": "friendlyHero", "effects": [ { "do": "giveImmune", "to": "friendlyHero" } ] },
         { "on": "afterAttack", "scope": "friendlyHero", "effects": [ { "do": "loseImmune" } ] }
       ] },
     { "id": "DS1_185", "name": "Arcane Shot", "type": "spell", "target": "anyCharacter",
@@ -39,12 +39,12 @@
     { "id": "KAR_005", "name": "Kindly Grandmother", "type": "minion",
       "deathrattle": [ { "do": "summon", "card": "KAR_005a" } ] },
     { "id": "LOOT_079", "name": "Wandering Monster", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "effects": [
         { "do": "summonRandom", "where": { "type": "minion", "cost": 3 } }, { "do": "redirectAttack", "to": "lastSummoned" } ] } ] },
     { "id": "UNG_910", "name": "Grievous Bite", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "damage", "amount": 2, "to": "target" }, { "do": "damage", "amount": 1, "to": "adjacentToTarget" } ] },
     { "id": "EX1_610", "name": "Explosive Trap", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
     { "id": "EX1_531", "name": "Scavenging Hyena", "type": "minion",
       "triggers": [ { "on": "minionDied", "scope": "otherFriendlyMinion", "where": { "race": "beast" },
                       "effects": [ { "do": "buff", "attack": 2, "health": 1, "to": "self" } ] } ] },
@@ -54,12 +54,12 @@
       "target": { "type": "anyMinion", "where": { "race": "beast" } },
       "effects": [ { "do": "buff", "attack": 2, "health": 2, "to": "target" } ] },
     { "id": "EX1_554", "name": "Snake Trap", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyMinion", "effects": [ { "do": "summon", "card": "EX1_554t", "count": 3 } ] } ] },
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyMinion", "effects": [ { "do": "summon", "card": "EX1_554t", "count": 3 } ] } ] },
     { "id": "UNG_915", "name": "Crackling Razormaw", "type": "minion",
       "target": { "type": "friendlyMinion", "where": { "race": "beast" } },
       "battlecry": [ { "do": "adapt", "to": "target" } ] },
     { "id": "EX1_611", "name": "Freezing Trap", "type": "spell",
-      "triggers": [ { "on": "attack", "scope": "enemyMinion", "effects": [ { "do": "returnToHand", "to": "eventSubject", "costChange": 2 } ] } ] },
+      "triggers": [ { "on": "proposedAttack", "scope": "enemyMinion", "effects": [ { "do": "returnToHand", "to": "eventSubject", "costChange": 2 } ] } ] },
     { "id": "EX1_544", "name": "Flare", "type": "spell",
       "effects": [
         { "do": "loseKeywords", "keywords": ["stealth"], "to": "allMinions" },
@@ -67,7 +67,7 @@
         { "do": "draw" }
       ] },
     { "id": "EX1_533", "name": "Misdirection", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "redirectAttack", "random": true } ] } ] },
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "effects": [ { "do": "redirectAttack", "random": true } ] } ] },
     { "id": "EX1_609", "name": "Snipe", "type": "spell",
       "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "damage", "amount": 4, "to": "eventSubject" } ] } ] },
     { "id": "CFM_026", "name": "Hidden Cache", "type": "spell",
@@ -82,7 +82,7 @@
     { "id": "KAR_004", "name": "Cat Trick", "type": "spell",
       "triggers": [ { "on": "afterSpellCast", "scope": "enemy", "effects": [ { "do": "summon", "card": "KAR_004a" } ] } ] },
     { "id": "ICC_200", "name": "Venomstrike Trap", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyMinion", "effects": [ { "do": "summon", "card": "EX1_170" } ] } ] },
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyMinion", "effects": [ { "do": "summon", "card": "EX1_170" } ] } ] },
 
     // ---------- 3 mana ----------
     { "id": "OG_045", "name": "Infest", "type": "spell",
@@ -103,7 +103,7 @@
     { "id": "OG_292", "name": "Forlorn Stalker", "type": "minion",
       "battlecry": [ { "do": "buffHand", "attack": 1, "health": 1, "where": { "hasDeathrattle": true } } ] },
     { "id": "LOOT_078", "name": "Cave Hydra", "type": "minion",
-      "triggers": [ { "on": "attack", "scope": "self", "effects": [ { "do": "damage", "amountFrom": "selfAttack", "to": "adjacentToDefender" } ] } ] },
+      "triggers": [ { "on": "afterAttack", "scope": "self", "effects": [ { "do": "damage", "amountFrom": "selfAttack", "to": "adjacentToDefender" } ] } ] },
     { "id": "NEW1_031", "name": "Animal Companion", "type": "spell",
       "effects": [ { "do": "summonOneOf", "cards": ["NEW1_032", "NEW1_033", "NEW1_034"] } ] },
     { "id": "NEW1_033", "name": "Leokk", "type": "minion",
@@ -172,7 +172,7 @@
       ] },
     { "id": "DS1_188", "name": "Gladiator's Longbow", "type": "weapon",
       "triggers": [
-        { "on": "attack", "scope": "friendlyHero", "effects": [ { "do": "giveImmune", "to": "friendlyHero" } ] },
+        { "on": "proposedAttack", "scope": "friendlyHero", "effects": [ { "do": "giveImmune", "to": "friendlyHero" } ] },
         { "on": "afterAttack", "scope": "friendlyHero", "effects": [ { "do": "loseImmune" } ] }
       ] },
     { "id": "UNG_919", "name": "Swamp King Dred", "type": "minion",

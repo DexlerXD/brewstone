@@ -75,9 +75,10 @@ public sealed partial class Game
             ReflectPlay(card);
             if (isSpell)
                 CurrentSpellTarget = target; // Spellbender can change it meanwhile.
-            FireTogether(card, isSpell
-                ? new[] { TriggerEvent.CardPlayed, TriggerEvent.SpellCast }
-                : new[] { TriggerEvent.CardPlayed });
+            if (isSpell)
+                FireTogether((TriggerEvent.CardPlayed, card, null), (TriggerEvent.SpellCast, card, null));
+            else
+                Fire(TriggerEvent.CardPlayed, card);
         });
         if (isSpell)
         {
@@ -169,8 +170,15 @@ public sealed partial class Game
                         ownMinion.SpellsCastOnThis.Add(definition);
                     }
 
+                    // Spell Text phase: first Spellbender and the like change the target, then the text.
                     Step(() =>
                     {
+                        CurrentSpellTarget = target;
+                        Step(() => Fire(TriggerEvent.SpellText, card));
+                        target = CurrentSpellTarget;
+                        CurrentSpellTarget = null;
+                        card.CastOn = target;
+
                         if (definition.HasKeyword(Keyword.Secret))
                         {
                             card.Order = NextOrder();
@@ -252,21 +260,45 @@ public sealed partial class Game
             RemoveStealth(sneaky);
         Raise(new AttackDeclared(attacker.Id, defender.Id));
 
-        // "Whenever this attacks" and Secrets like Explosive Trap resolve before combat.
-        // If that kills the attacker or the defender, there's no combat. Noble Sacrifice
-        // can change the defender.
+        // Combat Preparation phase (Advanced rulebook, Combat): Proposed Attack events until the
+        // defender stops changing (Explosive Trap, Freezing Trap; Noble Sacrifice and Misdirection
+        // change it, which makes a new one), then the Attack event with the final defender
+        // (Truesilver Champion). So every Proposed Attack trigger comes before every Attack trigger.
         CurrentAttack = (attacker, defender);
-        Fire(TriggerEvent.Attack, attacker);
-        Fire(TriggerEvent.Attacked, defender, attacker);
-        ResolvePending();
+        Step(() =>
+        {
+            for (var i = 0; i < MaxRedirects; i++)
+            {
+                var proposed = CurrentAttack.Value.Defender;
+                Step(() => FireTogether(
+                    (TriggerEvent.ProposedAttack, attacker, proposed),
+                    (TriggerEvent.ProposedAttacked, proposed, attacker)));
+                if (CurrentAttack.Value.Defender == proposed)
+                    break;
+            }
+
+            var final = CurrentAttack.Value.Defender;
+            Step(() => FireTogether(
+                (TriggerEvent.Attack, attacker, final),
+                (TriggerEvent.Attacked, final, attacker)));
+        });
         defender = CurrentAttack.Value.Defender;
         CurrentAttack = null;
 
-        // Deaths from the preparation are processed, and the game can end here, before combat
-        // (Advanced rulebook, Combat). Combat happens only if both are still in play.
-        Settle();
-        if (Phase != GamePhase.Playing || !IsInPlay(attacker) || !IsInPlay(defender))
+        // Deaths from the preparation are processed, and the game can end here, before combat.
+        // Combat happens only if both are still in play. A cancelled attack isn't used up, unless it
+        // took two or more death phases to cancel (a Hearthstone bug, reproduced: rules.md E16).
+        var deathPhases = EndOfPhase();
+        CheckGameOver();
+        if (Phase != GamePhase.Playing)
             return ActionResult.Ok();
+        if (!IsInPlay(attacker) || !IsInPlay(defender))
+        {
+            if (deathPhases < 2 && IsInPlay(attacker))
+                attacker.AttacksThisTurn--;
+            Settle();
+            return ActionResult.Ok();
+        }
 
         // Combat damage is simultaneous: read both values before dealing any.
         // A defending hero deals no damage (weapons only count on your own turn).
@@ -297,6 +329,9 @@ public sealed partial class Game
         Settle();
         return ActionResult.Ok();
     }
+
+    /// <summary>How many times one attack's defender may change (Misdirection, Noble Sacrifice...).</summary>
+    private const int MaxRedirects = 16;
 
     /// <summary>The attack being declared, while its "when attacked" effects resolve.</summary>
     internal (Character Attacker, Character Defender)? CurrentAttack { get; private set; }

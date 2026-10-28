@@ -39,7 +39,7 @@
     { "id": "ICC_201", "name": "Roll the Bones", "type": "spell",
       "effects": [ { "do": "script", "name": "rollTheBones" } ] },
     { "id": "LOOT_210", "name": "Sudden Betrayal", "type": "spell",
-      "triggers": [ { "on": "attacked", "scope": "friendlyHero", "causeWhere": { "type": "minion" },
+      "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "causeWhere": { "type": "minion" },
                       "effects": [ { "do": "redirectAttack", "to": { "from": "adjacentToAttacker", "random": 1 } } ] } ] },
     { "id": "EX1_131", "name": "Defias Ringleader", "type": "minion",
       "battlecry": [ { "do": "summon", "card": "EX1_131t", "if": "combo" } ] },
@@ -111,7 +111,7 @@
     { "id": "EX1_137", "name": "Headcrack", "type": "spell",
       "effects": [ { "do": "damage", "amount": 2, "to": "enemyHero" }, { "do": "returnNextTurn", "if": "combo" } ] },
     { "id": "CFM_781", "name": "Shaku, the Collector", "type": "minion",
-      "triggers": [ { "on": "attack", "scope": "self", "effects": [ { "do": "addRandomToHand", "opponentClass": true } ] } ] },
+      "triggers": [ { "on": "proposedAttack", "scope": "self", "effects": [ { "do": "addRandomToHand", "opponentClass": true } ] } ] },
     { "id": "EX1_613", "name": "Edwin VanCleef", "type": "minion",
       "battlecry": [ { "do": "buff", "attack": 2, "health": 2, "per": "cardsPlayedThisTurn", "to": "self", "if": "combo" } ] },
 

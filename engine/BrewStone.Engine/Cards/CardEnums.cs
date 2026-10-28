@@ -187,7 +187,10 @@ public enum TriggerEvent
 
     DamageTaken,
 
-    /// <summary>A character is about to attack (subject: the attacker).</summary>
+    /// <summary>
+    /// The Attack event (subject: the attacker), once the final defender is known, after every
+    /// Proposed Attack: Truesilver Champion, Blessing of Wisdom.
+    /// </summary>
     Attack,
 
     /// <summary>After combat damage (subject: the attacker).</summary>
@@ -217,8 +220,24 @@ public enum TriggerEvent
     /// <summary>A minion lost Divine Shield (subject: the minion).</summary>
     DivineShieldLost,
 
-    /// <summary>A character is about to be attacked (subject: the defender).</summary>
+    /// <summary>The Attack event (subject: the defender). See <see cref="Attack"/>.</summary>
     Attacked,
+
+    /// <summary>
+    /// A Proposed Attack (subject: the attacker), in the Combat Preparation phase: triggers that can
+    /// change the defender or stop the attack (Freezing Trap, Noble Sacrifice). A changed defender
+    /// makes a new Proposed Attack.
+    /// </summary>
+    ProposedAttack,
+
+    /// <summary>A Proposed Attack (subject: the proposed defender): Explosive Trap, Misdirection, Ice Barrier.</summary>
+    ProposedAttacked,
+
+    /// <summary>
+    /// The start of a spell's Spell Text phase (subject: the spell), after every "whenever you cast
+    /// a spell" trigger; not for a countered spell. Spellbender changes the target here.
+    /// </summary>
+    SpellText,
 
     /// <summary>
     /// Your hero is about to take fatal damage (Ice Block). Only Secrets can listen to it,

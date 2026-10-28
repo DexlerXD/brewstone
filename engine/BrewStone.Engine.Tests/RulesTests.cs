@@ -429,7 +429,7 @@ public class RulesTests
         Assert.Equal(1, pyro.Damage);
     }
 
-    [Fact(Skip = NotYet + "SEC4 + E3 (Counterspell resolves in the On Play phase, Spellbender only at the start of the Spell Text phase)")]
+    [Fact]
     public void SEC4_Counterspell_BeatsSpellbender_WhateverTheOrderTheyWerePlayed()
     {
         var game = Start();
@@ -533,7 +533,7 @@ public class RulesTests
 
     // ---------- S6: combat ----------
 
-    [Fact(Skip = NotYet + "S6 (all Proposed Attack triggers resolve before the Attack event: Explosive Trap before Truesilver)")]
+    [Fact]
     public void S6_ProposedAttackSecret_ResolvesBeforeAttackTriggers()
     {
         var game = Start();
@@ -548,7 +548,7 @@ public class RulesTests
         Assert.Equal(28, game.P2().Hero.Health);
     }
 
-    [Fact(Skip = NotYet + "S6 (combat cancelled because the defender died in the preparation phase doesn't use up the attack)")]
+    [Fact]
     public void S6_CancelledCombat_DoesNotUseUpTheAttack()
     {
         // Truesilver into Novice Engineer with a Shadowboxer: no combat, and you can attack again.
@@ -561,6 +561,25 @@ public class RulesTests
         Assert.Empty(game.P2().Board);
         Assert.Equal(0, striker.Damage);
         Assert.True(striker.CanAttack, "the cancelled attack is not used up");
+    }
+
+    [Fact]
+    public void S6_ChangedDefender_GetsANewProposedAttack_AttackEventOnlyForTheFinalOne()
+    {
+        // Noble Sacrifice turns an attack on the hero into an attack on its Defender: Secrets for
+        // attacks on minions now trigger; the Attack event happens only for the Defender, so
+        // "when your hero is attacked" there doesn't.
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Decoy);
+        PutSecret(game, game.P2(), RulesCards.GuardTrap);
+        game.PutOnBoard(game.P2(), RulesCards.Watchman);
+        var turtle = game.PutOnBoard(game.P1(), RulesCards.Turtle);
+
+        game.Attack(turtle.Id, game.P2().Hero.Id).AssertOk();
+
+        Assert.Equal(1, game.P2().Hero.Armor);
+        Assert.Equal(30, game.P2().Hero.Health);
+        Assert.DoesNotContain(game.P2().Board, m => m.Definition == RulesCards.Sprout);
     }
 
     // ---------- S8: drawing a card ----------

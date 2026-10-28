@@ -33,7 +33,7 @@
     { "id": "OG_221", "name": "Selfless Hero", "type": "minion",
       "deathrattle": [ { "do": "giveKeywords", "keywords": ["divineShield"], "to": "randomFriendlyMinion" } ] },
     { "id": "EX1_130", "name": "Noble Sacrifice", "type": "spell",
-      "triggers": [ { "on": "attack", "scope": "enemy", "effects": [
+      "triggers": [ { "on": "proposedAttack", "scope": "enemy", "effects": [
         { "do": "summon", "card": "EX1_130a" }, { "do": "redirectAttack", "to": "lastSummoned" } ] } ] },
     { "id": "EX1_360", "name": "Humility", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "setStats", "attack": 1, "to": "target" } ] },
