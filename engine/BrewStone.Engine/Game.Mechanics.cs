@@ -67,7 +67,6 @@ public sealed partial class Game
             RemoveStealth(stealthed);
 
         Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount);
-        RefreshAuras(); // Enrage, Bladed Gauntlet
         return amount;
     }
 
@@ -98,7 +97,6 @@ public sealed partial class Game
             hero.Controller.HeroHealedThisTurn = true;
         Raise(new Healed(source?.Id, target.Id, healed));
         Fire(TriggerEvent.Healed, target, cause: source, amount: healed);
-        RefreshAuras();
         return healed;
     }
 
@@ -110,7 +108,6 @@ public sealed partial class Game
         player.Hero.Armor += amount;
         Raise(new ArmorGained(player.Index, amount));
         Fire(TriggerEvent.ArmorGained, player.Hero, amount: amount);
-        RefreshAuras(); // Bladed Gauntlet
     }
 
     /// <summary>Marks a character for destruction; it dies at the next death check. Dormant minions can't be destroyed.</summary>
@@ -237,7 +234,6 @@ public sealed partial class Game
             target.Enchantments.Add(new Enchantment { SourceCardId = source, SetAttack = attack, SetHealth = health });
 
         Raise(new StatsSet(target.Id, attack, health));
-        RefreshAuras();
     }
 
     /// <summary>Changes the cost of one card (Corridor Creeper getting cheaper in hand).</summary>
@@ -260,7 +256,6 @@ public sealed partial class Game
     {
         minion.Keywords &= ~keywords;
         Raise(new KeywordsLost(minion.Id, keywords.ToString()));
-        RefreshAuras();
     }
 
     /// <summary>Buffs a card in hand; a minion summoned from it keeps the bonus.</summary>
@@ -470,9 +465,13 @@ public sealed partial class Game
         LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
 
-        RefreshAuras();
+        // Summoning updates the auras (Advanced rulebook, Rule 4b); a played minion gets and gives
+        // its auras only when the On Play phase ends, before the Battlecry (Hobgoblin + Dire Wolf Alpha).
         if (fireSummoned)
+        {
+            RefreshAuras();
             Fire(TriggerEvent.MinionSummoned, minion);
+        }
         return minion;
     }
 
@@ -490,7 +489,6 @@ public sealed partial class Game
         player.Board[position] = replacement;
         _transformedInto[minion] = replacement;
         Raise(new MinionTransformed(player.Index, minion.Id, replacement.Id, into.Id));
-        RefreshAuras();
         return replacement;
     }
 
@@ -507,7 +505,6 @@ public sealed partial class Game
         copy.Damage = original.Damage;
         copy.Keywords = original.Keywords;
         copy.IsSilenced = original.IsSilenced;
-        RefreshAuras();
         return copy;
     }
 
@@ -675,7 +672,6 @@ public sealed partial class Game
 
         Raise(new MinionReturnedToHand(player.Index, minion.Id, minion.Definition.Id));
         var card = AddToHand(player, minion.Definition);
-        RefreshAuras();
         return card;
     }
 
@@ -840,7 +836,6 @@ public sealed partial class Game
             return;
 
         Raise(new MinionRemoved(minion.Controller.Index, minion.Id));
-        RefreshAuras();
     }
 
     /// <summary>
@@ -912,7 +907,6 @@ public sealed partial class Game
         minion.AttacksThisTurn = 0;
         minion.ReturnAtTurnEndTo = untilEndOfTurn ? oldController : null;
         Raise(new MinionControlChanged(minion.Id, newController.Index));
-        RefreshAuras();
     }
 
     public void DestroyManaCrystals(Player player, int amount)
@@ -1013,7 +1007,6 @@ public sealed partial class Game
         var old = player.Weapon;
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, weapon.Definition.Id));
-        RefreshAuras(); // "while you have a weapon"
         Fire(TriggerEvent.WeaponEquipped, weapon);
         if (old is not null)
             DestroyWeapon(old);
@@ -1055,7 +1048,6 @@ public sealed partial class Game
             player.Weapon = null;
         player.DestroyedWeapons.Add(weapon.Definition);
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
-        RefreshAuras();
         if (triggerDeathrattle)
             Enqueue("deathrattle", weapon, player, weapon.Definition.Deathrattle, weapon, position: null);
         Fire(TriggerEvent.WeaponDestroyed, weapon);

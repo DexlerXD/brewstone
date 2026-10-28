@@ -25,18 +25,12 @@ public sealed partial class Game
     private static bool IsGlobal(PlayerFlag flag) => flag is PlayerFlag.HeroPowersDisabled or PlayerFlag.RandomTargets;
 
     /// <summary>How many active sources give the player this rule (Prophet Velen stacks).</summary>
-    public int CountFlag(Player player, PlayerFlag flag)
-    {
-        var count = player.TemporaryFlags.Contains(flag) ? 1 : 0;
-        var minions = IsGlobal(flag) ? AllMinions : player.Board;
-        foreach (var minion in minions)
-        {
-            if (!minion.IsSilenced && !minion.IsDormant && !minion.IsMortallyWounded)
-                count += minion.Definition.PlayerAuras.Count(f => f == flag);
-        }
-
-        return count;
-    }
+    /// <remarks>
+    /// Minions give these as of the last aura update (other); flags for this turn (Commanding
+    /// Shout) work at once.
+    /// </remarks>
+    public int CountFlag(Player player, PlayerFlag flag) =>
+        (player.TemporaryFlags.Contains(flag) ? 1 : 0) + player.AuraFlags[(int)flag];
 
     public bool HasFlag(Player player, PlayerFlag flag) => CountFlag(player, flag) > 0;
 
@@ -285,7 +279,6 @@ public sealed partial class Game
 
         player.Discarded.Add(card.Definition);
         Raise(new CardDiscarded(player.Index, card.Id, card.Definition.Id));
-        RefreshAuras(); // Blood-Queen Lana'thel counts discards
         Enqueue("onDiscard", card, player, card.Definition.OnDiscard, card, position: null);
         Fire(TriggerEvent.Discarded, card);
     }

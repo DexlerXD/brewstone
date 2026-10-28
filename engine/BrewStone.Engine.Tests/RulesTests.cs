@@ -190,6 +190,70 @@ public class RulesTests
         Assert.DoesNotContain(game.AllMinions, m => m.Definition == RulesCards.Sheep);
     }
 
+    // ---------- R4 / Auras: when auras are updated ----------
+
+    [Fact]
+    public void R4a_AttackHealthAuraOfADeadMinion_StaysForTheDeathPhase()
+    {
+        // Stormwind Champion and Redemption: the aura is never found missing, so the damaged
+        // 3/2 stays a 3/2 with 1 Health left.
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Revive);
+        var champion = game.PutOnBoard(game.P2(), RulesCards.Champion);
+        var footman = game.PutOnBoard(game.P2(), RulesCards.Footman);
+        game.DealDamage(null, footman, 1);
+        game.Settle();
+
+        game.Play(RulesCards.Smite, champion).AssertOk();
+
+        Assert.Contains(game.P2().Board, m => m.Definition == RulesCards.Champion);
+        Assert.Equal(3, footman.Attack);
+        Assert.Equal(1, footman.Health);
+    }
+
+    [Fact]
+    public void R4a_Enrage_StartsAtTheAuraUpdate()
+    {
+        // The "whenever it's damaged" trigger resolves in the same phase, before the Enrage applies.
+        var game = Start();
+        var berserker = game.PutOnBoard(game.P2(), RulesCards.Berserk);
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Equal(2, game.P2().Hero.Armor);
+        Assert.Equal(5, berserker.Attack);
+    }
+
+    [Fact]
+    public void R4b_PlayedMinion_GivesItsAurasOnlyAfterTheOnPlayPhase()
+    {
+        // Auchenai Soulpriest isn't active yet when "whenever you play a card" heals.
+        var game = Start();
+        game.DealDamage(null, game.P1().Hero, 5);
+        game.Settle();
+        game.PutOnBoard(game.P1(), RulesCards.Medic);
+
+        game.Play(RulesCards.Soulpriest).AssertOk();
+
+        Assert.Equal(27, game.P1().Hero.Health);
+    }
+
+    [Fact]
+    public void R4c_MortallyWoundedMinion_StillGivesItsAura()
+    {
+        // Auchenai Soulpriest is still in play until the Death Creation Step, so the heal after
+        // the damage deals damage.
+        var game = Start();
+        var soulpriest = game.PutOnBoard(game.P1(), RulesCards.Soulpriest);
+        game.DealDamage(null, game.P1().Hero, 5);
+        game.Settle();
+
+        game.Play(RulesCards.Drain, soulpriest).AssertOk();
+
+        Assert.Equal(23, game.P1().Hero.Health);
+        Assert.DoesNotContain(soulpriest, game.P1().Board);
+    }
+
     // ---------- R6: a sequence stops when its subject is gone ----------
 
     [Fact]
