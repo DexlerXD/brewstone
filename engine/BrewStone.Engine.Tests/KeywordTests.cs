@@ -148,6 +148,31 @@ public class KeywordTests
     }
 
     [Fact]
+    public void Lifesteal_WithHealingDamages_HurtsTheOwnersHeroOnce()
+    {
+        // Auchenai Soulpriest: the Lifesteal heal becomes damage to your own hero, dealt once.
+        var cards = TestCards.With("""
+            { "id": "T_LS", "name": "Vampire", "type": "minion", "cost": 2, "attack": 3, "health": 3,
+              "keywords": ["lifesteal"] },
+            { "id": "T_LS2", "name": "Drain", "type": "spell", "cost": 2, "keywords": ["lifesteal"],
+              "target": "anyCharacter", "effects": [ { "do": "damage", "amount": 2, "to": "target" } ] },
+            { "id": "T_DARK_PRIEST", "name": "Dark Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
+              "playerAuras": ["healingDamages"] }
+            """);
+        var game = TestGame.Start(cards: cards);
+        game.PutOnBoard(game.P1(), cards.Get("T_DARK_PRIEST"));
+        var vampire = game.PutOnBoard(game.P1(), cards.Get("T_LS"));
+
+        game.Attack(vampire.Id, game.P2().Hero.Id).AssertOk();
+        Assert.Equal(27, game.P1().Hero.Health);
+        Assert.Equal(27, game.P2().Hero.Health);
+
+        game.Play(cards.Get("T_LS2"), game.P2().Hero).AssertOk();
+        Assert.Equal(25, game.P1().Hero.Health);
+        Assert.Equal(25, game.P2().Hero.Health);
+    }
+
+    [Fact]
     public void Frostbolt_FreezesAndFrozenCantAttack()
     {
         var game = TestGame.Start();
