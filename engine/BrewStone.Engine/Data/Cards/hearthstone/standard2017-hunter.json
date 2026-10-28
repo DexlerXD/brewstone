@@ -136,7 +136,7 @@
 
     // ---------- 5 mana ----------
     { "id": "CS2_237", "name": "Starving Buzzard", "type": "minion",
-      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "race": "beast" }, "effects": [ { "do": "draw" } ] } ] },
+      "triggers": [ { "on": "summoned", "scope": "otherFriendlyMinion", "where": { "race": "beast" }, "effects": [ { "do": "draw" } ] } ] },
     { "id": "CFM_333", "name": "Knuckles", "type": "minion",
       "triggers": [ { "on": "afterAttack", "scope": "self", "effects": [ { "do": "script", "name": "knuckles" } ] } ] },
     { "id": "LOOT_080", "name": "Lesser Emerald Spellstone", "type": "spell",

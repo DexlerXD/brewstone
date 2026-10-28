@@ -458,6 +458,7 @@ public sealed partial class Game
         }
 
         player.Board.Insert(position, minion);
+        _summonEvents.Add(minion);
         player.MinionsSummonedThisGame.Add(card.Definition);
         LastSummoned = minion;
         Raise(new MinionSummoned(player.Index, minion.Id, card.Definition.Id, position));
@@ -799,7 +800,10 @@ public sealed partial class Game
     /// A played hero card (Death Knight) keeps the current health and adds its armor;
     /// with <paramref name="setHealth"/> (Lord Jaraxxus) health becomes the card's.
     /// </summary>
-    public void ReplaceHero(Player player, CardDefinition heroCard, bool setHealth)
+    /// <param name="replaceHeroPower">
+    /// False when a Hero card is played: its Hero Power comes after its Battlecry.
+    /// </param>
+    public void ReplaceHero(Player player, CardDefinition heroCard, bool setHealth, bool replaceHeroPower = true)
     {
         var hero = player.Hero;
         hero.Definition = heroCard;
@@ -811,7 +815,7 @@ public sealed partial class Game
             hero.Damage = 0;
         }
 
-        if (heroCard.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
+        if (replaceHeroPower && heroCard.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
         {
             player.HeroPower = heroPower;
             player.HeroPowerOrder = NextOrder();
@@ -974,22 +978,38 @@ public sealed partial class Game
 
     private Weapon EquipWeapon(Card card)
     {
-        var player = card.Owner;
-        if (player.Weapon is not null)
-            DestroyWeapon(player);
+        var weapon = CreateWeapon(card);
+        Equip(weapon);
+        return weapon;
+    }
 
+    /// <summary>The weapon a card becomes, not equipped yet (its Battlecry comes first).</summary>
+    private Weapon CreateWeapon(Card card)
+    {
         // Like minions, the weapon keeps the card's id.
-        var weapon = Register(new Weapon(card.Id, player, card.Definition));
+        var weapon = Register(new Weapon(card.Id, card.Owner, card.Definition));
         weapon.Order = NextOrder();
         weapon.Attack += card.BuffAttack;
         weapon.Durability += card.BuffHealth;
         weapon.ExtraKeywords = card.ExtraKeywords;
         weapon.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
+        return weapon;
+    }
+
+    /// <summary>
+    /// Equips the weapon ("when you equip" triggers), then destroys the old one: its Deathrattle
+    /// resolves after (Advanced rulebook, Playing a weapon).
+    /// </summary>
+    private void Equip(Weapon weapon)
+    {
+        var player = weapon.Owner;
+        var old = player.Weapon;
         player.Weapon = weapon;
-        Raise(new WeaponEquipped(player.Index, weapon.Id, card.Definition.Id));
+        Raise(new WeaponEquipped(player.Index, weapon.Id, weapon.Definition.Id));
         RefreshAuras(); // "while you have a weapon"
         Fire(TriggerEvent.WeaponEquipped, weapon);
-        return weapon;
+        if (old is not null)
+            DestroyWeapon(old);
     }
 
     private void LoseDurability(Weapon weapon, Character? defender = null)
@@ -1017,10 +1037,15 @@ public sealed partial class Game
     /// <param name="triggerDeathrattle">False when the weapon leaves without breaking (Doomerang).</param>
     public void DestroyWeapon(Player player, bool triggerDeathrattle = true)
     {
-        if (player.Weapon is not { } weapon)
-            return;
+        if (player.Weapon is { } weapon)
+            DestroyWeapon(weapon, triggerDeathrattle);
+    }
 
-        player.Weapon = null;
+    private void DestroyWeapon(Weapon weapon, bool triggerDeathrattle = true)
+    {
+        var player = weapon.Owner;
+        if (player.Weapon == weapon)
+            player.Weapon = null;
         player.DestroyedWeapons.Add(weapon.Definition);
         Raise(new WeaponDestroyed(player.Index, weapon.Id, weapon.Definition.Id));
         RefreshAuras();

@@ -192,7 +192,7 @@ public class RulesTests
 
     // ---------- R6: a sequence stops when its subject is gone ----------
 
-    [Fact(Skip = NotYet + "R6 + S3 (deaths are processed after the Battlecry phase; After Summon needs its minion in play)")]
+    [Fact]
     public void R6_PlayedMinionKilledByADeathrattleAfterItsBattlecry_DoesNotSetOffAfterSummonTriggers()
     {
         // Elven Archer onto Unstable Ghoul with Knife Juggler: the Archer dies before the Juggler's turn.
@@ -335,7 +335,7 @@ public class RulesTests
 
     // ---------- R11: "after" triggers need to be there when the sequence starts ----------
 
-    [Fact(Skip = NotYet + "R11 (an After trigger summoned during the sequence doesn't react to it; patch 9.2)")]
+    [Fact]
     public void R11_AfterSpellTrigger_SummonedByTheSpell_DoesNotReactToIt()
     {
         var game = Start();
@@ -365,7 +365,7 @@ public class RulesTests
 
     // ---------- S2: playing a spell ----------
 
-    [Fact(Skip = NotYet + "S2 (deaths are processed between the On Play phase and the Spell Text phase)")]
+    [Fact]
     public void S2_DeathsFromOnPlayTriggers_AreProcessedBeforeTheSpellText()
     {
         // The Seedling dies to the Tutor's trigger, its Sprout appears and Ripple hits it.
@@ -378,7 +378,7 @@ public class RulesTests
         Assert.Empty(game.P2().Board);
     }
 
-    [Fact(Skip = NotYet + "S2 (deaths and Deathrattles from the spell resolve before the After Spell phase)")]
+    [Fact]
     public void S2_AfterSpellTrigger_SeesMinionsSummonedByDeathrattlesOfTheSpell()
     {
         // Wild Pyromancer: it activates only after the spell's deaths and Deathrattles have resolved.
@@ -391,7 +391,7 @@ public class RulesTests
         Assert.Empty(game.P2().Board);
     }
 
-    [Fact(Skip = NotYet + "S2 + R4 (a minion killed by the spell is gone before the After Spell phase)")]
+    [Fact]
     public void S2_AfterSpellTrigger_OfAMinionKilledByTheSpell_DoesNotFire()
     {
         var game = Start();
@@ -403,7 +403,7 @@ public class RulesTests
         Assert.Equal(0, turtle.Damage);
     }
 
-    [Fact(Skip = NotYet + "SEC3 (Counterspell stops the Overload and the Spell Text phase only)")]
+    [Fact]
     public void SEC3_CounteredSpell_DoesNotOverload()
     {
         var game = Start();
@@ -415,7 +415,7 @@ public class RulesTests
         Assert.Equal(0, game.P1().Overload);
     }
 
-    [Fact(Skip = NotYet + "SEC3 + V1 (in December 2017 After Spell triggers still fire for a countered spell; changed in patch 11.2)")]
+    [Fact]
     public void SEC3_CounteredSpell_StillSetsOffAfterSpellTriggers_In2017()
     {
         var game = Start();
@@ -443,6 +443,92 @@ public class RulesTests
         Assert.Contains(bender, game.P2().Secrets);
         Assert.DoesNotContain(counter, game.P2().Secrets);
         Assert.DoesNotContain(game.P2().Board, m => m.Definition == RulesCards.BenderToken);
+    }
+
+    // ---------- S3: playing a minion ----------
+
+    private static int IndexOf(Game game, int from, Func<GameEvent, bool> match) =>
+        game.Log.Skip(from).Select((e, i) => (e, i)).First(x => match(x.e)).i;
+
+    [Fact]
+    public void S3_WheneverYouSummon_ResolvesBeforeTheBattlecry_AfterYouSummon_After()
+    {
+        // Starving Buzzard triggers in the Summon Resolution Step, before the Battlecry;
+        // Knife Juggler in the After Summon phase, after it.
+        var game = Start();
+        var tide = game.PutOnBoard(game.P1(), RulesCards.Tide);
+        var juggler = game.PutOnBoard(game.P1(), RulesCards.Juggler);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Herald).AssertOk();
+
+        var summonStep = IndexOf(game, before, e => e is EffectTriggered t && t.SourceId == tide.Id);
+        var battlecry = IndexOf(game, before, e => e is DamageDealt { Amount: 2 });
+        var afterSummon = IndexOf(game, before, e => e is EffectTriggered t && t.SourceId == juggler.Id);
+        Assert.True(summonStep < battlecry && battlecry < afterSummon, $"{summonStep} < {battlecry} < {afterSummon}");
+    }
+
+    [Fact]
+    public void S3_SummonsByASpell_AfterYouSummonEachTime_WheneverYouSummonAtTheEndOfThePhase()
+    {
+        var game = Start();
+        var tide = game.PutOnBoard(game.P1(), RulesCards.Tide);
+        var juggler = game.PutOnBoard(game.P1(), RulesCards.Juggler);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.TwoRecruits).AssertOk();
+
+        Assert.Equal(new[] { juggler.Id, juggler.Id, tide.Id, tide.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact]
+    public void S3_AfterPlay_ResolvesBeforeAfterSummon_WhoeverIsDominant()
+    {
+        // Snipe-like (After Play) before Knife Juggler (After Summon), even though the Juggler's
+        // owner is the dominant player.
+        var game = Start();
+        var spotter = game.PutOnBoard(game.P2(), RulesCards.Spotter);
+        var juggler = game.PutOnBoard(game.P1(), RulesCards.Juggler);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Footman).AssertOk();
+
+        Assert.Equal(new[] { spotter.Id, juggler.Id }, TriggeredSince(game, before));
+    }
+
+    // ---------- S4, S5: playing a weapon, a Hero card ----------
+
+    [Fact]
+    public void S4_NewWeaponsBattlecry_ThenItsEquipped_ThenTheOldOneIsDestroyed()
+    {
+        var game = Start();
+        game.EquipWeapon(game.P1(), RulesCards.OldAxe);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.NewAxe).AssertOk();
+
+        var battlecry = IndexOf(game, before, e => e is DamageDealt { Amount: 1 });
+        var equipped = IndexOf(game, before, e => e is WeaponEquipped);
+        var destroyed = IndexOf(game, before, e => e is WeaponDestroyed);
+        Assert.True(battlecry < equipped && equipped < destroyed, $"{battlecry} < {equipped} < {destroyed}");
+        Assert.Equal(3, game.P1().Hero.Armor);
+        Assert.Equal(RulesCards.NewAxe, game.P1().Weapon!.Definition);
+    }
+
+    [Fact]
+    public void S5_HeroCard_ReplacesTheHero_ThenBattlecry_ThenTheHeroPower()
+    {
+        var game = Start();
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.HeroCard).AssertOk();
+
+        var hero = IndexOf(game, before, e => e is HeroReplaced);
+        var battlecry = IndexOf(game, before, e => e is DamageDealt { Amount: 1 });
+        var heroPower = IndexOf(game, before, e => e is HeroPowerReplaced);
+        Assert.True(hero < battlecry && battlecry < heroPower, $"{hero} < {battlecry} < {heroPower}");
+        Assert.Equal("T_HP_MEND", game.P1().HeroPower.Id);
+        Assert.Equal(5, game.P1().Hero.Armor);
     }
 
     // ---------- S6: combat ----------

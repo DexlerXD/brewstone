@@ -87,6 +87,20 @@ internal static class RulesCards
               "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" }, { "do": "freeze", "to": "enemyMinions" } ] },
             { "id": "R_MISSILES", "name": "Two Sparks", "type": "spell", "cost": 1,
               "effects": [ { "do": "splitDamage", "amount": 2, "among": "enemyMinions" } ] },
+            // Starving Buzzard / Murloc Tidecaller: "whenever you summon", in the Summon Resolution Step.
+            { "id": "R_TIDE", "name": "Tide Watcher", "type": "minion", "cost": 1, "attack": 1, "health": 2,
+              "triggers": [ { "on": "summoned", "scope": "otherFriendlyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            { "id": "R_HERALD", "name": "Loud Herald", "type": "minion", "cost": 2, "attack": 2, "health": 2,
+              "battlecry": [ { "do": "damage", "amount": 2, "to": "enemyHero" } ] },
+            { "id": "R_TWO_RECRUITS", "name": "Call Two", "type": "spell", "cost": 2,
+              "effects": [ { "do": "summon", "card": "R_SPROUT", "count": 2 } ] },
+            // Weapons with a Deathrattle and a Battlecry; a Hero card.
+            { "id": "R_OLD_AXE", "name": "Old Axe", "type": "weapon", "cost": 1, "attack": 1, "durability": 2,
+              "deathrattle": [ { "do": "gainArmor", "amount": 3 } ] },
+            { "id": "R_NEW_AXE", "name": "New Axe", "type": "weapon", "cost": 2, "attack": 2, "durability": 2,
+              "battlecry": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] },
+            { "id": "R_HERO_CARD", "name": "Lich Mage", "type": "hero", "class": "mage", "cost": 5, "health": 30, "armor": 5,
+              "heroPower": "T_HP_MEND", "battlecry": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] },
             // Auchenai Soulpriest and a Lifesteal minion.
             { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
               "playerAuras": ["healingDamages"] },
@@ -169,6 +183,12 @@ internal static class RulesCards
     public static CardDefinition Whelp => Get("R_WHELP");
     public static CardDefinition Frostfall => Get("R_FROSTFALL");
     public static CardDefinition Missiles => Get("R_MISSILES");
+    public static CardDefinition Tide => Get("R_TIDE");
+    public static CardDefinition Herald => Get("R_HERALD");
+    public static CardDefinition TwoRecruits => Get("R_TWO_RECRUITS");
+    public static CardDefinition OldAxe => Get("R_OLD_AXE");
+    public static CardDefinition NewAxe => Get("R_NEW_AXE");
+    public static CardDefinition HeroCard => Get("R_HERO_CARD");
     public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
     public static CardDefinition Leech => Get("R_LEECH");
     public static CardDefinition Smite => Get("R_SMITE");

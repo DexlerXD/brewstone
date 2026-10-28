@@ -36,7 +36,7 @@
     { "id": "EX1_004", "name": "Young Priestess", "type": "minion",
       "triggers": [ { "on": "turnEnd", "effects": [ { "do": "buff", "health": 1, "to": "randomOtherFriendlyMinion" } ] } ] },
     { "id": "EX1_509", "name": "Murloc Tidecaller", "type": "minion",
-      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" },
+      "triggers": [ { "on": "summoned", "scope": "otherFriendlyMinion", "where": { "race": "murloc" },
                       "effects": [ { "do": "buff", "attack": 1, "to": "self" } ] } ] },
     { "id": "UNG_809", "name": "Fire Fly", "type": "minion",
       "battlecry": [ { "do": "addToHand", "card": "UNG_809t1" } ] },
