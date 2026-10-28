@@ -79,7 +79,7 @@
     { "id": "OG_222", "name": "Rallying Blade", "type": "weapon",
       "battlecry": [ { "do": "buff", "attack": 1, "health": 1, "to": { "from": "friendlyMinions", "where": { "keywords": ["divineShield"] } } } ] },
     { "id": "OG_310", "name": "Steward of Darkshire", "type": "minion",
-      "triggers": [ { "on": "minionSummoned", "scope": "otherFriendlyMinion", "where": { "maxHealth": 1 },
+      "triggers": [ { "on": "summoned", "scope": "otherFriendlyMinion", "where": { "maxHealth": 1 },
                       "effects": [ { "do": "giveKeywords", "keywords": ["divineShield"], "to": "eventSubject" } ] } ] },
     { "id": "KAR_010", "name": "Nightbane Templar", "type": "minion",
       "battlecry": [ { "do": "summon", "card": "KAR_010a", "count": 2, "if": { "holding": { "race": "dragon" } } } ] },

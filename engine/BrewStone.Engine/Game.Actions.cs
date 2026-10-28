@@ -42,7 +42,9 @@ public sealed partial class Game
             return targetCheck;
         target = RandomizeTarget(played, player, target);
 
-        // Everything is valid: commit.
+        // Everything is valid: commit. The card leaves the hand and is paid for; its target is
+        // remembered and not checked again (Advanced rulebook, Player Action Sequences).
+        StartSequence();
         var cost = GetCost(card);
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
@@ -50,8 +52,6 @@ public sealed partial class Game
             player.Mana -= cost;
         ConsumeCostEffects(card);
         player.Hand.Remove(card);
-        player.Overload += definition.Overload;
-        player.OverloadedThisGame += definition.Overload;
         card.CastOn = target;
         Raise(new CardPlayed(player.Index, card.Id, definition.Id, target?.Id)
         {
@@ -59,19 +59,44 @@ public sealed partial class Game
             Text = Cards.TryGet(definition.Id, out var printed) && printed.Text != definition.Text ? definition.Text : null,
         });
 
-        // A minion takes its place first, so "whenever you play a card" summons can't take its spot.
+        // A minion enters play right away, so "whenever you play a card" summons can't take its spot;
+        // its aura works from now on. Other cards enter play too (for the order of play).
         Minion? placed = null;
         if (definition.Type == CardType.Minion)
             placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
+        else
+            card.Order = NextOrder();
 
-        // "Whenever you play a card" resolves before the card's own effects.
-        ReflectPlay(card);
-        Fire(TriggerEvent.CardPlayed, card);
-        ResolvePending();
+        // On Play phase: "whenever you play a card / cast a spell" triggers, in one queue (Counterspell
+        // too). Then the Overload, unless the spell was countered.
+        var isSpell = definition.Type == CardType.Spell;
+        Step(() =>
+        {
+            ReflectPlay(card);
+            if (isSpell)
+                CurrentSpellTarget = target; // Spellbender can change it meanwhile.
+            FireTogether(card, isSpell
+                ? new[] { TriggerEvent.CardPlayed, TriggerEvent.SpellCast }
+                : new[] { TriggerEvent.CardPlayed });
+        });
+        if (isSpell)
+        {
+            target = CurrentSpellTarget;
+            CurrentSpellTarget = null;
+            card.CastOn = target;
+        }
+
+        if (!card.IsCountered)
+        {
+            player.Overload += definition.Overload;
+            player.OverloadedThisGame += definition.Overload;
+        }
+
+        EndOfPhase();
 
         // Murmuring Elemental: the next Battlecry this turn happens twice.
         var battlecries = 1;
-        if (definition.Type != CardType.Spell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
+        if (!isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
         {
             battlecries = 2;
             player.DoubleBattlecryTurn = null;
@@ -81,66 +106,93 @@ public sealed partial class Game
         {
             case CardType.Minion:
             {
-                for (var i = 0; i < battlecries; i++)
-                    RunEffects(played.OnPlay, new EffectContext(this, player, LastSummonedFrom(placed!), target));
-                // A battlecry may have transformed it (Druid of the Claw): the board has the new minion.
+                // Battlecry phase. It happens even if the minion already left play (Rule 6 exception).
+                Step(() =>
+                {
+                    for (var i = 0; i < battlecries; i++)
+                        RunEffects(played.OnPlay, new EffectContext(this, player, LastSummonedFrom(placed!), target));
+                });
+                EndOfPhase();
+
+                // After Play, then After Summon: only while the minion is in play and still yours
+                // (a battlecry may have transformed it: Druid of the Claw; then it's the new one).
                 var summoned = LastSummonedFrom(placed!);
-                Fire(TriggerEvent.MinionSummoned, summoned);
-                Fire(TriggerEvent.MinionPlayed, summoned);
+                bool StillHere() => LastSummonedFrom(placed!) == summoned && IsInPlay(summoned) && summoned.Controller == player;
+                if (StillHere())
+                {
+                    Step(() => FireAfter(TriggerEvent.MinionPlayed, summoned));
+                    // Potion of Polymorph turned it into a Sheep: you didn't summon the Sheep.
+                    if (StillHere())
+                        Step(() => FireAfter(TriggerEvent.MinionSummoned, summoned));
+                }
+
                 break;
             }
             case CardType.Weapon:
             {
-                var weapon = EquipWeapon(card);
-                for (var i = 0; i < battlecries; i++)
-                    RunEffects(played.OnPlay, new EffectContext(this, player, weapon, target));
+                // Equipping phase: the new weapon's Battlecry while the old one is still equipped,
+                // then it's equipped ("when you equip"), then the old weapon is destroyed.
+                var weapon = CreateWeapon(card);
+                Step(() =>
+                {
+                    for (var i = 0; i < battlecries; i++)
+                        RunEffects(played.OnPlay, new EffectContext(this, player, weapon, target));
+                    Equip(weapon);
+                });
+                EndOfPhase();
                 break;
             }
             case CardType.Hero:
             {
-                ReplaceHero(player, definition, setHealth: false);
-                for (var i = 0; i < battlecries; i++)
-                    RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
+                // Battlecry phase: the hero is replaced, then the Battlecry, then the Hero Power.
+                Step(() =>
+                {
+                    ReplaceHero(player, definition, setHealth: false, replaceHeroPower: false);
+                    for (var i = 0; i < battlecries; i++)
+                        RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
+                    if (definition.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
+                        ReplaceHeroPower(player, heroPower);
+                });
+                EndOfPhase();
                 break;
             }
             case CardType.Spell:
             {
-                player.SpellsCastThisGame++;
-                player.SpellsCast.Add(definition);
-                // "Whenever you cast a spell" triggers resolve before the spell itself.
-                // Spellbender can change the target meanwhile.
-                CurrentSpellTarget = target;
-                Fire(TriggerEvent.SpellCast, card);
-                ResolvePending();
-                target = CurrentSpellTarget;
-                CurrentSpellTarget = null;
-                card.CastOn = target;
-                if (card.IsCountered)
-                    break;
+                // Spell Text phase; Counterspell stops only this and the Overload.
+                if (!card.IsCountered)
+                {
+                    player.SpellsCastThisGame++;
+                    player.SpellsCast.Add(definition);
+                    if (target is Minion ownMinion && ownMinion.Controller == player)
+                    {
+                        player.SpellsCastOnOwnMinions.Add(definition);
+                        ownMinion.SpellsCastOnThis.Add(definition);
+                    }
 
-                if (target is Minion ownMinion && ownMinion.Controller == player)
-                {
-                    player.SpellsCastOnOwnMinions.Add(definition);
-                    ownMinion.SpellsCastOnThis.Add(definition);
-                }
-
-                if (definition.HasKeyword(Keyword.Secret))
-                {
-                    card.Order = NextOrder();
-                    player.Secrets.Add(card);
-                    player.SecretsPlayedThisGame++;
-                    Raise(new SecretPlayed(player.Index, card.Id));
-                }
-                else if (definition.Quest is not null)
-                {
-                    StartQuest(player, card);
-                }
-                else
-                {
-                    RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+                    Step(() =>
+                    {
+                        if (definition.HasKeyword(Keyword.Secret))
+                        {
+                            card.Order = NextOrder();
+                            player.Secrets.Add(card);
+                            player.SecretsPlayedThisGame++;
+                            Raise(new SecretPlayed(player.Index, card.Id));
+                        }
+                        else if (definition.Quest is not null)
+                        {
+                            StartQuest(player, card);
+                        }
+                        else
+                        {
+                            RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+                        }
+                    });
+                    EndOfPhase();
                 }
 
-                Fire(TriggerEvent.AfterSpellCast, card);
+                // After Spell phase: after the spell's deaths and Deathrattles. In December 2017 it
+                // runs for a countered spell too (changed in patch 11.2; rules.md V1).
+                Step(() => FireAfter(TriggerEvent.AfterSpellCast, card));
                 break;
             }
             default:
@@ -194,6 +246,7 @@ public sealed partial class Game
                 : ActionResult.Fail("Invalid attack target.");
         }
 
+        StartSequence();
         attacker.AttacksThisTurn++;
         if (attacker is Minion { HasStealth: true } sneaky)
             RemoveStealth(sneaky);
@@ -238,8 +291,7 @@ public sealed partial class Game
 
         // "After this attacks a minion" (Knuckles) can still see who was attacked.
         CurrentAttack = (attacker, defender);
-        Fire(TriggerEvent.AfterAttack, attacker);
-        ResolvePending();
+        Step(() => FireAfter(TriggerEvent.AfterAttack, attacker));
         CurrentAttack = null;
 
         Settle();
@@ -289,6 +341,7 @@ public sealed partial class Game
             return targetCheck;
         target = RandomizeTarget(power, player, target);
 
+        StartSequence();
         player.Mana -= cost;
         player.HeroPowerUsedThisTurn = true;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));

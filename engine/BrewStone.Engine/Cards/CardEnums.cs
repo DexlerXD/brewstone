@@ -165,8 +165,17 @@ public enum TriggerEvent
     TurnStart,
     TurnEnd,
 
-    /// <summary>After a minion is summoned (resolves after its battlecry).</summary>
+    /// <summary>
+    /// "After you summon a minion" (Knife Juggler): the After Summon phase, after its Battlecry;
+    /// for a minion summoned by an effect, right after that step.
+    /// </summary>
     MinionSummoned,
+
+    /// <summary>
+    /// "Whenever you summon a minion" (Starving Buzzard, Murloc Tidecaller): the Summon Resolution
+    /// Step at the end of the phase it entered play in; for a played minion, before its Battlecry.
+    /// </summary>
+    Summoned,
 
     MinionDied,
 

@@ -83,6 +83,43 @@ public sealed partial class Game
             .Select(l => l.Effect);
 
     /// <summary>
+    /// Minions that entered play since the last Summon Resolution Step; their "whenever you summon"
+    /// triggers resolve there (Advanced rulebook, Summon Resolution Step).
+    /// </summary>
+    private readonly List<Minion> _summonEvents = new();
+
+    /// <summary>
+    /// The newest place in the order of play when the current player action started. "After"
+    /// triggers of the action's own phases (After Play, After Summon, After Spell, after attack)
+    /// only work for what was in play then (Advanced rulebook, patch 9.2).
+    /// </summary>
+    private long _sequenceStart = long.MaxValue;
+
+    private void StartSequence() => _sequenceStart = _nextOrder;
+
+    /// <summary>
+    /// One event that several kinds of triggers answer in a single queue: playing a spell is both
+    /// "whenever you play a card" and "whenever you cast a spell" (On Play phase).
+    /// </summary>
+    private void FireTogether(Entity subject, IReadOnlyList<TriggerEvent> triggerEvents)
+    {
+        _frames.Peek().Events.Add(new FiredEvent(string.Join("+", triggerEvents), subject.Order,
+            () => InQueueOrder(triggerEvents.SelectMany(e => Listeners(e, subject, cause: null, amount: null)))));
+    }
+
+    /// <summary>
+    /// An "after" event of the player action itself: only triggers that were in play when the
+    /// action started answer it (Wild Pyromancer summoned by the spell doesn't react to that spell).
+    /// </summary>
+    private void FireAfter(TriggerEvent triggerEvent, Entity subject)
+    {
+        var start = _sequenceStart;
+        _frames.Peek().Events.Add(new FiredEvent(triggerEvent.ToString(), subject.Order,
+            () => InQueueOrder(Listeners(triggerEvent, subject, cause: null, amount: null)
+                .Where(l => l.Zone != InPlay || l.Order <= start))));
+    }
+
+    /// <summary>
     /// Raises an event in the current step. Every trigger that listens to it resolves when the step
     /// ends, in queue order.
     /// </summary>
@@ -383,15 +420,27 @@ public sealed partial class Game
     }
 
     /// <summary>
-    /// The end of a player action (or of a step of the turn): resolves what's pending, then
-    /// processes deaths until nobody dies (Rules 3, 7, 8), then checks whether the game is over (Rule 9).
+    /// The end of a player action (or of a step of the turn): ends the phase (<see cref="EndOfPhase"/>),
+    /// then checks whether the game is over (Rule 9).
     /// </summary>
     internal void Settle()
     {
-        var outermost = _frames.Count == 1;
-        if (outermost)
+        if (_frames.Count == 1)
             _resolvedInAction = 0;
 
+        EndOfPhase();
+        CheckGameOver();
+        if (_frames.Count == 1)
+            _sequenceStart = long.MaxValue;
+    }
+
+    /// <summary>
+    /// The end of an outermost phase: resolves what's pending, the Summon Resolution Step, then
+    /// processes deaths; repeats until nothing happens (Rules 3, 4, 7, 8). The game doesn't end here:
+    /// a sequence goes on to its next phase even if a hero died.
+    /// </summary>
+    private void EndOfPhase()
+    {
         var rounds = 0;
         while (Phase == GamePhase.Playing)
         {
@@ -399,11 +448,10 @@ public sealed partial class Game
                 throw new InvalidOperationException("The game doesn't settle; is there an infinite loop?");
 
             ResolvePending();
-            if (!ProcessDeaths() && _frames.Peek().Events.Count == 0)
+            ResolveSummonEvents();
+            if (!ProcessDeaths() && _frames.Peek().Events.Count == 0 && _summonEvents.Count == 0)
                 break;
         }
-
-        CheckGameOver();
     }
 
     /// <summary>
@@ -414,7 +462,27 @@ public sealed partial class Game
     internal void ForcedDeathPhase()
     {
         ResolvePending();
+        ResolveSummonEvents();
         ProcessDeaths();
+        ResolveSummonEvents();
+    }
+
+    /// <summary>
+    /// The Summon Resolution Step: "whenever you summon" triggers for each minion that entered play
+    /// since the last one, in the order of play, if it's still in play.
+    /// </summary>
+    private void ResolveSummonEvents()
+    {
+        while (_summonEvents.Count > 0 && Phase == GamePhase.Playing)
+        {
+            var summoned = _summonEvents.OrderBy(m => m.Order).ToList();
+            _summonEvents.Clear();
+            Step(() =>
+            {
+                foreach (var minion in summoned.Where(IsInPlay))
+                    Fire(TriggerEvent.Summoned, minion);
+            });
+        }
     }
 
     /// <summary>
@@ -502,6 +570,7 @@ public sealed partial class Game
 
         foreach (var frame in _frames)
             frame.Events.Clear();
+        _summonEvents.Clear();
     }
 
     /// <summary>
