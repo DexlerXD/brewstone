@@ -12,6 +12,21 @@ namespace BrewStone.Engine;
 public sealed partial class Game
 {
     /// <summary>
+    /// What play and summon triggers see of a minion that its own Battlecry transformed. Faceless
+    /// Manipulator: from patch 11.2 the card it was in hand (V15), before that the copy. A Choose One
+    /// form (Shellshifter): from patch 11.2 the form, as if it entered play as it; before that the
+    /// card it was in hand (V16).
+    /// </summary>
+    private void SeenAsSummoned(Minion played, Minion became, bool choseForm)
+    {
+        if (choseForm && Rules.ChooseOneTransformsBeforePlay)
+            became.SummonStats = (became.Definition.Attack, became.Definition.Health); // the form, without auras
+        else
+            became.SummonStats = played.SummonStats;
+        became.AlwaysSeenAsSummoned = choseForm;
+    }
+
+    /// <summary>
     /// Plays a card from the current player's hand.
     /// </summary>
     /// <param name="cardId">Id of the card in hand.</param>
@@ -118,6 +133,8 @@ public sealed partial class Game
                 // After Play, then After Summon: only while the minion is in play and still yours
                 // (a battlecry may have transformed it: Druid of the Claw; then it's the new one).
                 var summoned = LastSummonedFrom(placed!);
+                if (summoned != placed)
+                    SeenAsSummoned(placed!, summoned, choseForm: definition.ChooseOne.Count > 0);
                 bool StillHere() => LastSummonedFrom(placed!) == summoned && IsInPlay(summoned) && summoned.Controller == player;
                 if (StillHere())
                 {

@@ -237,7 +237,7 @@ public class DeckTests
 
     [Theory]
     [InlineData("9.2.0.21517", "9.2: \"after\" triggers")]
-    [InlineData("11.2.0.24769", "11.2: \"whenever\" and \"after you cast\"")]
+    [InlineData("12.0.0.25770", "12.0: transformed cards lose their enchantments")]
     [InlineData("22.0", "22.0: enchantment priority")]
     public void FormatsOfOtherPatches_NameTheRuleChangesNotModelled(string patch, string missing)
     {

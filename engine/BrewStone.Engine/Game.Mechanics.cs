@@ -31,6 +31,12 @@ public sealed partial class Game
         if (IsUntouchable(target))
             return 0;
 
+        // The Damage Event is not prevented from here on: a minion dealing it loses Stealth, even if
+        // Divine Shield or Commanding Shout brings the damage to 0 (rulebook DH2a, DH5). From patch
+        // 11.0 only attacking breaks Stealth (V13).
+        if (Rules.AbilityDamageBreaksStealth && source is Minion { HasStealth: true } stealthed)
+            RemoveStealth(stealthed);
+
         // Commanding Shout: the minion stays at 1 Health.
         if (target is Minion survivor && HasFlag(survivor.Controller, PlayerFlag.MinionsSurvive))
             amount = Math.Min(amount, Math.Max(0, survivor.Health - 1));
@@ -63,8 +69,6 @@ public sealed partial class Game
             Heal(source, healer.Hero, amount);
         if (keywords.Value.HasFlag(Keyword.Freeze))
             Freeze(target);
-        if (source is Minion { HasStealth: true } stealthed)
-            RemoveStealth(stealthed);
 
         Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount);
         return amount;
@@ -461,6 +465,7 @@ public sealed partial class Game
         }
 
         player.Board.Insert(position, minion);
+        minion.SummonStats = (minion.Attack, minion.Health); // before board auras (V15)
         _summonEvents.Add(minion);
         player.MinionsSummonedThisGame.Add(card.Definition);
         LastSummoned = minion;
