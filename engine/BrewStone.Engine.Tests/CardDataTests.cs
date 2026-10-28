@@ -87,6 +87,14 @@ public class CardDataTests
         "unknown script 'nope'")]
     [InlineData("""{ "id": "T_BLAZE", "name": "Blaze", "type": "spell" }""",
         "duplicate card id 'T_BLAZE'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "minionDied", "priority": "last", "effects": [ { "do": "draw" } ] } ] }""",
+        "'queueIf' and 'priority' are exceptions to the rules")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "minionDied", "queueIf": "isMyTurn", "effects": [ { "do": "draw" } ] } ] }""",
+        "'queueIf' and 'priority' are exceptions to the rules")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "minionDied", "priority": "last", "exception": "Redemption", "effects": [ { "do": "draw" } ] } ] }""",
+        "'exception' must list exception ids")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "minionDied", "priority": "first", "exception": "E1", "effects": [ { "do": "draw" } ] } ] }""",
+        "unknown value 'first'")]
     public void BrokenCard_GivesAClearError(string cardJson, string expectedError)
     {
         var error = Assert.Throws<CardDataException>(() => TestCards.With(cardJson));

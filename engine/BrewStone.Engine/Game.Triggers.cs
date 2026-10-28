@@ -60,24 +60,31 @@ public sealed partial class Game
 
         /// <summary>The event a trigger reacted to (null for deathrattles and the like).</summary>
         public TriggerEvent? Event { get; init; }
+
+        /// <summary>The trigger, whose conditions are checked right before it resolves.</summary>
+        public TriggerSpec? Trigger { get; init; }
     }
 
     /// <summary>A trigger that answers an event, with what decides its place in the queue.</summary>
     /// <param name="Controller">Whose trigger it is: the dominant player's go first.</param>
     /// <param name="Zone">Where it is: in play (0), in the deck (1), in the hand (2).</param>
     /// <param name="Order">Its place in the order of play (in the deck or hand: its place there).</param>
-    private readonly record struct Listener(PendingEffect Effect, Player Controller, int Zone, long Order);
+    /// <param name="Priority">An exception that moves it among its player's triggers (E1).</param>
+    private readonly record struct Listener(
+        PendingEffect Effect, Player Controller, int Zone, long Order, TriggerPriority Priority = TriggerPriority.Normal);
 
     private const int InPlay = 0, InDeck = 1, InHand = 2;
 
     /// <summary>
     /// The queue order for triggers answering one event (Advanced rulebook, Rules 2a and DP1): first
-    /// all of the dominant player's triggers, then the other player's; for each player those in play
-    /// before those in the deck and hand; then the order of play, oldest first.
+    /// all of the dominant player's triggers, then the other player's; for each player those with
+    /// priority "last" after the rest (E1, Redemption); those in play before those in the deck and
+    /// hand; then the order of play, oldest first.
     /// </summary>
     private IEnumerable<PendingEffect> InQueueOrder(IEnumerable<Listener> listeners) =>
         listeners
             .OrderBy(l => l.Controller == DominantPlayer ? 0 : 1)
+            .ThenBy(l => l.Priority)
             .ThenBy(l => l.Zone)
             .ThenBy(l => l.Order)
             .Select(l => l.Effect);
@@ -152,7 +159,8 @@ public sealed partial class Game
             && (!trigger.ByThis || IsSameSource(cause, owner))
             && (!trigger.ByCard || cause is Card or Minion or Weapon)
             && (trigger.CauseWhere is null || (cause is not null && SubjectMatches(trigger.CauseWhere, cause)))
-            && (trigger.If is null || trigger.If.IsMet(new EffectContext(this, ownerPlayer, owner, Target: null)
+            // Only queuing conditions (E13) are checked now; trigger conditions wait for Resolve.
+            && (trigger.QueueIf is null || trigger.QueueIf.IsMet(new EffectContext(this, ownerPlayer, owner, Target: null)
             {
                 EventSubject = subject,
                 EventAmount = amount,
@@ -168,8 +176,9 @@ public sealed partial class Game
                 {
                     Amount = amount,
                     Event = trigger.Event,
+                    Trigger = trigger,
                 };
-                result.Add(new Listener(pending, controller, zone, order));
+                result.Add(new Listener(pending, controller, zone, order, trigger.Priority));
             }
         }
 
@@ -403,19 +412,27 @@ public sealed partial class Game
                 return;
         }
 
+        var context = new EffectContext(this, pending.Controller, pending.Source, Target: null)
+        {
+            EventSubject = pending.Subject,
+            Position = pending.Position,
+            EventAmount = pending.Amount,
+        };
+
+        // Trigger conditions are checked right before the trigger resolves; a queuing condition
+        // (E13) is checked again (Advanced rulebook, "Trigger conditions and Queuing conditions").
+        // A Secret whose condition fails stays hidden.
+        if (pending.Trigger is { } trigger
+            && ((trigger.QueueIf is not null && !trigger.QueueIf.IsMet(context))
+                || (trigger.If is not null && !trigger.If.IsMet(context))))
+            return;
+
         Step(() =>
         {
             if (pending.Kind == "secret")
                 RevealSecret((Card)pending.Source);
 
             Raise(new EffectTriggered(pending.Source.Id, pending.Kind));
-
-            var context = new EffectContext(this, pending.Controller, pending.Source, Target: null)
-            {
-                EventSubject = pending.Subject,
-                Position = pending.Position,
-                EventAmount = pending.Amount,
-            };
             RunEffects(pending.Effects, context);
         });
     }
