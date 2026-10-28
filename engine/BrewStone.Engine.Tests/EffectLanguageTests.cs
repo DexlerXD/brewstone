@@ -105,11 +105,14 @@ public class EffectLanguageTests
             """, out var cards);
         var berserker = game.PutOnBoard(game.P1(), cards.Get("T_ENRAGE"));
 
+        // Enrage starts and ends at the aura update, when the phase ends.
         game.DealDamage(null, berserker, 1);
+        game.Settle();
         Assert.Equal(5, berserker.Attack);
         Assert.True(berserker.HasKeyword(Keyword.Windfury));
 
         game.Heal(null, berserker, 1);
+        game.Settle();
         Assert.Equal(2, berserker.Attack);
         Assert.False(berserker.HasKeyword(Keyword.Windfury));
     }

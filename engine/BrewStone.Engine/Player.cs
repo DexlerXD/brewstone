@@ -110,6 +110,12 @@ public sealed class Player
     /// <summary>Rules that last until the end of the turn (Embrace the Shadow, Commanding Shout).</summary>
     public HashSet<PlayerFlag> TemporaryFlags { get; } = new();
 
+    /// <summary>
+    /// How many minions give the player each rule, as of the last aura update (other).
+    /// Indexed by <see cref="PlayerFlag"/>.
+    /// </summary>
+    internal int[] AuraFlags { get; } = new int[Enum.GetValues<PlayerFlag>().Length];
+
     /// <summary>"This turn, whenever..." triggers (Stampede); they belong to the hero and end with the turn.</summary>
     public List<(TriggerSpec Trigger, long Order)> TurnTriggers { get; } = new();
 

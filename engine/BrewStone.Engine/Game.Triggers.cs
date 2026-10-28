@@ -467,8 +467,16 @@ public sealed partial class Game
             if (++rounds > MaxChainLength)
                 throw new InvalidOperationException("The game doesn't settle; is there an infinite loop?");
 
+            // Rule 4a: an aura update (Attack/Health), the Summon Resolution Step and another
+            // update, then the Death Creation Step, an aura update (other) and the death phase.
             ResolvePending();
-            ResolveSummonEvents();
+            UpdateAuras();
+            if (_summonEvents.Count > 0)
+            {
+                ResolveSummonEvents();
+                UpdateAuras();
+            }
+
             var someoneDied = ProcessDeaths();
             if (someoneDied)
                 deathPhases++;
@@ -486,8 +494,11 @@ public sealed partial class Game
     /// </summary>
     internal void ForcedDeathPhase()
     {
+        // Here the aura update (Attack/Health) only comes after the Summon Resolution Step
+        // (Advanced rulebook, "Unusual Aura Update timings").
         ResolvePending();
         ResolveSummonEvents();
+        UpdateAuras();
         ProcessDeaths();
         ResolveSummonEvents();
     }
@@ -532,7 +543,10 @@ public sealed partial class Game
             .OrderBy(m => m.Order)
             .ToList();
         if (dead.Count == 0)
+        {
+            UpdateOtherAuras();
             return false;
+        }
 
         // Remove everyone first, so a minion dying at the same time
         // (e.g. Cult Master) doesn't react to the others' deaths.
@@ -546,7 +560,9 @@ public sealed partial class Game
             Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
         }
 
-        RefreshAuras();
+        // Only the other auras: Attack and Health from the dead stay until the next update
+        // (Advanced rulebook, Rule 4a; Stormwind Champion and Redemption).
+        UpdateOtherAuras();
 
         // Each death's queue is made when it starts resolving: a Secret put into play by an earlier
         // Deathrattle (Mad Scientist) can answer a later death.
@@ -598,11 +614,6 @@ public sealed partial class Game
         _summonEvents.Clear();
     }
 
-    /// <summary>
-    /// Recalculates aura bonuses on every minion. When an aura's health bonus goes away,
-    /// the minion keeps its current health if it still fits under the new maximum
-    /// (damage is taken from aura health first), like in Hearthstone.
-    /// </summary>
     /// <summary>Two Warleaders make one "+2 Attack" line with Count 2.</summary>
     private static void AddAuraEnchantment(List<Enchantment> list, Minion source, int attack, int health, Keyword keywords)
     {
@@ -613,7 +624,46 @@ public sealed partial class Game
             list.Add(added);
     }
 
+    /// <summary>
+    /// Both aura updates, as when a minion is summoned (Advanced rulebook, Rule 4b).
+    /// </summary>
     internal void RefreshAuras()
+    {
+        UpdateAuras();
+        UpdateOtherAuras();
+    }
+
+    /// <summary>
+    /// The aura update (other): rules the player's minions give the player (Auchenai Soulpriest,
+    /// Prophet Velen, Drakkari Enchanter, Violet Illusionist…). Between updates the player keeps
+    /// them even if the minion has left play, and doesn't get them from a new one
+    /// (Advanced rulebook, Rule 4c).
+    /// </summary>
+    private void UpdateOtherAuras()
+    {
+        foreach (var player in Players)
+            Array.Clear(player.AuraFlags);
+        foreach (var minion in AllMinions)
+        {
+            if (minion.IsSilenced || minion.IsDormant)
+                continue;
+            foreach (var flag in minion.Definition.PlayerAuras)
+            {
+                foreach (var player in IsGlobal(flag) ? Players : new[] { minion.Controller })
+                    player.AuraFlags[(int)flag]++;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The aura update (Attack/Health): recalculates aura bonuses on every minion and weapon
+    /// (Advanced rulebook, Rule 4a). Only done at the end of the outermost phase and when a
+    /// minion is summoned, so a bonus stays while its source is gone in the middle of a phase,
+    /// and Enrage starts and ends here. When an aura's health bonus goes away, the minion keeps
+    /// its current health if it still fits under the new maximum (damage is taken from aura
+    /// health first), like in Hearthstone.
+    /// </summary>
+    private void UpdateAuras()
     {
         var bonuses = AllMinions.ToDictionary(m => m, _ => (Attack: 0, Health: 0, Keywords: Keyword.None));
         var sources = AllMinions.ToDictionary(m => m, _ => new List<Enchantment>());

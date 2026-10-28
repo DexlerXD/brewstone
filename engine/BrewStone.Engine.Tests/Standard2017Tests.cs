@@ -125,6 +125,7 @@ public class Standard2017Tests
         Assert.False(deckhand.CanAttack);
 
         game.EquipWeapon(game.P1(), TestCards.Dagger);
+        game.Settle();
         Assert.True(deckhand.CanAttack);
     }
 

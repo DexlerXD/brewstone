@@ -446,6 +446,7 @@ public class RareMechanicsTests
         var game = Start();
         game.Play(Card("T_GAUNTLET")).AssertOk();
         game.GainArmor(game.P1(), 4);
+        game.Settle();
         Assert.Equal(4, game.P1().Weapon!.Attack);
 
         game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertFails();
@@ -482,6 +483,7 @@ public class RareMechanicsTests
         var smith = game.PutOnBoard(game.P1(), Card("T_FORGER"));
         Assert.Equal(1, game.P1().Weapon!.Attack);
         game.DealDamage(null, smith, 1);
+        game.Settle();
         Assert.Equal(3, game.P1().Weapon!.Attack);
     }
 

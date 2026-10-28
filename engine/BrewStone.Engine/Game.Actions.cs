@@ -551,7 +551,7 @@ public sealed partial class Game
     /// <summary>Mayor Noggenfogger: a chosen target is replaced by a random valid one.</summary>
     private Character? RandomizeTarget(CardDefinition played, Player player, Character? target)
     {
-        if (target is null || !AllMinions.Any(m => !m.IsSilenced && m.Definition.PlayerAuras.Contains(PlayerFlag.RandomTargets)))
+        if (target is null || !HasFlag(player, PlayerFlag.RandomTargets))
             return target;
 
         var targets = GetValidTargets(played, player);

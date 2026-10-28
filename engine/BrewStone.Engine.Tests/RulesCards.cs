@@ -126,9 +126,23 @@ internal static class RulesCards
               "playerAuras": ["healingDamages"] },
             { "id": "R_LEECH", "name": "Blood Leech", "type": "minion", "cost": 2, "attack": 2, "health": 3, "keywords": ["lifesteal"] },
 
+            // Stormwind Champion shrunk to 3/3.
+            { "id": "R_CHAMPION", "name": "Banner Captain", "type": "minion", "cost": 3, "attack": 3, "health": 3,
+              "auras": [ { "attack": 1, "health": 1, "to": "otherFriendlyMinions" } ] },
+            // Amani Berserker that gains armor equal to its attack whenever it's damaged.
+            { "id": "R_BERSERK", "name": "Rage Troll", "type": "minion", "cost": 2, "attack": 2, "health": 3,
+              "auras": [ { "attack": 3, "to": "self", "while": "damaged" } ],
+              "triggers": [ { "on": "damageTaken", "scope": "self", "effects": [ { "do": "gainArmor", "amountFrom": "selfAttack" } ] } ] },
+            // "Whenever you play a card" (On Play), healing your hero.
+            { "id": "R_MEDIC", "name": "Field Medic", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "heal", "amount": 2, "to": "friendlyHero" } ] } ] },
+
             // ---------- Spells ----------
             { "id": "R_SMITE", "name": "Smite", "type": "spell", "cost": 1, "target": "anyMinion",
               "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
+            // Damage, then healing, in one spell (Holy Fire's halves swapped).
+            { "id": "R_DRAIN", "name": "Life Tap Bolt", "type": "spell", "cost": 1, "target": "anyMinion",
+              "effects": [ { "do": "damage", "amount": 5, "to": "target" }, { "do": "heal", "amount": 2, "to": "friendlyHero" } ] },
             { "id": "R_RIPPLE", "name": "Ripple", "type": "spell", "cost": 1,
               "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" } ] },
             { "id": "R_BACKFIRE", "name": "Backfire", "type": "spell", "cost": 1,
@@ -245,4 +259,8 @@ internal static class RulesCards
     public static CardDefinition Bulwark => Get("R_BULWARK");
     public static CardDefinition Fisher => Get("R_FISHER");
     public static CardDefinition Hopeful => Get("R_HOPEFUL");
+    public static CardDefinition Champion => Get("R_CHAMPION");
+    public static CardDefinition Berserk => Get("R_BERSERK");
+    public static CardDefinition Medic => Get("R_MEDIC");
+    public static CardDefinition Drain => Get("R_DRAIN");
 }
