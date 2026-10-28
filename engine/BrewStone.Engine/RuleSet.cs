@@ -29,7 +29,8 @@ public sealed record RuleSet
     /// <summary>Rule changes in later patches that the engine doesn't model yet.</summary>
     private const string LaterChanges =
         "11.2: \"whenever\" and \"after you cast\" triggers ignore a countered spell, Deathrattles during Defile "
-        + "(V1, V6); 16.6: Yogg-Saron keeps casting after it's gone (V2); 22.0: enchantment priority categories (V11)";
+        + "(V1, V6); 12.2: Casts When Drawn becomes a keyword that draws the next card (V12); 16.6: Yogg-Saron keeps "
+        + "casting after it's gone (V2); 22.0: enchantment priority categories (V11)";
 
     private RuleSet(Version patch) => Patch = patch;
 

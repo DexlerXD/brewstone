@@ -13,8 +13,9 @@ public class ClassMechanicsTests
           "effects": [ { "do": "transformRandom", "to": "target", "costChange": 2 } ] },
         { "id": "T_RUSH", "name": "Rush", "type": "spell", "cost": 1, "target": "friendlyMinion",
           "effects": [ { "do": "giveKeywords", "keywords": ["charge"], "to": "target" }, { "do": "cantAttackHeroes", "to": "target" } ] },
+        // As printed in 2017: "Summon a ... Draw a card. Cast this when drawn."
         { "id": "T_AMBUSH", "name": "Ambush", "type": "spell", "cost": 3, "castWhenDrawn": true, "collectible": false,
-          "effects": [ { "do": "summon", "card": "T_RECRUIT" } ] },
+          "effects": [ { "do": "summon", "card": "T_RECRUIT" }, { "do": "draw" } ] },
         { "id": "T_BRUISER", "name": "Bruiser", "type": "minion", "cost": 3, "attack": 3, "health": 4,
           "triggers": [ { "on": "turnStart", "effects": [ { "do": "attack", "to": "randomEnemyCharacter" } ] } ] },
         { "id": "T_VENOM", "name": "Venom", "type": "spell", "cost": 1,
@@ -113,6 +114,38 @@ public class ClassMechanicsTests
         game.EndTurn().AssertOk();
 
         Assert.Equal(hand + 1, game.P1().Hand.Count); // the Mote after the Ambush
+    }
+
+    [Fact]
+    public void CastWhenDrawn_TheDrawIsPartOfTheCardsText()
+    {
+        // In 2017 "Draw a card" is printed on the card (a keyword rule only since patch 12.2), so the
+        // card draws however it's cast: here it's played from hand.
+        var game = Start();
+        var hand = game.P1().Hand.Count;
+
+        game.Play(Card("T_AMBUSH")).AssertOk();
+
+        Assert.Contains(game.P1().Board, m => m.Definition.Id == "T_RECRUIT");
+        Assert.Equal(hand + 1, game.P1().Hand.Count);
+    }
+
+    [Fact]
+    public void CastWhenDrawn_WithoutADrawInItsText_DoesNotDraw()
+    {
+        var cards = TestCards.With("""
+            { "id": "T_TRAP_CARD", "name": "Trap Card", "type": "spell", "cost": 0, "castWhenDrawn": true, "collectible": false,
+              "effects": [ { "do": "gainArmor", "amount": 3 } ] }
+            """);
+        var deck = TestGame.Motes(4).Append(cards.Get("T_TRAP_CARD")).Concat(TestGame.Motes(25));
+        var game = TestGame.Start(firstDeck: deck, cards: cards);
+        var hand = game.P1().Hand.Count;
+
+        game.EndTurn().AssertOk();
+        game.EndTurn().AssertOk();
+
+        Assert.Equal(3, game.P1().Hero.Armor);
+        Assert.Equal(hand, game.P1().Hand.Count);
     }
 
     [Fact]

@@ -367,6 +367,15 @@ public sealed class Weapon : Entity
 
     public int Durability { get; internal set; }
 
+    /// <summary>Hit by a "destroy" effect this phase; it's destroyed in the Death Creation Step.</summary>
+    public bool IsPendingDestroy { get; internal set; }
+
+    /// <summary>
+    /// Out of durability or pending destroy: still equipped until the Death Creation Step, where
+    /// it's destroyed in the order of play with the minions that die (patch 9.0, rules.md V7).
+    /// </summary>
+    public bool IsBroken => IsPendingDestroy || Durability <= 0;
+
     public string Name => Definition.Name;
 
     internal Weapon(int id, Player owner, CardDefinition definition) : base(id)

@@ -373,13 +373,14 @@ public sealed partial class Game
         if (Turn > 0)
             Step(() => Fire(TriggerEvent.CardDrawn, card));
 
-        // "Casts When Drawn": cast for free, then the next card is drawn (the keyword does that).
+        // "Cast this when drawn": cast for free. The replacement draw is part of the card's own text
+        // in 2017 ("Summon a 4/4 Spider. Draw a card. Cast this when drawn."; it became a keyword
+        // rule only in patch 12.2), so it's in the card's effects.
         if (card.Definition.CastWhenDrawn && player.Hand.Contains(card))
         {
             player.Hand.Remove(card);
             Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
             Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
-            DrawCard(player);
         }
 
         return card;
@@ -951,7 +952,7 @@ public sealed partial class Game
 
     #region Weapons
 
-    /// <summary>Changes the player's weapon attack/durability; it breaks at 0 durability.</summary>
+    /// <summary>Changes the player's weapon attack/durability; at 0 durability it breaks when the phase ends.</summary>
     public void BuffWeapon(Player player, int attack, int durability)
     {
         if (player.Weapon is not { } weapon)
@@ -962,8 +963,6 @@ public sealed partial class Game
         if (attack != 0 || durability > 0)
             Enchant(weapon.Enchantments, attack, Math.Max(0, durability));
         Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
-        if (weapon.Durability <= 0)
-            DestroyWeapon(player);
     }
 
     public void GiveWeaponKeywords(Weapon weapon, Keyword keywords)
@@ -1023,23 +1022,34 @@ public sealed partial class Game
             weapon.Attack = Math.Max(0, weapon.Attack - 1);
             Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
             if (weapon.Attack <= 0)
-                DestroyWeapon(owner);
+                weapon.IsPendingDestroy = true;
             return;
         }
 
+        // At 0 durability the weapon breaks in the Death Creation Step, so its triggers still
+        // work for the rest of the phase (Ice Breaker).
         weapon.Durability--;
         Raise(new WeaponDurabilityLost(weapon.Id, weapon.Durability));
-        if (weapon.Durability <= 0)
-            DestroyWeapon(weapon.Owner);
     }
 
-    /// <param name="triggerDeathrattle">False when the weapon leaves without breaking (Doomerang).</param>
-    public void DestroyWeapon(Player player, bool triggerDeathrattle = true)
+    /// <summary>
+    /// "Destroy the weapon": it's pending destroy and breaks in the Death Creation Step, with its
+    /// Deathrattle in the death phase (patch 9.0, rules.md V7).
+    /// </summary>
+    public void DestroyWeapon(Player player)
     {
         if (player.Weapon is { } weapon)
-            DestroyWeapon(weapon, triggerDeathrattle);
+            weapon.IsPendingDestroy = true;
     }
 
+    /// <summary>The weapon leaves at once without breaking, so no Deathrattle (Doomerang).</summary>
+    public void RemoveWeapon(Player player)
+    {
+        if (player.Weapon is { } weapon)
+            DestroyWeapon(weapon, triggerDeathrattle: false);
+    }
+
+    /// <summary>Takes the weapon away right now: equipped over (Equipping phase) or returned (Doomerang).</summary>
     private void DestroyWeapon(Weapon weapon, bool triggerDeathrattle = true)
     {
         var player = weapon.Owner;

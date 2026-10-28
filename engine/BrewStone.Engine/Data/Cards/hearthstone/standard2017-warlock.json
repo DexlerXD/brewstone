@@ -186,7 +186,8 @@
     { "id": "OG_118", "name": "Renounce Darkness", "type": "spell", "effects": [ { "do": "script", "name": "renounceDarkness" } ] },
     { "id": "UNG_835", "name": "Chittering Tunneler", "type": "minion", "battlecry": [ { "do": "script", "name": "chitteringTunneler" } ] },
     { "id": "UNG_047", "name": "Ravenous Pterrordax", "type": "minion", "target": "friendlyMinion",
-      "battlecry": [ { "do": "destroy", "to": "target" }, { "do": "adapt", "times": 2, "if": "targetDied" } ] },
+      // E7: a Forced Death Phase between the destroy and the Adapt.
+      "battlecry": [ { "do": "destroy", "to": "target" }, { "do": "forcedDeathPhase" }, { "do": "adapt", "times": 2, "if": "targetDied" } ] },
     { "id": "CFM_699", "name": "Seadevil Stinger", "type": "minion",
       "battlecry": [ { "do": "nextCostsHealth", "where": { "type": "minion", "race": "murloc" } } ] },
     { "id": "ICC_841", "name": "Blood-Queen Lana'thel", "type": "minion", "auras": [ { "to": "self", "attack": 1, "per": "discardedThisGame" } ] },
