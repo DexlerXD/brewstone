@@ -344,8 +344,11 @@ public sealed partial class Game
     #region Cards
 
     /// <summary>
-    /// Draws the top card. An empty deck deals fatigue damage instead,
-    /// a full hand burns the drawn card. Returns the card if it reached the hand.
+    /// Draws the top card and resolves the draw (Advanced rulebook, Drawing a Card): the card enters
+    /// the hand, "whenever you draw" triggers resolve, then the card's own effect when drawn ("Casts
+    /// When Drawn": it's cast, then another card is drawn). An empty deck deals fatigue damage instead.
+    /// A full hand burns the card: it isn't drawn and its effect doesn't happen.
+    /// Returns the card if it reached the hand.
     /// </summary>
     public Card? DrawCard(Player player)
     {
@@ -353,15 +356,14 @@ public sealed partial class Game
         {
             player.Fatigue++;
             Raise(new FatigueDamage(player.Index, player.Fatigue));
-            DealDamage(null, player.Hero, player.Fatigue);
+            Step(() => DealDamage(null, player.Hero, player.Fatigue));
             return null;
         }
 
         var card = player.Deck[0];
         player.Deck.RemoveAt(0);
 
-        // "Casts When Drawn" cards are cast even with a full hand (bombs explode).
-        if (player.IsHandFull && !(card.Definition.CastWhenDrawn && Phase == GamePhase.Playing))
+        if (player.IsHandFull)
         {
             Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
             return null;
@@ -370,16 +372,21 @@ public sealed partial class Game
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
         card = Identify(card);
-        if (card.Definition.CastWhenDrawn && Phase == GamePhase.Playing)
+        if (Phase != GamePhase.Playing)
+            return card;
+
+        if (Turn > 0)
+            Step(() => Fire(TriggerEvent.CardDrawn, card));
+
+        // "Casts When Drawn": cast for free, then the next card is drawn (the keyword does that).
+        if (card.Definition.CastWhenDrawn && player.Hand.Contains(card))
         {
             player.Hand.Remove(card);
             Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
-            RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null));
-            return card;
+            Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
+            DrawCard(player);
         }
 
-        if (Phase == GamePhase.Playing && Turn > 0)
-            Fire(TriggerEvent.CardDrawn, card);
         return card;
     }
 
