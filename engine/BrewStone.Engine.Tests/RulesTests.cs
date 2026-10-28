@@ -86,10 +86,12 @@ public class RulesTests
         Assert.Equal(new[] { older.Id, newer.Id }, TriggeredSince(game, before));
     }
 
-    [Fact(Skip = NotYet + "DP1 (both players' triggers on one event: the dominant player's first, each side in order of play; decision needed)")]
+    [Fact(Skip = NotYet + "DP1 (both players' triggers on one event: the dominant player's first, each side in order of play)")]
     public void DP1_DominantPlayersTriggers_ResolveFirst_RegardlessOfOrderOfPlay()
     {
-        // Two Flesheating Ghouls: the dominant player's (Players[0]) goes first even if it is newer.
+        // Two Flesheating Ghouls: the dominant player's goes first even if it is newer.
+        // The dominant player is picked once per game from the seed; when GameSetup gets a way to set it,
+        // set it to P1 here explicitly. Until then the test assumes P1.
         var game = Start();
         var theirs = game.PutOnBoard(game.P2(), RulesCards.Gravewatch);
         var ours = game.PutOnBoard(game.P1(), RulesCards.Gravewatch);
@@ -404,7 +406,7 @@ public class RulesTests
 
     // ---------- Known bugs found while checking the rules ----------
 
-    [Fact(Skip = NotYet + "B1 [crash] (Lifesteal turned into damage by Auchenai deals that damage once; the engine loops until the stack overflows)")]
+    [Fact(Skip = NotYet + "B1 [crash] (Lifesteal turned into damage by Auchenai deals that damage once; the engine loops until the stack overflows). Fixed in PR #17: remove this Skip after merging it")]
     public void B1_LifestealWithAuchenai_DamagesTheOwnHeroOnce()
     {
         var game = Start();
