@@ -80,9 +80,11 @@ public sealed partial class Game
     /// <summary>Restores health, up to the maximum. Returns the amount actually healed.</summary>
     public int Heal(Entity? source, Character target, int amount)
     {
-        // Auchenai Soulpriest, Embrace the Shadow: healing hurts instead.
+        // Auchenai Soulpriest, Embrace the Shadow: healing hurts instead. That damage isn't Lifesteal
+        // damage, so a Lifesteal heal turned into damage hurts the hero once instead of looping
+        // (like in Hearthstone since patch 9.0).
         if (amount > 0 && ControllerOf(source) is { } healer && HasFlag(healer, PlayerFlag.HealingDamages))
-            return DealDamage(source, target, amount);
+            return DealDamage(source, target, amount, KeywordsOf(source) & ~Keyword.Lifesteal);
 
         if (target is Minion { IsDormant: true })
             return 0;
