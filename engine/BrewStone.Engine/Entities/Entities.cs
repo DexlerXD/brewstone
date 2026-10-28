@@ -223,6 +223,18 @@ public sealed class Minion : Character
     /// <summary>Silenced minions lose their card text: keywords, buffs, triggers, auras, deathrattles.</summary>
     public bool IsSilenced { get; internal set; }
 
+    /// <summary>
+    /// Attack and Health as it was summoned: as the card was in hand, or before board auras for
+    /// a minion summoned another way. What play and summon triggers see from patch 11.2 (V15).
+    /// </summary>
+    internal (int Attack, int Health)? SummonStats { get; set; }
+
+    /// <summary>
+    /// Play and summon triggers see <see cref="SummonStats"/> in every patch: the minion is the form
+    /// a Choose One transformation picked (V16).
+    /// </summary>
+    internal bool AlwaysSeenAsSummoned { get; set; }
+
     /// <summary>True on the turn the minion was summoned.</summary>
     public bool IsSummoningSick { get; internal set; }
 

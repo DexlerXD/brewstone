@@ -149,7 +149,7 @@ public sealed partial class Game
         bool Listens(TriggerSpec trigger, Entity owner, Player ownerPlayer) =>
             trigger.Event == triggerEvent
             && Matches(trigger.Scope, owner, ownerPlayer, subject, subjectOwner)
-            && SubjectMatches(trigger.Where, subject)
+            && SubjectMatches(trigger.Where, subject, triggerEvent)
             && (trigger.By is not { } by || (causeOwner is not null && by switch
             {
                 PlayerSelector.Friendly => causeOwner == ownerPlayer,
@@ -280,8 +280,13 @@ public sealed partial class Game
     private static bool IsSameSource(Entity? cause, Entity owner) =>
         cause is not null && (cause == owner || (owner is Weapon weapon && cause == weapon.Owner.Hero));
 
-    private static bool SubjectMatches(Filter? filter, Entity subject) => filter is null || subject switch
+    private bool SubjectMatches(Filter? filter, Entity subject, TriggerEvent? triggerEvent = null) => filter is null || subject switch
     {
+        // Play and summon triggers see the stats the minion was summoned with (V15, V16).
+        Minion { SummonStats: { } stats } minion
+            when triggerEvent is TriggerEvent.MinionPlayed or TriggerEvent.MinionSummoned or TriggerEvent.Summoned
+                 && (Rules.SummonTriggersSeeStatsBeforeAuras || minion.AlwaysSeenAsSummoned)
+            => filter.Matches(minion, stats.Attack, stats.Health),
         Character character => filter.Matches(character),
         Card card => filter.Matches(card.Definition),
         _ => false,

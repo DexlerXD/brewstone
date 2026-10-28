@@ -60,7 +60,10 @@ public sealed class Filter
     /// <summary>From this set ("UNGORO": a sealed Un'Goro pack).</summary>
     public string? Set { get; init; }
 
-    public bool Matches(Character character)
+    public bool Matches(Character character) => Matches(character, character.Attack, character.Health);
+
+    /// <summary>Matches with the given Attack and Health instead of the current ones (V15).</summary>
+    internal bool Matches(Character character, int attack, int health)
     {
         var minion = character as Minion;
         var definition = minion?.Definition;
@@ -70,9 +73,9 @@ public sealed class Filter
                && (Class is null || definition?.Class == Class)
                && (Rarity is null || definition?.Rarity == Rarity)
                && InRange(definition?.Cost ?? 0, Cost, MinCost, MaxCost)
-               && InRange(character.Attack, Attack, MinAttack, MaxAttack)
-               && (MinHealth is null || character.Health >= MinHealth)
-               && (MaxHealth is null || character.Health <= MaxHealth)
+               && InRange(attack, Attack, MinAttack, MaxAttack)
+               && (MinHealth is null || health >= MinHealth)
+               && (MaxHealth is null || health <= MaxHealth)
                && (Id is null || definition?.Id == Id)
                && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
                && (Damaged is null || character.IsDamaged == Damaged)
