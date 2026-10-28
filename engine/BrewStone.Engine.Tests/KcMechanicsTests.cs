@@ -49,10 +49,10 @@ public class KcMechanicsTests
         { "id": "T_ICE_WALL", "name": "Ice Wall", "type": "spell", "cost": 3, "keywords": ["secret"],
           "triggers": [ { "on": "fatalDamage", "effects": [ { "do": "giveImmune", "to": "friendlyHero" } ] } ] },
         { "id": "T_DECOY", "name": "Decoy", "type": "spell", "cost": 1, "keywords": ["secret"],
-          "triggers": [ { "on": "attack", "scope": "enemy", "effects": [
+          "triggers": [ { "on": "proposedAttack", "scope": "enemy", "effects": [
             { "do": "summon", "card": "T_RECRUIT" }, { "do": "redirectAttack", "to": "lastSummoned" } ] } ] },
         { "id": "T_BLAST_TRAP", "name": "Blast Trap", "type": "spell", "cost": 2, "keywords": ["secret"],
-          "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
+          "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
 
         { "id": "T_FLAME_LORD", "name": "Flame Lord", "type": "minion", "cost": 3, "attack": 2, "health": 2,
           "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "summon", "card": "T_RECRUIT" } ] } ] },

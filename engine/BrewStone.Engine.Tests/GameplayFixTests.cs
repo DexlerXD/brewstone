@@ -39,7 +39,7 @@ public class GameplayFixTests
         { "id": "T_HYDRO", "name": "Hydro", "type": "minion", "class": "paladin", "cost": 0, "attack": 1, "health": 1,
           "battlecry": [ { "do": "discover", "where": { "keywords": ["secret"] } } ] },
         { "id": "T_VAPOR", "name": "Vapor", "type": "spell", "class": "mage", "cost": 0, "keywords": ["secret"],
-          "triggers": [ { "on": "attacked", "scope": "friendlyHero", "causeWhere": { "type": "minion" },
+          "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "causeWhere": { "type": "minion" },
                           "effects": [ { "do": "destroy", "to": "attacker" } ] } ] },
         { "id": "T_AXE", "name": "Axe", "type": "weapon", "cost": 0, "attack": 2, "durability": 2 },
         { "id": "T_DR", "name": "Rattler", "type": "minion", "cost": 1, "attack": 3, "health": 3,

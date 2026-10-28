@@ -101,6 +101,15 @@ internal static class RulesCards
               "battlecry": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] },
             { "id": "R_HERO_CARD", "name": "Lich Mage", "type": "hero", "class": "mage", "cost": 5, "health": 30, "armor": 5,
               "heroPower": "T_HP_MEND", "battlecry": [ { "do": "damage", "amount": 1, "to": "enemyHero" } ] },
+            // Noble Sacrifice; a Snake Trap-like Secret for attacks on your minions; a minion that reacts
+            // to the Attack event on its hero (only for the final defender).
+            { "id": "R_DECOY", "name": "Decoy", "type": "spell", "cost": 1, "keywords": ["secret"],
+              "triggers": [ { "on": "proposedAttack", "scope": "enemy", "effects": [
+                { "do": "summon", "card": "R_SPROUT" }, { "do": "redirectAttack", "to": "lastSummoned" } ] } ] },
+            { "id": "R_GUARD_TRAP", "name": "Guard Trap", "type": "spell", "cost": 2, "keywords": ["secret"],
+              "triggers": [ { "on": "proposedAttacked", "scope": "friendlyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            { "id": "R_WATCHMAN", "name": "Watchman", "type": "minion", "cost": 2, "attack": 0, "health": 4,
+              "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "gainArmor", "amount": 5 } ] } ] },
             // Auchenai Soulpriest and a Lifesteal minion.
             { "id": "R_SOULPRIEST", "name": "Grim Confessor", "type": "minion", "cost": 4, "attack": 3, "health": 5,
               "playerAuras": ["healingDamages"] },
@@ -128,13 +137,13 @@ internal static class RulesCards
             // ---------- Secrets ----------
             // Explosive Trap.
             { "id": "R_TRAP", "name": "Blast Trap", "type": "spell", "cost": 2, "keywords": ["secret"],
-              "triggers": [ { "on": "attacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
+              "triggers": [ { "on": "proposedAttacked", "scope": "friendlyHero", "effects": [ { "do": "damage", "amount": 2, "to": "enemyCharacters" } ] } ] },
             // Counterspell.
             { "id": "R_COUNTER", "name": "Nullify", "type": "spell", "cost": 3, "keywords": ["secret"],
               "triggers": [ { "on": "spellCast", "scope": "enemy", "effects": [ { "do": "counter" } ] } ] },
             // Spellbender.
             { "id": "R_BENDER", "name": "Mirror Ward", "type": "spell", "cost": 3, "keywords": ["secret"],
-              "triggers": [ { "on": "spellCast", "scope": "enemy", "if": { "castOn": { "type": "minion" } },
+              "triggers": [ { "on": "spellText", "scope": "enemy", "if": { "castOn": { "type": "minion" } },
                               "effects": [ { "do": "summon", "card": "R_BENDER_TOKEN" }, { "do": "redirectSpell" } ] } ] },
             { "id": "R_BENDER_TOKEN", "name": "Ward Image", "type": "minion", "cost": 1, "attack": 1, "health": 3, "collectible": false },
             // Explosive Runes (without the excess damage) and Potion of Polymorph.
@@ -189,6 +198,9 @@ internal static class RulesCards
     public static CardDefinition OldAxe => Get("R_OLD_AXE");
     public static CardDefinition NewAxe => Get("R_NEW_AXE");
     public static CardDefinition HeroCard => Get("R_HERO_CARD");
+    public static CardDefinition Decoy => Get("R_DECOY");
+    public static CardDefinition GuardTrap => Get("R_GUARD_TRAP");
+    public static CardDefinition Watchman => Get("R_WATCHMAN");
     public static CardDefinition Soulpriest => Get("R_SOULPRIEST");
     public static CardDefinition Leech => Get("R_LEECH");
     public static CardDefinition Smite => Get("R_SMITE");

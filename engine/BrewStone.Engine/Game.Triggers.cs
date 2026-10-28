@@ -99,12 +99,13 @@ public sealed partial class Game
 
     /// <summary>
     /// One event that several kinds of triggers answer in a single queue: playing a spell is both
-    /// "whenever you play a card" and "whenever you cast a spell" (On Play phase).
+    /// "whenever you play a card" and "whenever you cast a spell" (On Play phase); an attack is both
+    /// "whenever this attacks" and "when your hero is attacked".
     /// </summary>
-    private void FireTogether(Entity subject, IReadOnlyList<TriggerEvent> triggerEvents)
+    private void FireTogether(params (TriggerEvent Event, Entity Subject, Entity? Cause)[] events)
     {
-        _frames.Peek().Events.Add(new FiredEvent(string.Join("+", triggerEvents), subject.Order,
-            () => InQueueOrder(triggerEvents.SelectMany(e => Listeners(e, subject, cause: null, amount: null)))));
+        _frames.Peek().Events.Add(new FiredEvent(string.Join("+", events.Select(e => e.Event)), events[0].Subject.Order,
+            () => InQueueOrder(events.SelectMany(e => Listeners(e.Event, e.Subject, e.Cause, amount: null)))));
     }
 
     /// <summary>
@@ -439,9 +440,11 @@ public sealed partial class Game
     /// processes deaths; repeats until nothing happens (Rules 3, 4, 7, 8). The game doesn't end here:
     /// a sequence goes on to its next phase even if a hero died.
     /// </summary>
-    private void EndOfPhase()
+    /// <returns>How many death phases there were.</returns>
+    private int EndOfPhase()
     {
         var rounds = 0;
+        var deathPhases = 0;
         while (Phase == GamePhase.Playing)
         {
             if (++rounds > MaxChainLength)
@@ -449,9 +452,14 @@ public sealed partial class Game
 
             ResolvePending();
             ResolveSummonEvents();
-            if (!ProcessDeaths() && _frames.Peek().Events.Count == 0 && _summonEvents.Count == 0)
+            var someoneDied = ProcessDeaths();
+            if (someoneDied)
+                deathPhases++;
+            if (!someoneDied && _frames.Peek().Events.Count == 0 && _summonEvents.Count == 0)
                 break;
         }
+
+        return deathPhases;
     }
 
     /// <summary>

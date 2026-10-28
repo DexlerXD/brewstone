@@ -147,7 +147,7 @@
     { "id": "ICC_834h", "name": "Bladestorm", "type": "heroPower",
       "effects": [ { "do": "damage", "amount": 1, "to": "allMinions" } ] },
     { "id": "ICC_834w", "name": "Shadowmourne", "type": "weapon",
-      "triggers": [ { "on": "attack", "scope": "friendlyHero",
+      "triggers": [ { "on": "afterAttack", "scope": "friendlyHero",
                       "effects": [ { "do": "damage", "amountFrom": "heroAttack", "to": "adjacentToDefender" } ] } ] },
     { "id": "LOOT_519", "name": "Geosculptor Yip", "type": "minion",
       "triggers": [ { "on": "turnEnd", "effects": [ { "do": "script", "name": "geosculptorYip" } ] } ] },
