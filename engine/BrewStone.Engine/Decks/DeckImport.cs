@@ -28,10 +28,14 @@ public sealed record DeckImport(
     /// </summary>
     /// <exception cref="FormatException">Not a deck code, even after trying to repair it.</exception>
     /// <exception cref="ArgumentException">A code, but with cards the data doesn't have.</exception>
-    public static DeckImport Read(string text, CardDatabase cards, string playerName)
+    /// <param name="format">
+    /// When several repairs make sense, the one with more cards legal in this format wins
+    /// (default: <see cref="GameFormat.Default"/>).
+    /// </param>
+    public static DeckImport Read(string text, CardDatabase cards, string playerName, GameFormat? format = null)
     {
         var code = DeckCode.Normalize(DeckCode.ExtractCode(text));
-        var resolver = new Resolver(cards);
+        var resolver = new Resolver(cards, format ?? GameFormat.Default);
 
         DeckCode.TryDecode(code, out var deck, out var decodeError);
         string? repaired = null;
@@ -57,7 +61,13 @@ public sealed record DeckImport(
     {
         private readonly CardDatabase _cards;
 
-        public Resolver(CardDatabase cards) => _cards = cards;
+        private readonly GameFormat _format;
+
+        public Resolver(CardDatabase cards, GameFormat format)
+        {
+            _cards = cards;
+            _format = format;
+        }
 
         public CardDefinition? Card(int dbfId, out bool remapped)
         {
@@ -100,10 +110,8 @@ public sealed record DeckImport(
 
         public bool IsHero(int dbfId) => Hero(dbfId, out _) is not null;
 
-        private static readonly GameFormat? Standard2017 = GameFormat.BuiltIn.FirstOrDefault(f => f.Id == "standard-2017-12");
-
-        public bool IsStandard2017(int dbfId) =>
-            Card(dbfId, out _) is { } card && (Standard2017 is null || Standard2017.Allows(card));
+        /// <summary>The card is known and legal in the format.</summary>
+        public bool IsLegal(int dbfId) => Card(dbfId, out _) is { } card && _format.Allows(card);
 
         /// <summary>The hero and every card are known.</summary>
         public bool IsKnown(DeckList deck) =>
@@ -245,10 +253,10 @@ internal static class DeckCodeRepair
         public string? Run()
         {
             Step(0, 0);
-            // Several fixes can make sense; prefer the one whose cards were legal in the 2017 format.
+            // Several fixes can make sense; prefer the one with more cards legal in the format.
             return _found
                 .OrderByDescending(code => DeckCode.TryDecode(code, out var deck, out _)
-                    ? deck.Cards.Count(c => _resolver.IsStandard2017(c.DbfId))
+                    ? deck.Cards.Count(c => _resolver.IsLegal(c.DbfId))
                     : 0)
                 .FirstOrDefault();
         }

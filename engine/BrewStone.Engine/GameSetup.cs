@@ -45,8 +45,17 @@ public sealed record GameSetup
     /// </summary>
     public int? DominantPlayer { get; init; }
 
-    /// <summary>If set, random cards ("add a random Dragon to your hand") only come from this format.</summary>
+    /// <summary>
+    /// If set, random cards ("add a random Dragon to your hand") only come from this format,
+    /// and the game is played by the rules of its patch.
+    /// </summary>
     public Decks.GameFormat? Format { get; init; }
+
+    /// <summary>
+    /// The rules to play by, if not the format's (tests of rules that changed between patches).
+    /// Null: the format's rules, or <see cref="RuleSet.Default"/> without a format.
+    /// </summary>
+    public RuleSet? Rules { get; init; }
 }
 
 /// <summary>Result of a player action. Failed actions never change game state.</summary>

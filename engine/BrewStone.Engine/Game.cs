@@ -69,6 +69,9 @@ public sealed partial class Game
     /// <summary>Format random cards are drawn from; null means any card.</summary>
     public Decks.GameFormat? Format { get; }
 
+    /// <summary>The Hearthstone rules of the format's patch, for rules that changed over time.</summary>
+    public RuleSet Rules { get; }
+
     public IReadOnlyList<GameEvent> Log => _log;
 
     /// <summary>Raised for every event, in order.</summary>
@@ -80,6 +83,7 @@ public sealed partial class Game
         Rng = new Rng(setup.Seed);
         Cards = setup.Cards;
         Format = setup.Format;
+        Rules = setup.Rules ?? setup.Format?.Rules ?? RuleSet.Default;
         Choices = setup.Choices;
         _coin = Cards.Get(setup.CoinId);
 
@@ -115,7 +119,7 @@ public sealed partial class Game
         if (heroCard.IsAwaitingData || setup.Deck.Any(c => c.IsAwaitingData))
         {
             throw new ArgumentException(
-                "Card data isn't loaded. Import it from HearthstoneJSON (import --build 22611) "
+                $"Card data isn't loaded. Import it from HearthstoneJSON (import --build {(Format ?? Decks.GameFormat.Default).Build}) "
                 + "and apply it with CardDatabase.WithCardData (--data in the CLI).", nameof(setup));
         }
 

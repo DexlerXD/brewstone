@@ -198,9 +198,10 @@ public sealed partial class Game
                     EndOfPhase();
                 }
 
-                // After Spell phase: after the spell's deaths and Deathrattles. In December 2017 it
-                // runs for a countered spell too (changed in patch 11.2; rules.md V1).
-                Step(() => FireAfter(TriggerEvent.AfterSpellCast, card));
+                // After Spell phase: after the spell's deaths and Deathrattles. Until patch 11.2 it
+                // runs for a countered spell too (V1).
+                if (!card.IsCountered || Rules.AfterSpellTriggersOnCounteredSpell)
+                    Step(() => FireAfter(TriggerEvent.AfterSpellCast, card));
                 break;
             }
             default:

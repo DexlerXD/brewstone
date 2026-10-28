@@ -20,7 +20,8 @@ internal static class TestGame
         CardDefinition? firstHero = null,
         CardDefinition? secondHero = null,
         CardDatabase? cards = null,
-        int dominantPlayer = 0)
+        int dominantPlayer = 0,
+        Decks.GameFormat? format = null)
     {
         var game = new Game(new GameSetup
         {
@@ -41,6 +42,7 @@ internal static class TestGame
             Cards = cards ?? TestCards.Database,
             CoinId = TestCards.CoinId,
             DominantPlayer = dominantPlayer,
+            Format = format,
         });
 
         game.Start();

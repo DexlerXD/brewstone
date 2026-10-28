@@ -2,7 +2,10 @@
 {
   "id": "standard-2017-12",
   "name": "Standard: Kobolds & Catacombs (December 2017)",
+  "patch": "10.0.0.22611",
+  "date": "2017-12-07",
   "build": "22611",
+  "isDefault": true,
   // Basic, Classic, Whispers of the Old Gods, One Night in Karazhan, Mean Streets of Gadgetzan,
   // Journey to Un'Goro, Knights of the Frozen Throne, Kobolds & Catacombs.
   "sets": ["CORE", "EXPERT1", "OG", "KARA", "GANGS", "UNGORO", "ICECROWN", "LOOTAPALOOZA"],

@@ -4,8 +4,8 @@ using BrewStone.Engine.Cards;
 namespace BrewStone.Engine.Decks;
 
 /// <summary>
-/// A game format: which game build the card data should come from and which
-/// cards are legal. Built-in formats live in Data/Formats.
+/// A game format: which patch's rules it is played by, which game build the card data should
+/// come from and which cards are legal. Built-in formats live in Data/Formats.
 /// </summary>
 public sealed record GameFormat
 {
@@ -15,8 +15,24 @@ public sealed record GameFormat
 
     public required string Name { get; init; }
 
+    /// <summary>
+    /// The Hearthstone patch the format is from ("10.0.0.22611"): the game is played by its
+    /// rules (<see cref="Rules"/>).
+    /// </summary>
+    public required string Patch { get; init; }
+
+    /// <summary>The day of the patch ("2017-12-07"), for people.</summary>
+    public string? Date { get; init; }
+
     /// <summary>HearthstoneJSON build the card data should be imported from.</summary>
     public string? Build { get; init; }
+
+    /// <summary>The format used when none is chosen (deck import, default card data build).</summary>
+    public bool IsDefault { get; init; }
+
+    /// <summary>The rules of the format's patch.</summary>
+    /// <exception cref="NotSupportedException">The engine doesn't model that patch's rules.</exception>
+    public RuleSet Rules => RuleSet.For(RuleSet.ParsePatch(Patch));
 
     /// <summary>Allowed sets. Empty means every set.</summary>
     public IReadOnlyList<string> Sets { get; init; } = Array.Empty<string>();
@@ -26,6 +42,9 @@ public sealed record GameFormat
 
     public static IReadOnlyList<GameFormat> BuiltIn => BuiltInFormats.Value;
 
+    /// <summary>The built-in format marked as default.</summary>
+    public static GameFormat Default => BuiltIn.Single(f => f.IsDefault);
+
     public static GameFormat Get(string id) =>
         BuiltIn.FirstOrDefault(f => f.Id == id)
         ?? throw new KeyNotFoundException(
@@ -34,13 +53,32 @@ public sealed record GameFormat
     public bool Allows(CardDefinition card) =>
         (Sets.Count == 0 || Sets.Contains(card.Set)) && !Banned.Contains(card.Id);
 
-    public static GameFormat Parse(string json) =>
-        JsonSerializer.Deserialize<GameFormat>(json, new JsonSerializerOptions
+    /// <exception cref="FormatException">Not a valid format file.</exception>
+    public static GameFormat Parse(string json)
+    {
+        GameFormat? format;
+        try
         {
-            PropertyNameCaseInsensitive = true,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-        }) ?? throw new FormatException("Empty format file.");
+            format = JsonSerializer.Deserialize<GameFormat>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                ReadCommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            });
+        }
+        catch (JsonException e)
+        {
+            throw new FormatException($"Invalid format file: {e.Message}", e);
+        }
+
+        if (format is null)
+            throw new FormatException("Empty format file.");
+
+        var patch = RuleSet.ParsePatch(format.Patch);
+        if (format.Build is { } build && patch.Revision >= 0 && build != patch.Revision.ToString())
+            throw new FormatException($"Format '{format.Id}': build {build} doesn't match patch {format.Patch}.");
+        return format;
+    }
 
     private static IReadOnlyList<GameFormat> LoadBuiltIn()
     {
