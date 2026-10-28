@@ -15,14 +15,19 @@ using BrewStone.Engine.Hosting;
 
 if (args.Length < 2)
 {
-    Console.WriteLine("Usage: BotFuzz <card data .json> <games> [--format standard-2017-12] [--focus ids.txt]");
+    Console.WriteLine("Usage: BotFuzz <card data .json> <games> [--format standard-2017-12] [--focus ids.txt] (the data must be from the format's build)");
     return 2;
 }
 
-var (cards, _) = CardDatabase.Default.WithCardData(("data", File.ReadAllText(args[0])));
 var games = int.Parse(args[1]);
-var formatId = Option("--format") ?? "standard-2017-12";
+var formatId = Option("--format") ?? GameFormat.Default.Id;
 var format = GameFormat.Get(formatId);
+var (cards, _) = CardDatabase.ForFormat(format).WithCardData(("data", File.ReadAllText(args[0])));
+if (format.Build is { } build && cards.DataBuild is { } dataBuild && dataBuild != build)
+{
+    Console.WriteLine($"The card data is from build {dataBuild}, but format '{format.Id}' needs build {build}.");
+    return 2;
+}
 var focus = Option("--focus") is { } focusFile
     ? File.ReadAllLines(focusFile).Select(l => l.Trim()).Where(l => l.Length > 0).ToHashSet()
     : null;

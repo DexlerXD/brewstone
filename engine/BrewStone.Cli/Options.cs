@@ -1,4 +1,5 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
 
 namespace BrewStone.Cli;
 
@@ -29,13 +30,17 @@ internal sealed class Options
 
     public bool Has(string name) => _values.ContainsKey(name);
 
+    /// <summary>The format from --format, or null.</summary>
+    public GameFormat? Format => Get("format") is { } formatId ? GameFormat.Get(formatId) : null;
+
     /// <summary>
-    /// Built-in cards, plus custom cards from --cards (behaviour), plus card data
-    /// from --data (a file or directory, e.g. an imported HearthstoneJSON snapshot).
+    /// Built-in cards as they work in the --format's patch (the default format's without it), plus
+    /// custom cards from --cards (behaviour), plus card data from --data (a file or directory, e.g.
+    /// an imported HearthstoneJSON snapshot of the format's build).
     /// </summary>
     public (CardDatabase Cards, CardDataReport? Report) LoadCards()
     {
-        var cards = CardDatabase.Default;
+        var cards = Format is { } format ? CardDatabase.ForFormat(format) : CardDatabase.Default;
 
         if (Get("cards") is { } customCards)
             cards = cards.WithDirectory(customCards);

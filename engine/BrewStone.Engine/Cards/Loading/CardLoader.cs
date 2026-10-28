@@ -65,11 +65,20 @@ internal sealed class CardLoader
           "selfAlive", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck" };
 
     private readonly List<string> _errors;
+    private readonly Version? _patch;
 
-    public CardLoader(List<string> errors)
+    /// <param name="patch">
+    /// The patch cards are loaded for: a card's "versions" up to this patch are applied
+    /// (see <see cref="ParseVersioned"/>). Null: only the base version of every card.
+    /// </param>
+    public CardLoader(List<string> errors, Version? patch = null)
     {
         _errors = errors;
+        _patch = patch;
     }
+
+    /// <summary>Game builds the loaded data files say they are from ("build"), see <see cref="ParseFile"/>.</summary>
+    public HashSet<string> DataBuilds { get; } = new();
 
     /// <summary>
     /// Named lists of card ids from the files' "groups" (Jade Golems, adaptations, basic Totems):
@@ -100,7 +109,12 @@ internal sealed class CardLoader
                 return cards;
 
             var set = file.String("set") ?? "";
-            file.String("source"); // free-form description, e.g. "HearthstoneJSON 22611 ruRU"
+            var source = file.String("source"); // free-form description, e.g. "HearthstoneJSON 22611 ruRU"
+            var build = file.String("build");
+            if (build is not null && !dataOnly)
+                file.Error("only data files have a 'build'; behaviour that changed between patches goes in a card's 'versions'");
+            if (dataOnly && (build ?? BuildFromSource(source)) is { } dataBuild)
+                DataBuilds.Add(dataBuild);
             var behaviourOnly = file.Bool("behaviourOnly");
             if (behaviourOnly && dataOnly)
                 file.Error("a data file can't be 'behaviourOnly'");
@@ -125,8 +139,7 @@ internal sealed class CardLoader
                 var index = 0;
                 foreach (var element in list.EnumerateArray())
                 {
-                    var fields = new JsonFields(element, $"{sourceName}: {Label(element, index++)}", _errors);
-                    if (ParseCard(fields, set, kind) is { } card)
+                    if (ParseVersioned(element, $"{sourceName}: {Label(element, index++)}", set, kind) is { } card)
                         cards.Add(card);
                 }
             }
@@ -149,6 +162,157 @@ internal sealed class CardLoader
         }
 
         f.CheckUnknownFields();
+    }
+
+    /// <summary>
+    /// Data files written by older versions of the importer have the build only in "source":
+    /// "HearthstoneJSON 22611 ruRU" → "22611".
+    /// </summary>
+    internal static string? BuildFromSource(string? source)
+    {
+        var words = source?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+        return words.Length >= 2 && words[0] == "HearthstoneJSON" && words[1].All(char.IsAsciiDigit) ? words[1] : null;
+    }
+
+    /// <summary>
+    /// A card whose behaviour changed between patches lists the changes in "versions":
+    /// <code>
+    /// { "id": "CFM_020", "type": "minion", "battlecry": [ ...cost 0... ],
+    ///   "versions": [ { "patch": "10.2.0.23180", "battlecry": [ ...cost 1... ] } ] }
+    /// </code>
+    /// Each version replaces the fields it names, from its patch on; versions apply in order, so
+    /// the card for a patch is the base with every version up to that patch laid over it.
+    /// Every version is checked, not only the one the loaded patch uses.
+    /// </summary>
+    private CardDefinition? ParseVersioned(JsonElement element, string label, string set, CardFileKind kind)
+    {
+        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty("versions", out var versionsElement))
+            return ParseCard(new JsonFields(element, label, _errors), set, kind);
+
+        if (kind == CardFileKind.Data)
+        {
+            _errors.Add($"{label}: 'versions' is behaviour; a data file is already from one game build");
+            return null;
+        }
+
+        var versions = ReadVersions(versionsElement, label);
+        if (versions is null)
+            return null;
+
+        var used = _patch is null ? 0 : versions.Count(v => v.Patch <= _patch);
+        var errorsBefore = _errors.Count;
+        var seen = new HashSet<string>();
+        CardDefinition? result = null;
+        for (var n = 0; n <= versions.Count; n++)
+        {
+            var variantLabel = n == 0 ? label : $"{label}: version {versions[n - 1].Text}";
+            var variantErrors = _errors.Count;
+            using var merged = Merge(element, versions.Take(n).Select(v => v.Fields));
+            var card = ParseCard(new JsonFields(merged.RootElement, variantLabel, _errors), set, kind);
+            if (n == used)
+                result = card;
+
+            // A mistake in the base shows up in every version: report it once.
+            var messages = _errors.GetRange(variantErrors, _errors.Count - variantErrors);
+            _errors.RemoveRange(variantErrors, messages.Count);
+            _errors.AddRange(messages.Where(m => seen.Add(m[variantLabel.Length..])));
+        }
+
+        return _errors.Count == errorsBefore ? result : null;
+    }
+
+    private sealed record CardVersion(Version Patch, string Text, JsonElement Fields);
+
+    private List<CardVersion>? ReadVersions(JsonElement element, string label)
+    {
+        if (element.ValueKind != JsonValueKind.Array || element.GetArrayLength() == 0)
+        {
+            _errors.Add($"{label}: 'versions' must be a non-empty list of {{ \"patch\": ..., <changed fields> }}");
+            return null;
+        }
+
+        var versions = new List<CardVersion>();
+        var ok = true;
+        var index = 0;
+        foreach (var version in element.EnumerateArray())
+        {
+            var at = $"{label}: versions[{index++}]";
+            if (version.ValueKind != JsonValueKind.Object)
+            {
+                _errors.Add($"{at}: expected an object");
+                ok = false;
+                continue;
+            }
+
+            if (!version.TryGetProperty("patch", out var patchElement) || patchElement.ValueKind != JsonValueKind.String
+                || !Version.TryParse(patchElement.GetString(), out var patch))
+            {
+                _errors.Add($"{at}: needs a 'patch' like \"10.2.0.23180\"");
+                ok = false;
+                continue;
+            }
+
+            foreach (var name in new[] { "id", "type", "versions" })
+            {
+                if (version.TryGetProperty(name, out _))
+                {
+                    _errors.Add($"{at}: '{name}' can't change between versions");
+                    ok = false;
+                }
+            }
+
+            if (version.EnumerateObject().Count() == 1)
+            {
+                _errors.Add($"{at}: changes nothing");
+                ok = false;
+            }
+
+            if (versions.Count > 0 && patch <= versions[^1].Patch)
+            {
+                _errors.Add($"{at}: versions must be in patch order ({patch} is not after {versions[^1].Patch})");
+                ok = false;
+            }
+
+            versions.Add(new CardVersion(patch, patchElement.GetString()!, version));
+        }
+
+        return ok ? versions : null;
+    }
+
+    /// <summary>The card object with the given versions' fields laid over it, without "versions" and "patch".</summary>
+    private static JsonDocument Merge(JsonElement card, IEnumerable<JsonElement> versions)
+    {
+        var fields = new Dictionary<string, JsonElement>();
+        var order = new List<string>();
+        void Put(string name, JsonElement value)
+        {
+            if (!fields.ContainsKey(name))
+                order.Add(name);
+            fields[name] = value;
+        }
+
+        foreach (var property in card.EnumerateObject().Where(p => p.Name != "versions"))
+            Put(property.Name, property.Value);
+        foreach (var version in versions)
+        {
+            foreach (var property in version.EnumerateObject().Where(p => p.Name != "patch"))
+                Put(property.Name, property.Value);
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var name in order)
+            {
+                writer.WritePropertyName(name);
+                fields[name].WriteTo(writer);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        return JsonDocument.Parse(stream.ToArray());
     }
 
     /// <summary>"CS2_029 (Fireball)" for error messages.</summary>

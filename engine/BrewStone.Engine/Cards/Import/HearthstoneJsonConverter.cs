@@ -90,7 +90,9 @@ public static class HearthstoneJsonConverter
     /// <paramref name="cardsJson"/> is already in English.
     /// </param>
     /// <param name="source">Free-form description stored in the file, e.g. "HearthstoneJSON 22611 ruRU".</param>
-    public static ConversionResult Convert(string cardsJson, string? englishCardsJson = null, string source = "")
+    /// <param name="build">The game build the data is from ("22611"), stored in the file: a format checks
+    /// that its card data is from its build.</param>
+    public static ConversionResult Convert(string cardsJson, string? englishCardsJson = null, string source = "", string? build = null)
     {
         var englishText = englishCardsJson is null ? null : ReadEnglishText(englishCardsJson);
         var skipped = new Dictionary<string, int>();
@@ -118,7 +120,9 @@ public static class HearthstoneJsonConverter
         var header = JsonSerializer.Serialize(source, WriteOptions);
         var json = "// Card data converted from HearthstoneJSON. Card data is (c) Blizzard Entertainment.\n"
                    + "// Generated file: don't edit by hand, run the importer again instead.\n"
-                   + $"{{\n  \"source\": {header},\n  \"cards\": [\n"
+                   + $"{{\n  \"source\": {header},\n"
+                   + (build is null ? "" : $"  \"build\": {JsonSerializer.Serialize(build, WriteOptions)},\n")
+                   + "  \"cards\": [\n"
                    + string.Join(",\n", lines)
                    + "\n  ]\n}\n";
 

@@ -11,8 +11,9 @@ internal static class ImportCommand
 {
     public static async Task<int> Run(Options options)
     {
-        // Default: the build of the default format.
-        var build = options.Get("build", GameFormat.Default.Build ?? throw new InvalidOperationException("The default format has no build."));
+        // Default: the build of --format, or of the default format.
+        var build = options.Get("build", (options.Format ?? GameFormat.Default).Build
+                                         ?? throw new InvalidOperationException("The format has no build."));
         var locale = options.Get("lang", "enUS");
         var outDir = options.Get("out", "cards-cache");
 
@@ -38,7 +39,10 @@ internal static class ImportCommand
             Console.WriteLine($"Skipped: {skipped}.");
         }
 
-        Console.WriteLine($"Next: report --data {path} --format standard-2017-12");
+        var formats = GameFormat.BuiltIn.Where(f => f.Build == build).Select(f => f.Id).ToList();
+        Console.WriteLine(formats.Count > 0
+            ? $"Next: report --data {path} --format {formats[0]}"
+            : $"No built-in format uses build {build}; formats: {string.Join(", ", GameFormat.BuiltIn.Select(f => $"{f.Id} ({f.Build})"))}.");
         return 0;
     }
 }

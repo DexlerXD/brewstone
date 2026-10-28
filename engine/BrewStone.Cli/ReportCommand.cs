@@ -12,7 +12,7 @@ internal static class ReportCommand
     public static int Run(Options options)
     {
         var (cards, dataReport) = options.LoadCards();
-        var format = options.Get("format") is { } formatId ? GameFormat.Get(formatId) : null;
+        var format = options.Format;
 
         if (dataReport is not null)
         {

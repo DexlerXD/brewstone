@@ -84,6 +84,8 @@ public sealed partial class Game
         Cards = setup.Cards;
         Format = setup.Format;
         Rules = setup.Rules ?? setup.Format?.Rules ?? RuleSet.Default;
+        if (setup.Format is { } format)
+            CheckCardsFitFormat(Cards, format);
         Choices = setup.Choices;
         _coin = Cards.Get(setup.CoinId);
 
@@ -110,6 +112,28 @@ public sealed partial class Game
         {
             Rng.Shuffle(first.Deck);
             Rng.Shuffle(second.Deck);
+        }
+    }
+
+    /// <summary>
+    /// A format's cards work as in its patch and are printed as in its build: playing it with
+    /// another patch's behaviour or another build's data would quietly use the wrong cards.
+    /// </summary>
+    private static void CheckCardsFitFormat(CardDatabase cards, Decks.GameFormat format)
+    {
+        var patch = RuleSet.ParsePatch(format.Patch);
+        if (cards.Patch is { } cardsPatch && cardsPatch != patch)
+        {
+            throw new ArgumentException(
+                $"The cards are loaded for patch {cardsPatch}, but format '{format.Id}' is from patch {format.Patch}. "
+                + "Load them with CardDatabase.ForFormat.", "setup");
+        }
+
+        if (cards.DataBuild is { } dataBuild && format.Build is { } build && dataBuild != build)
+        {
+            throw new ArgumentException(
+                $"The card data is from build {dataBuild}, but format '{format.Id}' needs build {build} "
+                + $"(import --build {build}).", "setup");
         }
     }
 

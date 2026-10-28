@@ -7,15 +7,17 @@ using BrewStone.Net;
 //   dotnet run --project server/BrewStone.Server            (or the published ./BrewStone.Server)
 // Card data: --data FILE or DIR. Without it the server looks for cards-cache/hsjson-<build>-<lang>.json
 // next to itself and in the current folder, and downloads it from HearthstoneJSON if it's not there
-// (--build, default: the default format's build; --lang ruRU; --no-download to forbid that).
+// (--build, default: the format's build; --lang ruRU; --no-download to forbid that).
 // Options: --port N (7777), --format ID (standard-2017-12; "none" turns deck checks off),
 //          --cheats (debug panel for both players), --show-decks (players see each other's decks
 //          in the lobby), --name TEXT.
 
 var options = ParseOptions(args);
+var formatId = options.GetValueOrDefault("format", GameFormat.Default.Id);
+var format = formatId == "none" ? null : GameFormat.Get(formatId);
 if (!options.TryGetValue("data", out var data))
 {
-    var build = options.GetValueOrDefault("build", GameFormat.Default.Build ?? "");
+    var build = options.GetValueOrDefault("build", (format ?? GameFormat.Default).Build ?? "");
     var lang = options.GetValueOrDefault("lang", "ruRU");
     var fileName = CardDataDownloader.FileName(build, lang);
     var candidates = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }
@@ -54,13 +56,17 @@ if (!File.Exists(data) && !Directory.Exists(data))
 }
 
 Console.WriteLine($"Card data: {data}");
+// Cards work as in the format's patch; the data has to be from the format's build.
+var builtIn = format is null ? CardDatabase.Default : CardDatabase.ForFormat(format);
 var (cards, report) = Directory.Exists(data)
-    ? CardDatabase.Default.WithCardDataDirectory(data)
-    : CardDatabase.Default.WithCardData((Path.GetFileName(data), File.ReadAllText(data)));
+    ? builtIn.WithCardDataDirectory(data)
+    : builtIn.WithCardData((Path.GetFileName(data), File.ReadAllText(data)));
+if (format?.Build is { } formatBuild && cards.DataBuild is { } dataBuild && dataBuild != formatBuild)
+{
+    Console.WriteLine($"The card data is from build {dataBuild}, but format '{format.Id}' needs build {formatBuild}.");
+    return 1;
+}
 Console.WriteLine($"Card data: {report.Updated.Count} cards merged with our behaviour, {report.Added.Count} new.");
-
-var formatId = options.GetValueOrDefault("format", "standard-2017-12");
-var format = formatId == "none" ? null : GameFormat.Get(formatId);
 
 using var server = new MatchServer(new MatchServerOptions
 {

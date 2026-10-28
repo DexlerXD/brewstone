@@ -30,7 +30,7 @@ internal static class PlayCommand
             return 1;
         }
 
-        var format = options.Get("format") is { } formatId ? GameFormat.Get(formatId) : null;
+        var format = options.Format;
 
         var first = Deck(options.Get("p1", "mage"), "Player 1", cards, format, seed);
         var second = Deck(options.Get("p2", "warlock"), "Player 2", cards, format, seed + 1);
