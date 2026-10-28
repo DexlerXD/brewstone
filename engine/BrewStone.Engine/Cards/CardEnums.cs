@@ -275,3 +275,13 @@ public enum TriggerScope
     /// <summary>Only your hero ("when you take damage").</summary>
     FriendlyHero,
 }
+
+/// <summary>A trigger's place among the triggers of its player answering one event.</summary>
+public enum TriggerPriority
+{
+    /// <summary>By the order of play (Advanced rulebook, Rule 2a).</summary>
+    Normal,
+
+    /// <summary>After all of the player's other triggers (E1: Redemption).</summary>
+    Last,
+}

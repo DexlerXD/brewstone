@@ -347,9 +347,34 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 - `byCard: true` — событие вызвала карта, а не сила героя (Amethyst Spellstone: Life Tap не считается);
 - `causeWhere` — фильтр причины события: «когда ваши заклинания наносят урон» —
   `"by": "friendly", "causeWhere": { "type": "spell" }` (Hallazeal);
-- `if` — условие, проверяемое в момент события, до постановки в очередь. Секрет с
-  невыполненным `if` не раскрывается (Spellbender: только заклинания на существ);
+- `if` — условие срабатывания: проверяется прямо перед тем, как триггер срабатывает, а не когда
+  он встаёт в очередь (как в Hearthstone: Cult Master + Voidcaller). Секрет с невыполненным `if`
+  не раскрывается (Spellbender: только заклинания на существ, пока есть место);
 - `whileDormant: true` — триггер работает, только пока существо спит (Sherazin, Nether Portal).
+
+Исключения из правил очереди. Каждое требует `"exception"` — id исключения из списка ниже,
+иначе карта не загрузится:
+
+- `queueIf` — условие постановки: проверяется, когда триггер встаёт в очередь, и ещё раз перед
+  срабатыванием. Не вставший в очередь триггер не сработает, даже если условие потом выполнится;
+- `priority: "last"` — триггер встаёт после всех остальных триггеров своего игрока на это событие
+  (доминирующий игрок всё равно идёт первым).
+
+```json
+"triggers": [ { "on": "minionDied", "scope": "friendlyMinion", "priority": "last",
+                "queueIf": { "not": { "control": { "min": 7 } } }, "exception": "E1, E13",
+                "effects": [ { "do": "resummon", "to": "eventSubject", "health": 1 } ] } ]
+```
+
+### Исключения
+
+| id | Карты | Что особенного |
+|---|---|---|
+| E1 | Redemption | в очереди смерти всегда последняя: `priority: "last"` |
+| E13 | Redemption, Getaway Kodo, Alarm-o-Bot (и Avenge, Effigy, Duplicate, Iron Sensei, Chillmaw вне Стандарта 2017) | условие проверяется и при постановке в очередь, и при срабатывании: `queueIf` |
+
+Источник — Advanced rulebook на вики Hearthstone, разделы «Avenge, Redemption and Effigy» и
+«Trigger conditions and Queuing conditions».
 
 Количество из события (урон, лечение, броня) доступно действиям через `"amountFrom": "eventAmount"`.
 

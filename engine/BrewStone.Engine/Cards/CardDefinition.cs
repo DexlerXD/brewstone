@@ -240,10 +240,30 @@ public sealed class TriggerSpec
     public Filter? CauseWhere { get; init; }
 
     /// <summary>
-    /// Checked when the event happens, before the trigger is queued: a Secret whose "if" fails
-    /// stays hidden (Spellbender only for spells cast on minions).
+    /// The trigger condition: checked right before the trigger resolves, not when it is queued
+    /// (Advanced rulebook, "Trigger conditions and Queuing conditions"). A Secret whose "if" fails
+    /// stays hidden (Spellbender only for spells cast on minions while there is room).
     /// </summary>
     public Condition? If { get; init; }
+
+    /// <summary>
+    /// A queuing condition, an exception to the rules (E13: Redemption, Getaway Kodo, Alarm-o-Bot):
+    /// checked when the trigger would be queued, and again right before it resolves. A trigger
+    /// that didn't queue doesn't resolve even if the condition becomes true later.
+    /// </summary>
+    public Condition? QueueIf { get; init; }
+
+    /// <summary>
+    /// Priority in the queue, an exception to the rules (E1: Redemption resolves after the other
+    /// triggers of its player). The dominant player still comes first.
+    /// </summary>
+    public TriggerPriority Priority { get; init; }
+
+    /// <summary>
+    /// Which exception to the rules the trigger is ("E1, E13"); required with
+    /// <see cref="QueueIf"/> and <see cref="Priority"/>, so every exception has a reason.
+    /// </summary>
+    public string? Exception { get; init; }
 
     /// <summary>The trigger works while the minion is dormant, and only then (Sherazin's seed, Nether Portal).</summary>
     public bool WhileDormant { get; init; }

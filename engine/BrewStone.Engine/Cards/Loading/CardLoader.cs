@@ -356,6 +356,14 @@ internal sealed class CardLoader
         var causeWhere = f.Has("causeWhere") ? ParseFilter(f.Child("causeWhere")) : null;
         var whileDormant = f.Bool("whileDormant");
         var condition = f.Has("if") ? ParseConditionValue(f, "if") : null;
+        var queueIf = f.Has("queueIf") ? ParseConditionValue(f, "queueIf") : null;
+        var priority = f.Enum("priority", TriggerPriority.Normal);
+        var exception = f.String("exception");
+        if (exception is null && (queueIf is not null || priority != TriggerPriority.Normal))
+            f.Error("'queueIf' and 'priority' are exceptions to the rules: add \"exception\": \"E…\" "
+                    + "naming the exception (docs/cards.md, \"Exceptions\")");
+        else if (exception is not null && !ExceptionIds.IsMatch(exception))
+            f.Error($"'exception' must list exception ids like \"E1\" or \"E1, E13\", got '{exception}'");
         f.CheckUnknownFields();
 
         return on is null || _errors.Count != errorsBefore
@@ -371,9 +379,15 @@ internal sealed class CardLoader
                 CauseWhere = causeWhere,
                 WhileDormant = whileDormant,
                 If = condition,
+                QueueIf = queueIf,
+                Priority = priority,
+                Exception = exception,
                 Effects = effects,
             };
     }
+
+    private static readonly System.Text.RegularExpressions.Regex ExceptionIds =
+        new(@"^E\d+(, E\d+)*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static PlayRequirements ParseRequirements(JsonFields f)
     {

@@ -604,6 +604,100 @@ public class RulesTests
         Assert.Contains(game.P1().Hand, c => c.Definition == TestCards.Mote);
     }
 
+    // ---------- R10b: trigger conditions and queuing conditions ----------
+
+    [Fact]
+    public void R10b_TriggerCondition_IsCheckedWhenTheTriggerResolves()
+    {
+        // The older minion's armor comes first, so "if you have 5 Armor" is true by the time the
+        // newer one resolves, though it was false when both were queued.
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Armorer);
+        game.PutOnBoard(game.P1(), RulesCards.Bulwark);
+
+        game.EndTurn().AssertOk();
+
+        Assert.Equal(6, game.P1().Hero.Armor);
+    }
+
+    [Fact]
+    public void E13_QueuingCondition_FalseWhenQueued_TheTriggerDoesNotResolve()
+    {
+        // Nat Pagle and Alarm-o-Bot: the spell comes from the older minion, after the queue was made.
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Fisher);
+        game.PutOnBoard(game.P1(), RulesCards.Hopeful);
+        game.EndTurn().AssertOk();
+        game.EndTurn().AssertOk();
+
+        Assert.Contains(game.P1().Hand, c => c.Definition == RulesCards.Smite);
+        Assert.Equal(0, game.P1().Hero.Armor);
+    }
+
+    [Fact]
+    public void E13_QueuingCondition_TrueWhenQueued_TheTriggerResolves()
+    {
+        var game = Start();
+        game.Give(game.P1(), RulesCards.Smite);
+        game.PutOnBoard(game.P1(), RulesCards.Fisher);
+        game.PutOnBoard(game.P1(), RulesCards.Hopeful);
+        game.EndTurn().AssertOk();
+        game.EndTurn().AssertOk();
+
+        Assert.Equal(3, game.P1().Hero.Armor);
+    }
+
+    [Fact]
+    public void E1_RedemptionLike_ResolvesAfterTheDeadMinionsDeathrattle()
+    {
+        // The Secret is older, but resolves last: the Ghoul's Deathrattle doesn't hit the returned Ghoul.
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Revive);
+        var ghoul = game.PutOnBoard(game.P2(), RulesCards.Ghoul);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, ghoul).AssertOk();
+
+        Assert.Empty(game.P2().Secrets);
+        var returned = Assert.Single(game.P2().Board);
+        Assert.Equal(RulesCards.Ghoul, returned.Definition);
+        Assert.Equal(1, returned.Health);
+        Assert.Equal(ghoul.Id, TriggeredSince(game, before).First());
+    }
+
+    [Fact]
+    public void E13_RedemptionLike_BoardFilledBeforeItResolves_StaysHidden()
+    {
+        // Haunted Creeper and Redemption: there was room when the Secret queued, but the
+        // Deathrattle's minion filled the board.
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Revive);
+        var seedling = game.PutOnBoard(game.P2(), RulesCards.Seedling);
+        for (var i = 0; i < 6; i++)
+            game.PutOnBoard(game.P2(), RulesCards.Turtle);
+
+        game.Play(RulesCards.Smite, seedling).AssertOk();
+
+        Assert.Single(game.P2().Secrets);
+        Assert.Equal(7, game.P2().Board.Count);
+        Assert.Contains(game.P2().Board, m => m.Definition == RulesCards.Sprout);
+        Assert.DoesNotContain(game.P2().Board, m => m.Definition == RulesCards.Seedling);
+    }
+
+    [Fact]
+    public void E13_KodoLike_WithAFullHand_StaysHidden()
+    {
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Kodo);
+        while (!game.P2().IsHandFull)
+            game.Give(game.P2(), TestCards.Mote);
+        var turtle = game.PutOnBoard(game.P2(), RulesCards.Footman);
+
+        game.Play(RulesCards.Smite, turtle).AssertOk();
+
+        Assert.Single(game.P2().Secrets);
+    }
+
     // ---------- Known bugs found while checking the rules ----------
 
     [Fact]

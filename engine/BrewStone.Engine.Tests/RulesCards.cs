@@ -57,6 +57,17 @@ internal static class RulesCards
               "triggers": [ { "on": "turnEnd", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
             { "id": "R_DAWN", "name": "Dawn Herald", "type": "minion", "cost": 1, "attack": 1, "health": 1,
               "triggers": [ { "on": "turnStart", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // An ordinary trigger condition, checked when the trigger resolves (R10b).
+            { "id": "R_ARMORER", "name": "Plate Smith", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "gainArmor", "amount": 5 } ] } ] },
+            { "id": "R_BULWARK", "name": "Bulwark Keeper", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "turnEnd", "if": { "armor": { "min": 5 } }, "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
+            // Nat Pagle-like, giving a spell, and an Alarm-o-Bot-like queuing condition (E13).
+            { "id": "R_FISHER", "name": "Dawn Angler", "type": "minion", "cost": 2, "attack": 0, "health": 4,
+              "triggers": [ { "on": "turnStart", "effects": [ { "do": "addOneOf", "cards": ["R_SMITE"] } ] } ] },
+            { "id": "R_HOPEFUL", "name": "Hopeful Scholar", "type": "minion", "cost": 2, "attack": 1, "health": 3,
+              "triggers": [ { "on": "turnStart", "queueIf": { "holding": { "type": "spell" } }, "exception": "E13",
+                              "effects": [ { "do": "gainArmor", "amount": 3 } ] } ] },
             // A minion that reacts to the same event as Snipe-like Secrets.
             { "id": "R_SPOTTER", "name": "Lookout", "type": "minion", "cost": 1, "attack": 1, "health": 1,
               "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
@@ -149,6 +160,17 @@ internal static class RulesCards
             // Explosive Runes (without the excess damage) and Potion of Polymorph.
             { "id": "R_RUNES", "name": "Blast Runes", "type": "spell", "cost": 3, "keywords": ["secret"],
               "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "damage", "amount": 6, "to": "eventSubject" } ] } ] },
+            // Redemption: resolves after the player's other death triggers (E1); "the board is not full"
+            // is checked when it would queue and again when it resolves (E13).
+            { "id": "R_REVIVE", "name": "Second Wind", "type": "spell", "cost": 1, "keywords": ["secret"],
+              "triggers": [ { "on": "minionDied", "scope": "friendlyMinion", "priority": "last",
+                              "queueIf": { "not": { "control": { "min": 7 } } }, "exception": "E1, E13",
+                              "effects": [ { "do": "resummon", "to": "eventSubject", "health": 1 } ] } ] },
+            // Getaway Kodo: "your hand is not full" when queued and when resolving (E13).
+            { "id": "R_KODO", "name": "Escape Mule", "type": "spell", "cost": 1, "keywords": ["secret"],
+              "triggers": [ { "on": "minionDied", "scope": "friendlyMinion",
+                              "queueIf": { "handSize": { "max": 9 } }, "exception": "E13",
+                              "effects": [ { "do": "copyToHand", "to": "eventSubject" } ] } ] },
             { "id": "R_POTION", "name": "Woolly Draught", "type": "spell", "cost": 3, "keywords": ["secret"],
               "triggers": [ { "on": "minionPlayed", "scope": "enemyMinion", "effects": [ { "do": "transform", "card": "R_SHEEP", "to": "eventSubject" } ] } ] },
             // Snipe-like, but harmless: for checking the order against minion triggers.
@@ -217,4 +239,10 @@ internal static class RulesCards
     public static CardDefinition Runes => Get("R_RUNES");
     public static CardDefinition Potion => Get("R_POTION");
     public static CardDefinition Watch => Get("R_WATCH");
+    public static CardDefinition Revive => Get("R_REVIVE");
+    public static CardDefinition Kodo => Get("R_KODO");
+    public static CardDefinition Armorer => Get("R_ARMORER");
+    public static CardDefinition Bulwark => Get("R_BULWARK");
+    public static CardDefinition Fisher => Get("R_FISHER");
+    public static CardDefinition Hopeful => Get("R_HOPEFUL");
 }
