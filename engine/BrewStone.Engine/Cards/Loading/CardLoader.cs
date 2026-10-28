@@ -47,7 +47,7 @@ internal sealed class CardLoader
         "summonRemembered", "recruit", "addToHand", "addRandomToHand", "copyToHand", "shuffleIntoDeck",
         "transform", "returnToHand", "summonFromHand", "resurrect", "summonThis", "changeControl",
         "destroyAtTurnStart", "destroyManaCrystals", "mill", "replaceHero", "becomeCopy", "triggerDeathrattle", "transformInHand",
-        "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload", "refreshMana",
+        "discover", "adapt", "giveDeathrattle", "counter", "giveImmune", "redirectAttack", "summonJade", "unlockOverload", "forcedDeathPhase", "refreshMana",
         "setStats", "doubleAttack", "buffHand", "replaceHeroPower", "resummon",
         "swapStats", "loseKeywords", "buffDeck", "changeCost", "refreshHeroPower",
         "copyFromDeck", "copyFromHand", "summonFromDeckCopy", "doubleHealth", "nextCost", "grantKeywords",
@@ -708,6 +708,7 @@ internal sealed class CardLoader
             },
             "summonJade" => new SummonJadeEffect { Count = f.Int("count", 1), Player = PlayerOf(f), If = condition },
             "unlockOverload" => new UnlockOverloadEffect { If = condition },
+            "forcedDeathPhase" => new ForcedDeathPhaseEffect { If = condition },
             "refreshMana" => new RefreshManaEffect { If = condition },
             "setStats" => new SetStatsEffect
             {

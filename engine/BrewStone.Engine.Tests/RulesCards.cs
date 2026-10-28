@@ -86,7 +86,7 @@ internal static class RulesCards
             { "id": "R_SCRIBE", "name": "Draw Scribe", "type": "minion", "cost": 1, "attack": 1, "health": 1,
               "triggers": [ { "on": "cardDrawn", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
             { "id": "R_TRIPWIRE", "name": "Tripwire", "type": "spell", "cost": 0, "castWhenDrawn": true, "collectible": false,
-              "effects": [ { "do": "gainArmor", "amount": 2 } ] },
+              "effects": [ { "do": "gainArmor", "amount": 2 }, { "do": "draw" } ] },
             // Flesheating Ghoul-like, for both players.
             { "id": "R_GRAVEWATCH", "name": "Gravewatcher", "type": "minion", "cost": 2, "attack": 1, "health": 3,
               "triggers": [ { "on": "minionDied", "scope": "anyMinion", "effects": [ { "do": "gainArmor", "amount": 1 } ] } ] },
@@ -137,12 +137,29 @@ internal static class RulesCards
             { "id": "R_MEDIC", "name": "Field Medic", "type": "minion", "cost": 2, "attack": 1, "health": 3,
               "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "heal", "amount": 2, "to": "friendlyHero" } ] } ] },
 
+            // Ice Breaker-like, with armor: the weapon's own trigger on its last charge.
+            { "id": "R_LAST_EDGE", "name": "Last Edge", "type": "weapon", "cost": 1, "attack": 1, "durability": 1,
+              "triggers": [ { "on": "damageTaken", "scope": "anyMinion", "byThis": true, "effects": [ { "do": "gainArmor", "amount": 3 } ] } ] },
+            // Death's Bite-like, with armor.
+            { "id": "R_GRIM_BLADE", "name": "Grim Blade", "type": "weapon", "cost": 1, "attack": 1, "durability": 2,
+              "deathrattle": [ { "do": "gainArmor", "amount": 1 } ] },
+            // Blood of The Ancient One.
+            { "id": "R_BLOOD", "name": "Old Blood", "type": "minion", "cost": 1, "attack": 1, "health": 1,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "script", "name": "ancientOne", "cards": ["R_ANCIENT"] } ] } ] },
+            { "id": "R_ANCIENT", "name": "Ancient", "type": "minion", "cost": 9, "attack": 9, "health": 9, "collectible": false },
+            // Ravenous Pterrordax with armor instead of Adapt.
+            { "id": "R_PTERRO", "name": "Hungry Flyer", "type": "minion", "cost": 4, "attack": 4, "health": 4, "target": "friendlyMinion",
+              "battlecry": [ { "do": "destroy", "to": "target" }, { "do": "forcedDeathPhase" }, { "do": "gainArmor", "amount": 5 } ] },
+
             // ---------- Spells ----------
             { "id": "R_SMITE", "name": "Smite", "type": "spell", "cost": 1, "target": "anyMinion",
               "effects": [ { "do": "damage", "amount": 3, "to": "target" } ] },
             // Damage, then healing, in one spell (Holy Fire's halves swapped).
             { "id": "R_DRAIN", "name": "Life Tap Bolt", "type": "spell", "cost": 1, "target": "anyMinion",
               "effects": [ { "do": "damage", "amount": 5, "to": "target" }, { "do": "heal", "amount": 2, "to": "friendlyHero" } ] },
+            // Blade Flurry with a fixed amount.
+            { "id": "R_SHATTER", "name": "Shatter Blade", "type": "spell", "cost": 1,
+              "effects": [ { "do": "destroyWeapon", "player": "friendly" }, { "do": "damage", "amount": 2, "to": "allMinions" } ] },
             { "id": "R_RIPPLE", "name": "Ripple", "type": "spell", "cost": 1,
               "effects": [ { "do": "damage", "amount": 1, "to": "enemyMinions" } ] },
             { "id": "R_BACKFIRE", "name": "Backfire", "type": "spell", "cost": 1,
@@ -263,4 +280,10 @@ internal static class RulesCards
     public static CardDefinition Berserk => Get("R_BERSERK");
     public static CardDefinition Medic => Get("R_MEDIC");
     public static CardDefinition Drain => Get("R_DRAIN");
+    public static CardDefinition LastEdge => Get("R_LAST_EDGE");
+    public static CardDefinition GrimBlade => Get("R_GRIM_BLADE");
+    public static CardDefinition Blood => Get("R_BLOOD");
+    public static CardDefinition Ancient => Get("R_ANCIENT");
+    public static CardDefinition Pterro => Get("R_PTERRO");
+    public static CardDefinition Shatter => Get("R_SHATTER");
 }

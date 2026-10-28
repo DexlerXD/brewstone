@@ -143,7 +143,7 @@
     { "id": "LOOT_026", "name": "Fal'dorei Strider", "type": "minion",
       "battlecry": [ { "do": "shuffleIntoDeck", "card": "LOOT_026e", "count": 3 } ] },
     { "id": "LOOT_026e", "name": "Spider Ambush!", "type": "spell", "castWhenDrawn": true,
-      "effects": [ { "do": "summon", "card": "LOOT_026t" } ] },
+      "effects": [ { "do": "summon", "card": "LOOT_026t" }, { "do": "draw" } ] },
     { "id": "CS2_233", "name": "Blade Flurry", "type": "spell", "requires": { "weapon": true },
       "effects": [ { "do": "script", "name": "bladeFlurry" } ] },
     { "id": "LOOT_211", "name": "Elven Minstrel", "type": "minion",

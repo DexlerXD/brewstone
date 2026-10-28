@@ -663,7 +663,7 @@ public class RulesTests
         var triggered = events.FindIndex(e => e is EffectTriggered t && t.SourceId == scribe.Id);
         var cast = events.FindIndex(e => e is CardCastWhenDrawn);
         Assert.True(triggered >= 0 && cast > triggered, "the draw trigger comes before the card's effect");
-        // Scribe for the Tripwire (1) + the Tripwire (2) + Scribe for the next card, drawn by the keyword (1).
+        // Scribe for the Tripwire (1) + the Tripwire (2) + Scribe for the next card, drawn by the Tripwire (1).
         Assert.Equal(4, game.P1().Hero.Armor);
         Assert.Contains(game.P1().Hand, c => c.Definition == TestCards.Mote);
     }
@@ -760,6 +760,73 @@ public class RulesTests
         game.Play(RulesCards.Smite, turtle).AssertOk();
 
         Assert.Single(game.P2().Secrets);
+    }
+
+    // ---------- V7: weapons are pending destroy ----------
+
+    [Fact]
+    public void V7_WeaponOnItsLastCharge_StillTriggersInThatPhase()
+    {
+        // Ice Breaker: the durability goes to 0 in combat, but the weapon breaks only in the
+        // Death Creation Step, so its "damaged by this" trigger works.
+        var game = Start();
+        game.EquipWeapon(game.P1(), RulesCards.LastEdge);
+        game.Settle();
+        var turtle = game.PutOnBoard(game.P2(), RulesCards.Turtle);
+
+        game.Attack(game.P1().Hero.Id, turtle.Id).AssertOk();
+
+        Assert.Equal(3, game.P1().Hero.Armor);
+        Assert.Null(game.P1().Weapon);
+    }
+
+    [Fact]
+    public void V7_DestroyedWeapon_DiesInOrderOfPlayWithTheMinions()
+    {
+        // Blade Flurry with Death's Bite: the weapon is pending destroy; its Deathrattle comes in
+        // the death phase, after the older minion's.
+        var game = Start();
+        var boomer = game.PutOnBoard(game.P1(), RulesCards.Boomer);
+        var weapon = game.EquipWeapon(game.P1(), RulesCards.GrimBlade);
+        game.Settle();
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Shatter).AssertOk();
+
+        Assert.Equal(new[] { boomer.Id, weapon.Id }, TriggeredSince(game, before));
+        Assert.Equal(3, game.P1().Hero.Armor);
+        Assert.Null(game.P1().Weapon);
+    }
+
+    // ---------- E7: Forced Death Phase ----------
+
+    [Fact]
+    public void E7_BloodOfTheAncientOne_TheTwoDie_ThenTheAncientOneIsSummoned()
+    {
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Mourner);
+        game.PutOnBoard(game.P1(), RulesCards.Blood);
+        game.PutOnBoard(game.P1(), RulesCards.Blood);
+
+        game.EndTurn().AssertOk();
+
+        Assert.Equal(2, game.P1().Hero.Armor); // Cult Master-like: both Bloods died
+        Assert.Single(game.P1().Board, m => m.Definition == RulesCards.Ancient);
+        Assert.DoesNotContain(game.P1().Board, m => m.Definition == RulesCards.Blood);
+    }
+
+    [Fact]
+    public void E7_ForcedDeathPhase_TheDeathResolvesBeforeTheRestOfTheEffect()
+    {
+        // Ravenous Pterrordax: the destroyed minion's Deathrattle comes before the Adapt.
+        var game = Start();
+        var boomer = game.PutOnBoard(game.P1(), RulesCards.Boomer);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Pterro, boomer).AssertOk();
+
+        var armor = game.Log.Skip(before).OfType<ArmorGained>().Select(e => e.Amount).ToList();
+        Assert.Equal(new[] { 2, 5 }, armor);
     }
 
     // ---------- Known bugs found while checking the rules ----------

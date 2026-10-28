@@ -1277,6 +1277,16 @@ public sealed class RefreshManaEffect : EffectSpec
     protected override void Run(EffectContext ctx) => ctx.Controller.Mana = Math.Max(ctx.Controller.Mana, ctx.Controller.MaxMana);
 }
 
+/// <summary>
+/// {"do": "forcedDeathPhase"} — an exception to the rules (E7): the dead are removed and their
+/// deaths resolve now, in the middle of the effect, once (Ravenous Pterrordax between the destroy
+/// and the Adapt; Advanced rulebook, "Forced Death Phase").
+/// </summary>
+public sealed class ForcedDeathPhaseEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx) => ctx.Game.ForcedDeathPhase();
+}
+
 /// <summary>{"do": "unlockOverload"} — unlocks your Overloaded mana crystals (Lava Shock).</summary>
 public sealed class UnlockOverloadEffect : EffectSpec
 {

@@ -703,7 +703,7 @@ internal static partial class BuiltInScripts
 
         ctx.Game.DealDamage(weapon, target, weapon.Attack);
         var definition = weapon.Definition;
-        ctx.Game.DestroyWeapon(ctx.Controller, triggerDeathrattle: false);
+        ctx.Game.RemoveWeapon(ctx.Controller);
         var card = ctx.Game.AddToHand(ctx.Controller, definition);
         if (definition.KeepsEnchantments)
             KeepEnchantments(weapon, card);

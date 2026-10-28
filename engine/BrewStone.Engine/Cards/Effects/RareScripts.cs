@@ -526,10 +526,13 @@ internal static partial class BuiltInScripts
         if (other is null)
             return;
 
+        // Both are destroyed in a Forced Death Phase (E7; they die, so death triggers work),
+        // then The Ancient One is summoned where the first one was.
         var position = Math.Min(player.Board.IndexOf(self), player.Board.IndexOf(other));
-        ctx.Game.RemoveFromBoard(self);
-        ctx.Game.RemoveFromBoard(other);
-        ctx.Game.Summon(player, ctx.ScriptCard(0), position);
+        ctx.Game.Destroy(self);
+        ctx.Game.Destroy(other);
+        ctx.Game.ForcedDeathPhase();
+        ctx.Game.Summon(player, ctx.ScriptCard(0), Math.Min(position, player.Board.Count));
     }
 
     #endregion

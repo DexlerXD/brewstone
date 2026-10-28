@@ -500,7 +500,11 @@ public sealed partial class Game
         ResolveSummonEvents();
         UpdateAuras();
         ProcessDeaths();
+        // Since Kobolds & Catacombs (V9): an aura update, the Summon Resolution Step and the
+        // other auras before the effect goes on.
+        UpdateAuras();
         ResolveSummonEvents();
+        UpdateOtherAuras();
     }
 
     /// <summary>
@@ -538,9 +542,13 @@ public sealed partial class Game
                 player.IsLosing = true;
         }
 
+        // Minions and broken weapons die together, in the order of play (Advanced rulebook,
+        // Combat: Death's Bite and the minion it killed).
         var dead = AllMinions
             .Where(m => m.IsMortallyWounded)
-            .OrderBy(m => m.Order)
+            .Cast<Entity>()
+            .Concat(Players.Select(p => p.Weapon).Where(w => w is { IsBroken: true }).Cast<Entity>())
+            .OrderBy(e => e.Order)
             .ToList();
         if (dead.Count == 0)
         {
@@ -551,13 +559,23 @@ public sealed partial class Game
         // Remove everyone first, so a minion dying at the same time
         // (e.g. Cult Master) doesn't react to the others' deaths.
         var positions = new List<int>(dead.Count);
-        MinionsDiedThisTurn += dead.Count;
-        foreach (var minion in dead)
+        foreach (var entity in dead)
         {
-            positions.Add(minion.Controller.Board.IndexOf(minion));
-            minion.Controller.Board.Remove(minion);
-            minion.Controller.Graveyard.Add(minion.Definition);
-            Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
+            if (entity is Minion minion)
+            {
+                MinionsDiedThisTurn++;
+                positions.Add(minion.Controller.Board.IndexOf(minion));
+                minion.Controller.Board.Remove(minion);
+                minion.Controller.Graveyard.Add(minion.Definition);
+                Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
+            }
+            else if (entity is Weapon weapon)
+            {
+                positions.Add(-1);
+                weapon.Owner.Weapon = null;
+                weapon.Owner.DestroyedWeapons.Add(weapon.Definition);
+                Raise(new WeaponDestroyed(weapon.Owner.Index, weapon.Id, weapon.Definition.Id));
+            }
         }
 
         // Only the other auras: Attack and Health from the dead stay until the next update
@@ -570,7 +588,21 @@ public sealed partial class Game
         {
             for (var i = 0; i < dead.Count; i++)
             {
-                var (minion, position) = (dead[i], positions[i]);
+                if (dead[i] is Weapon weapon)
+                {
+                    _frames.Peek().Events.Add(new FiredEvent("death", weapon.Order, () =>
+                    {
+                        var listeners = Listeners(TriggerEvent.WeaponDestroyed, weapon, cause: null, amount: null);
+                        if (weapon.Definition.Deathrattle.Count > 0)
+                            listeners.Add(new Listener(
+                                new PendingEffect("deathrattle", weapon, weapon.Owner, weapon.Definition.Deathrattle, weapon, null),
+                                weapon.Owner, InPlay, weapon.Order));
+                        return InQueueOrder(listeners);
+                    }));
+                    continue;
+                }
+
+                var (minion, position) = ((Minion)dead[i], positions[i]);
                 _frames.Peek().Events.Add(new FiredEvent("death", minion.Order, () =>
                 {
                     var listeners = Listeners(TriggerEvent.MinionDied, minion, cause: null, amount: null);
