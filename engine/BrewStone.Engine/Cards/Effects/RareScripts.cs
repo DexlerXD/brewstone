@@ -107,7 +107,6 @@ internal static partial class BuiltInScripts
         return picked;
     }
 
-    private static CardDefinition Card(EffectContext ctx, string id) => ctx.Game.Cards.Get(id);
 
     /// <summary>Runs another card's effects as part of this one (Branching Paths, Kalimos).</summary>
     private static void RunCardEffects(EffectContext ctx, CardDefinition card)
@@ -165,7 +164,10 @@ internal static partial class BuiltInScripts
             ctx.Game.AddToHand(ctx.Controller, ctx.Game.Rng.Pick(weapons));
     }
 
-    /// <summary>Tinkmaster Overspark: another random minion becomes a 5/5 Devilsaur or a 1/1 Squirrel.</summary>
+    /// <summary>
+    /// Tinkmaster Overspark: another random minion becomes a 5/5 Devilsaur or a 1/1 Squirrel.
+    /// Cards: the Devilsaur, the Squirrel.
+    /// </summary>
     public static void Tinkmaster(EffectContext ctx)
     {
         var others = ctx.Game.AllMinions.Where(m => m != ctx.Source && !m.IsMortallyWounded && !m.IsDormant).ToList();
@@ -173,7 +175,7 @@ internal static partial class BuiltInScripts
             return;
 
         var victim = ctx.Game.Rng.Pick(others);
-        ctx.Game.Transform(victim, Card(ctx, ctx.Game.Rng.Next(2) == 0 ? "EX1_tk29" : "EX1_tk28"));
+        ctx.Game.Transform(victim, ctx.ScriptCard(ctx.Game.Rng.Next(2) == 0 ? 0 : 1));
     }
 
     /// <summary>Bright-Eyed Scout: draw a card, change its cost to (5).</summary>
@@ -211,23 +213,20 @@ internal static partial class BuiltInScripts
         }
     }
 
-    private static readonly string[][] KazakusIngredients =
-    {
-        new[] { "CFM_621t2", "CFM_621t3", "CFM_621t4", "CFM_621t5", "CFM_621t6", "CFM_621t8", "CFM_621t9", "CFM_621t10", "CFM_621t37" },
-        new[] { "CFM_621t16", "CFM_621t17", "CFM_621t18", "CFM_621t19", "CFM_621t20", "CFM_621t21", "CFM_621t22", "CFM_621t23", "CFM_621t24", "CFM_621t38" },
-        new[] { "CFM_621t25", "CFM_621t26", "CFM_621t27", "CFM_621t28", "CFM_621t29", "CFM_621t30", "CFM_621t31", "CFM_621t32", "CFM_621t33", "CFM_621t39" },
-    };
-
-    /// <summary>Kazakus: choose a cost, then two ingredients; the custom potion goes to your hand.</summary>
+    /// <summary>
+    /// Kazakus: choose a cost, then two ingredients; the custom potion goes to your hand.
+    /// Cards: the three cost choices, then the three potions in the same order. Groups: the
+    /// ingredients for each cost, in the same order.
+    /// </summary>
     public static void Kazakus(EffectContext ctx)
     {
         var game = ctx.Game;
-        var sizes = new[] { "CFM_621t11", "CFM_621t12", "CFM_621t13" }.Select(id => Card(ctx, id)).ToList();
+        var sizes = Enumerable.Range(0, 3).Select(ctx.ScriptCard).ToList();
         var size = game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, sizes, ctx.Source));
         var tier = sizes.IndexOf(size);
-        var potion = Card(ctx, tier switch { 0 => "CFM_621t", 1 => "CFM_621t14", _ => "CFM_621t15" });
+        var potion = ctx.ScriptCard(3 + tier);
 
-        var left = KazakusIngredients[tier].Select(id => Card(ctx, id)).ToList();
+        var left = game.Cards.GroupCards(ctx.ScriptGroups[tier]).ToList();
         var chosen = new List<CardDefinition>();
         for (var i = 0; i < 2; i++)
         {
@@ -258,13 +257,13 @@ internal static partial class BuiltInScripts
             ctx.Game.Recruit(ctx.Controller, new Filter { Type = CardType.Minion, MaxAttack = attack - 1 });
     }
 
-    /// <summary>The Voraxx: after you cast a spell on it, summon a 1/1 Plant and cast a copy on the Plant.</summary>
+    /// <summary>The Voraxx: after you cast a spell on it, summon a 1/1 Plant and cast a copy on the Plant. Cards: the Plant.</summary>
     public static void Voraxx(EffectContext ctx)
     {
         if (ctx.EventSubject is not Card spell)
             return;
 
-        if (ctx.Game.Summon(ctx.Controller, Card(ctx, "UNG_999t2t1")) is { } plant)
+        if (ctx.Game.Summon(ctx.Controller, ctx.ScriptCard(0)) is { } plant)
             ctx.Game.CastSpell(ctx.Controller, spell.Definition, null, plant);
     }
 
@@ -513,7 +512,10 @@ internal static partial class BuiltInScripts
         ctx.Game.DealDamage(ctx.Source, ctx.Controller.Hero, health);
     }
 
-    /// <summary>Blood of The Ancient One: two of them merge into The Ancient One at the end of your turn.</summary>
+    /// <summary>
+    /// Blood of The Ancient One: two of them merge into The Ancient One at the end of your turn.
+    /// Cards: The Ancient One.
+    /// </summary>
     public static void AncientOne(EffectContext ctx)
     {
         if (ctx.Source is not Minion self || !OnBoard(self))
@@ -527,7 +529,7 @@ internal static partial class BuiltInScripts
         var position = Math.Min(player.Board.IndexOf(self), player.Board.IndexOf(other));
         ctx.Game.RemoveFromBoard(self);
         ctx.Game.RemoveFromBoard(other);
-        ctx.Game.Summon(player, Card(ctx, "OG_173a"), position);
+        ctx.Game.Summon(player, ctx.ScriptCard(0), position);
     }
 
     #endregion
@@ -541,10 +543,10 @@ internal static partial class BuiltInScripts
             card.CostChange = -(card.Definition.Cost + 20);
     }
 
-    /// <summary>Branching Paths: choose twice from three options (the same one may be picked twice).</summary>
+    /// <summary>Branching Paths: choose twice from three options (the same one may be picked twice). Cards: the options.</summary>
     public static void BranchingPaths(EffectContext ctx)
     {
-        var options = new[] { "LOOT_054d", "LOOT_054b", "LOOT_054c" }.Select(id => Card(ctx, id)).ToList();
+        var options = ctx.ScriptCardList();
         for (var i = 0; i < 2 && ctx.Game.Phase == GamePhase.Playing; i++)
         {
             var pick = ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source));
@@ -552,7 +554,7 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Living Mana: turn your Mana Crystals into 2/2 minions (as many as fit).</summary>
+    /// <summary>Living Mana: turn your Mana Crystals into 2/2 minions (as many as fit). Cards: the Treant.</summary>
     public static void LivingMana(EffectContext ctx)
     {
         var player = ctx.Controller;
@@ -561,7 +563,7 @@ internal static partial class BuiltInScripts
             return;
 
         ctx.Game.DestroyManaCrystals(player, count);
-        var treant = Card(ctx, "UNG_111t1");
+        var treant = ctx.ScriptCard(0);
         for (var i = 0; i < count; i++)
             ctx.Game.Summon(player, treant);
     }
@@ -576,7 +578,7 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Build-A-Beast: pick a Hunter Beast and another Beast; get a Zombeast with both.</summary>
+    /// <summary>Build-A-Beast: pick a Hunter Beast and another Beast; get a Zombeast with both. Cards: the Zombeast.</summary>
     public static void BuildABeast(EffectContext ctx)
     {
         var game = ctx.Game;
@@ -588,7 +590,7 @@ internal static partial class BuiltInScripts
 
         var parts = new[] { first, second };
         var targeted = parts.FirstOrDefault(c => c.Target != TargetType.None);
-        var zombeast = Card(ctx, "ICC_828t") with
+        var zombeast = ctx.ScriptCard(0) with
         {
             Cost = first.Cost + second.Cost,
             Attack = first.Attack + second.Attack,
@@ -666,8 +668,8 @@ internal static partial class BuiltInScripts
 
         var card = ctx.Game.Rng.Pick(minions);
         ctx.Game.BuffInHand(card, 4, 2);
-        var weaponId = ctx.Source is Weapon weapon ? weapon.Definition.Id : "LOOT_500";
-        ctx.Game.GiveDeathrattle(card, new EffectSpec[] { new EquipWeaponEffect { CardId = weaponId } });
+        if (ctx.Source is Weapon weapon)
+            ctx.Game.GiveDeathrattle(card, new EffectSpec[] { new EquipWeaponEffect { CardId = weapon.Definition.Id } });
     }
 
     /// <summary>Lynessa Sunsorrow: cast each spell you cast on your minions this game on this one.</summary>
@@ -749,10 +751,10 @@ internal static partial class BuiltInScripts
             ctx.Game.TransformInHand(card, ctx.Game.Rng.Pick(pool));
     }
 
-    /// <summary>Death's Shadow (Valeera's passive Hero Power): a Shadow Reflection for this turn.</summary>
+    /// <summary>Death's Shadow (Valeera's passive Hero Power): a Shadow Reflection for this turn. Cards: the Shadow Reflection.</summary>
     public static void DeathsShadow(EffectContext ctx)
     {
-        if (ctx.Game.AddToHand(ctx.Controller, Card(ctx, "ICC_827t")) is { } reflection)
+        if (ctx.Game.AddToHand(ctx.Controller, ctx.ScriptCard(0)) is { } reflection)
         {
             reflection.ExpiresAtTurnEnd = true;
             reflection.ReflectsPlays = true;
@@ -770,10 +772,10 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Kalimos: choose one of four Elemental Invocations and cast it.</summary>
+    /// <summary>Kalimos: choose one of four Elemental Invocations and cast it. Cards: the Invocations.</summary>
     public static void Kalimos(EffectContext ctx)
     {
-        var options = new[] { "UNG_211a", "UNG_211b", "UNG_211c", "UNG_211d" }.Select(id => Card(ctx, id)).ToList();
+        var options = ctx.ScriptCardList();
         var pick = ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source));
         RunCardEffects(ctx, pick);
     }
@@ -788,26 +790,18 @@ internal static partial class BuiltInScripts
             ctx.Game.BuffInHand(back, discarded.BuffAttack + 2, discarded.BuffHealth + 2);
     }
 
-    private static readonly Dictionary<CardClass, string> BasicHeroPowers = new()
-    {
-        [CardClass.Druid] = "CS2_017",
-        [CardClass.Hunter] = "DS1h_292",
-        [CardClass.Mage] = "CS2_034",
-        [CardClass.Paladin] = "CS2_101",
-        [CardClass.Priest] = "CS1h_001",
-        [CardClass.Rogue] = "CS2_083b",
-        [CardClass.Shaman] = "CS2_049",
-        [CardClass.Warrior] = "CS2_102",
-    };
-
-    /// <summary>Renounce Darkness: another class's Hero Power; Warlock cards in hand and deck become that class's, (1) cheaper.</summary>
+    /// <summary>
+    /// Renounce Darkness: another class's Hero Power; Warlock cards in hand and deck become that
+    /// class's, (1) cheaper. The Hero Power is the one of the class's basic hero.
+    /// </summary>
     public static void RenounceDarkness(EffectContext ctx)
     {
         var game = ctx.Game;
         var player = ctx.Controller;
-        var classes = BasicHeroPowers.Keys.OrderBy(c => c).ToList();
+        var classes = Enum.GetValues<CardClass>().Where(c => c is not (CardClass.Neutral or CardClass.Warlock)).ToList();
         var newClass = game.Rng.Pick(classes);
-        if (game.Cards.TryGet(BasicHeroPowers[newClass], out var heroPower))
+        if (Decks.RandomDeck.HeroFor(game.Cards, newClass)?.HeroPowerId is { } heroPowerId
+            && game.Cards.TryGet(heroPowerId, out var heroPower))
             game.ReplaceHeroPower(player, heroPower);
 
         var pool = game.RandomCardPool(new Filter { Class = newClass });
@@ -841,10 +835,10 @@ internal static partial class BuiltInScripts
     public static void Azari(EffectContext ctx) =>
         ctx.Game.Mill(ctx.Controller.Opponent, ctx.Controller.Opponent.Deck.Count);
 
-    /// <summary>Explore Un'Goro: replace your deck with copies of "Discover a card".</summary>
+    /// <summary>Explore Un'Goro: replace your deck with copies of "Discover a card". Cards: that card.</summary>
     public static void ExploreUngoro(EffectContext ctx)
     {
-        var path = Card(ctx, "UNG_922t1");
+        var path = ctx.ScriptCard(0);
         foreach (var card in ctx.Controller.Deck.ToList())
         {
             ctx.Game.RemoveFromDeck(card);
@@ -852,10 +846,10 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Unstable Evolution: the copy you get back lasts this turn only.</summary>
+    /// <summary>Unstable Evolution: the copy you get back lasts this turn only. Cards: the copy.</summary>
     public static void UnstableEvolution(EffectContext ctx)
     {
-        if (ctx.Game.AddToHand(ctx.Controller, Card(ctx, "LOOT_504t")) is { } again)
+        if (ctx.Game.AddToHand(ctx.Controller, ctx.ScriptCard(0)) is { } again)
             again.ExpiresAtTurnEnd = true;
     }
 

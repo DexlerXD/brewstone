@@ -11,8 +11,6 @@ namespace BrewStone.Engine;
 /// </summary>
 public sealed partial class Game
 {
-    public const string CthunId = "OG_280";
-
     /// <summary>Minions that died this turn, on both sides (Wicked Skeleton).</summary>
     internal int MinionsDiedThisTurn { get; set; }
 
@@ -96,9 +94,17 @@ public sealed partial class Game
 
     #region C'Thun
 
+    /// <summary>Whether the card is C'Thun (the "cthun" card group).</summary>
+    public bool IsCthun(CardDefinition card) => Cards.Group(CardGroups.Cthun).Contains(card.Id);
+
+    /// <summary>C'Thun's printed card, if the data has one.</summary>
+    internal CardDefinition? CthunCard => Cards.GroupCards(CardGroups.Cthun).FirstOrDefault();
+
     /// <summary>The attack C'Thun has "wherever it is": printed plus the bonuses so far.</summary>
-    public int CthunAttack(Player player) =>
-        (Cards.TryGet(CthunId, out var cthun) ? cthun.Attack : 6) + player.CthunAttack;
+    public int CthunAttack(Player player) => (CthunCard?.Attack ?? 0) + player.CthunAttack;
+
+    /// <summary>The health C'Thun has "wherever it is": printed plus the bonuses so far.</summary>
+    public int CthunHealth(Player player) => (CthunCard?.Health ?? 0) + player.CthunHealth;
 
     /// <summary>Buffs every C'Thun of the player: in play, in hand, in the deck, and future copies.</summary>
     public void BuffCthun(Player player, int attack, int health, bool taunt)
@@ -108,7 +114,7 @@ public sealed partial class Game
         player.CthunTaunt |= taunt;
         Raise(new CthunBuffed(player.Index, attack, health, taunt));
 
-        foreach (var card in player.Hand.Concat(player.Deck).Where(c => c.Definition.Id == CthunId))
+        foreach (var card in player.Hand.Concat(player.Deck).Where(c => IsCthun(c.Definition)))
         {
             card.BuffAttack += attack;
             card.BuffHealth += health;
@@ -118,7 +124,7 @@ public sealed partial class Game
                 Enchant(card.Enchantments, attack, health, taunt ? Keyword.Taunt : Keyword.None);
         }
 
-        foreach (var minion in player.Board.Where(m => m.Definition.Id == CthunId))
+        foreach (var minion in player.Board.Where(m => IsCthun(m.Definition)))
         {
             if (attack != 0 || health != 0)
                 Buff(minion, attack, health);
@@ -130,7 +136,7 @@ public sealed partial class Game
     /// <summary>A new C'Thun card gets the bonuses its owner collected so far.</summary>
     private void ApplyCthunBonuses(Card card)
     {
-        if (card.Definition.Id != CthunId)
+        if (!IsCthun(card.Definition))
             return;
 
         card.BuffAttack = card.Owner.CthunAttack;

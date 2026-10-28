@@ -9,7 +9,7 @@
       "target": { "type": "anyMinion", "where": { "race": "demon" } },
       "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 5, "to": "friendlyHero" } ] },
     { "id": "OG_114", "name": "Forbidden Ritual", "type": "spell",
-      "effects": [ { "do": "script", "name": "forbiddenRitual" } ] },
+      "effects": [ { "do": "script", "name": "forbiddenRitual", "cards": ["OG_114a"] } ] },
     { "id": "KAR_089", "name": "Malchezaar's Imp", "type": "minion",
       "triggers": [ { "on": "discarded", "effects": [ { "do": "draw" } ] } ] },
     { "id": "LOOT_014", "name": "Kobold Librarian", "type": "minion",

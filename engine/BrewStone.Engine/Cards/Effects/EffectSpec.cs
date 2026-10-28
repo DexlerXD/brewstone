@@ -74,17 +74,46 @@ public sealed class ScriptEffect : EffectSpec
     /// <summary>"to": "target" — the script uses the chosen target.</summary>
     public bool UsesTarget { get; init; }
 
+    /// <summary>"cards": card ids the script uses (its tokens or options), so they live in data, not in C#.</summary>
+    public IReadOnlyList<string> Cards { get; init; } = Array.Empty<string>();
+
+    /// <summary>"groups": names of card groups the script uses (Kazakus's ingredients).</summary>
+    public IReadOnlyList<string> Groups { get; init; } = Array.Empty<string>();
+
     internal override IEnumerable<Selector> UsedSelectors => UsesTarget ? new[] { Selector.Target } : Array.Empty<Selector>();
 
     private Action<EffectContext>? _script;
 
     protected override void Run(EffectContext context) =>
-        (_script ?? throw new InvalidOperationException($"Script '{Name}' is not linked."))(context);
+        (_script ?? throw new InvalidOperationException($"Script '{Name}' is not linked."))(
+            context with { ScriptCards = Cards, ScriptGroups = Groups });
 
     internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
     {
         if (!CardScripts.TryGet(Name, out _script))
             yield return $"unknown script '{Name}'";
+
+        var (cards, groups) = CardScripts.Needs(Name);
+        if (Cards.Count != cards)
+            yield return cards == 0
+                ? $"script '{Name}' takes no 'cards'"
+                : $"script '{Name}' needs {cards} card ids in 'cards', got {Cards.Count}";
+        if (Groups.Count != groups)
+            yield return groups == 0
+                ? $"script '{Name}' takes no 'groups'"
+                : $"script '{Name}' needs {groups} group names in 'groups', got {Groups.Count}";
+
+        foreach (var id in Cards)
+        {
+            if (!allowMissingCards && !database.TryGet(id, out _))
+                yield return $"unknown card '{id}'";
+        }
+
+        foreach (var group in Groups)
+        {
+            if (!database.HasGroup(group))
+                yield return $"unknown card group '{group}'";
+        }
     }
 }
 
@@ -170,12 +199,49 @@ public static class CardScripts
 
     public static bool TryGet(string name, out Action<EffectContext>? script) =>
         Scripts.TryGetValue(name, out script);
+
+    /// <summary>
+    /// How many card ids ("cards") and card groups ("groups") a built-in script takes from its
+    /// data: its tokens and options, in the order its summary describes.
+    /// </summary>
+    private static readonly Dictionary<string, (int Cards, int Groups)> ScriptNeeds =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["totemicCall"] = (4, 0),
+            ["koboldHermit"] = (4, 0),
+            ["forbiddenRitual"] = (1, 0),
+            ["spreadingPlague"] = (1, 0),
+            ["fourHorsemen"] = (4, 0),
+            ["shadowform"] = (2, 0),
+            ["alanna"] = (1, 0),
+            ["putricide"] = (9, 0),
+            ["kazakus"] = (6, 3),
+            ["voraxx"] = (1, 0),
+            ["ancientOne"] = (1, 0),
+            ["branchingPaths"] = (3, 0),
+            ["livingMana"] = (1, 0),
+            ["buildABeast"] = (1, 0),
+            ["deathsShadow"] = (1, 0),
+            ["kalimos"] = (4, 0),
+            ["exploreUngoro"] = (1, 0),
+            ["unstableEvolution"] = (1, 0),
+            ["tinkmaster"] = (2, 0),
+        };
+
+    /// <summary>What a script takes from its data; custom scripts take nothing unless registered with it.</summary>
+    public static (int Cards, int Groups) Needs(string name) =>
+        ScriptNeeds.TryGetValue(name, out var needs) ? needs : (0, 0);
+
+    /// <summary>Registers a script that takes card ids and groups from its data.</summary>
+    public static void Register(string name, Action<EffectContext> script, int cards, int groups = 0)
+    {
+        Register(name, script);
+        ScriptNeeds[name] = (cards, groups);
+    }
 }
 
 internal static partial class BuiltInScripts
 {
-    private static readonly string[] BasicTotems = { "CS2_050", "CS2_051", "NEW1_009", "CS2_052" };
-
     /// <summary>Repeat cap for Defile: a full board can't need more than 14 repeats.</summary>
     private const int MaxDefileRepeats = 15;
 
@@ -200,12 +266,12 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Forbidden Ritual: spend all your mana, summon that many 1/1 Tentacles.</summary>
+    /// <summary>Forbidden Ritual: spend all your mana, summon that many 1/1 Tentacles. Cards: the Tentacle.</summary>
     public static void ForbiddenRitual(EffectContext ctx)
     {
         var mana = ctx.Controller.Mana;
         ctx.Controller.Mana = 0;
-        var tentacle = ctx.Game.Cards.Get("OG_114a");
+        var tentacle = ctx.ScriptCard(0);
         for (var i = 0; i < mana; i++)
             ctx.Game.Summon(ctx.Controller, tentacle);
     }
@@ -247,10 +313,10 @@ internal static partial class BuiltInScripts
     public static void PilferedPower(EffectContext ctx) =>
         ctx.Game.GainManaCrystals(ctx.Controller, ctx.Controller.Board.Count, empty: true);
 
-    /// <summary>Spreading Plague: summon a 1/5 Taunt Scarab; repeat while the opponent has more minions.</summary>
+    /// <summary>Spreading Plague: summon a 1/5 Taunt Scarab; repeat while the opponent has more minions. Cards: the Scarab.</summary>
     public static void SpreadingPlague(EffectContext ctx)
     {
-        var scarab = ctx.Game.Cards.Get("ICC_832t4");
+        var scarab = ctx.ScriptCard(0);
         var me = ctx.Controller;
         do
         {
@@ -284,17 +350,19 @@ internal static partial class BuiltInScripts
             ctx.Game.Heal(ctx.Source, target, mana * 2);
     }
 
-    private static readonly string[] Horsemen = { "ICC_829t2", "ICC_829t3", "ICC_829t4", "ICC_829t5" };
-
-    /// <summary>The Four Horsemen: summon a Horseman you don't have; with all four, destroy the enemy hero.</summary>
+    /// <summary>
+    /// The Four Horsemen: summon a Horseman you don't have; with all four, destroy the enemy hero.
+    /// Cards: the four Horsemen.
+    /// </summary>
     public static void FourHorsemen(EffectContext ctx)
     {
         var me = ctx.Controller;
-        var missing = Horsemen.Where(id => me.Board.All(m => m.Definition.Id != id)).ToList();
+        var horsemen = ctx.ScriptCards;
+        var missing = horsemen.Where(id => me.Board.All(m => m.Definition.Id != id)).ToList();
         if (missing.Count > 0)
             ctx.Game.Summon(me, ctx.Game.Cards.Get(ctx.Game.Rng.Pick(missing)));
 
-        if (Horsemen.All(id => me.Board.Any(m => m.Definition.Id == id)))
+        if (horsemen.All(id => me.Board.Any(m => m.Definition.Id == id)))
             ctx.Game.Destroy(me.Opponent.Hero);
     }
 
@@ -414,13 +482,17 @@ internal static partial class BuiltInScripts
             ctx.Game.SetStats(target, target.Health, null);
     }
 
-    /// <summary>Shadowform: your hero power becomes Mind Spike, or Mind Shatter if it already is.</summary>
+    /// <summary>
+    /// Shadowform: your hero power becomes Mind Spike, or Mind Shatter if it already is.
+    /// Cards: Mind Spike, Mind Shatter.
+    /// </summary>
     public static void Shadowform(EffectContext ctx)
     {
+        var (spike, shatter) = (ctx.ScriptCards[0], ctx.ScriptCards[1]);
         var current = ctx.Controller.HeroPower.Id;
-        if (current == "EX1_625t2")
+        if (current == shatter)
             return;
-        var next = current == "EX1_625t" ? "EX1_625t2" : "EX1_625t";
+        var next = current == spike ? shatter : spike;
         ctx.Game.ReplaceHeroPower(ctx.Controller, ctx.Game.Cards.Get(next));
     }
 
@@ -530,11 +602,11 @@ internal static partial class BuiltInScripts
         }
     }
 
-    /// <summary>Dragoncaller Alanna: a 5/5 Dragon for each spell you cast this game that cost (5) or more.</summary>
+    /// <summary>Dragoncaller Alanna: a 5/5 Dragon for each spell you cast this game that cost (5) or more. Cards: the Dragon.</summary>
     public static void Alanna(EffectContext ctx)
     {
         var count = ctx.Controller.SpellsCast.Count(s => s.Cost >= 5);
-        var dragon = ctx.Game.Cards.Get("LOOT_535t");
+        var dragon = ctx.ScriptCard(0);
         for (var i = 0; i < count; i++)
             ctx.Game.Summon(ctx.Controller, dragon);
     }
@@ -563,17 +635,12 @@ internal static partial class BuiltInScripts
         ctx.Game.DrawSpecific(me, card);
     }
 
-    private static readonly string[] HunterSecrets =
-        { "EX1_610", "EX1_611", "EX1_554", "EX1_533", "EX1_609", "CFM_026", "KAR_004", "ICC_200", "LOOT_079" };
-
-    /// <summary>Professor Putricide: put a random Hunter Secret you don't have into play.</summary>
+    /// <summary>Professor Putricide: put a random Hunter Secret you don't have into play. Cards: the Hunter Secrets.</summary>
     public static void Putricide(EffectContext ctx)
     {
         var me = ctx.Controller;
-        var options = HunterSecrets
-            .Where(id => me.Secrets.All(s => s.Definition.Id != id))
-            .Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
-            .OfType<CardDefinition>()
+        var options = ctx.ScriptCardList()
+            .Where(c => me.Secrets.All(s => s.Definition.Id != c.Id))
             .Where(c => c.IsImplemented)
             .ToList();
         if (options.Count > 0)
@@ -708,11 +775,10 @@ internal static partial class BuiltInScripts
             ctx.Game.ChangeCost(card, -2);
     }
 
-    /// <summary>Kobold Hermit: choose a basic Totem and summon it.</summary>
+    /// <summary>Kobold Hermit: choose a basic Totem and summon it. Cards: the basic Totems.</summary>
     public static void KoboldHermit(EffectContext ctx)
     {
-        var totems = BasicTotems.Select(id => ctx.Game.Cards.TryGet(id, out var card) ? card : null)
-            .OfType<CardDefinition>().ToList();
+        var totems = ctx.ScriptCardList();
         if (totems.Count == 0)
             return;
 
@@ -800,13 +866,12 @@ internal static partial class BuiltInScripts
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
     }
 
-    /// <summary>Shaman hero power: summon a random basic totem you don't already have.</summary>
+    /// <summary>Shaman hero power: summon a random basic totem you don't already have. Cards: the basic Totems.</summary>
     public static void TotemicCall(EffectContext ctx)
     {
         var onBoard = ctx.Controller.Board.Select(m => m.Definition.Id).ToHashSet();
-        var options = BasicTotems
-            .Where(id => !onBoard.Contains(id))
-            .Select(id => ctx.Game.Cards.Get(id))
+        var options = ctx.ScriptCardList()
+            .Where(card => !onBoard.Contains(card.Id))
             .ToList();
 
         if (options.Count > 0)

@@ -95,11 +95,61 @@ public class CardDataTests
         "'exception' must list exception ids")]
     [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "triggers": [ { "on": "minionDied", "priority": "first", "exception": "E1", "effects": [ { "do": "draw" } ] } ] }""",
         "unknown value 'first'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "spell", "effects": [ { "do": "script", "name": "shadowform", "cards": ["T_RECRUIT"] } ] }""",
+        "script 'shadowform' needs 2 card ids in 'cards', got 1")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "spell", "effects": [ { "do": "script", "name": "spreadingPlague", "cards": ["T_NOPE"] } ] }""",
+        "unknown card 'T_NOPE'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "spell", "effects": [ { "do": "script", "name": "defile", "cards": ["T_RECRUIT"] } ] }""",
+        "script 'defile' takes no 'cards'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "spell", "effects": [ { "do": "script", "name": "kazakus", "cards": ["T_RECRUIT", "T_RECRUIT", "T_RECRUIT", "T_RECRUIT", "T_RECRUIT", "T_RECRUIT"], "groups": ["a", "b", "c"] } ] }""",
+        "unknown card group 'a'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "battlecry": [ { "do": "adapt" } ] }""",
+        "needs the card group 'adaptations'")]
+    [InlineData("""{ "id": "T1", "name": "X", "type": "minion", "health": 1, "battlecry": [ { "do": "summonJade" } ] }""",
+        "needs the card group 'jadeGolems'")]
     public void BrokenCard_GivesAClearError(string cardJson, string expectedError)
     {
         var error = Assert.Throws<CardDataException>(() => TestCards.With(cardJson));
 
         Assert.Contains(error.Errors, e => e.Contains(expectedError));
+    }
+
+    [Fact]
+    public void CardGroups_AreReadFromTheFiles()
+    {
+        var cards = TestCards.With("""{ "id": "T1", "name": "X", "type": "minion", "health": 1 }""", """ "mine": ["T1", "T_RECRUIT", "T_MISSING"] """);
+
+        Assert.Equal(new[] { "T1", "T_RECRUIT", "T_MISSING" }, cards.Group("mine"));
+        Assert.Equal(new[] { "T1", "T_RECRUIT" }, cards.GroupCards("mine").Select(c => c.Id));
+        Assert.Empty(cards.Group("other"));
+    }
+
+    [Theory]
+    [InlineData(""" "mine": [] """, "group 'mine' is empty")]
+    [InlineData(""" "mine": "T1" """, "'mine' must be a list of strings")]
+    public void BrokenCardGroup_GivesAClearError(string groupsJson, string expectedError)
+    {
+        var error = Assert.Throws<CardDataException>(() => TestCards.With("""{ "id": "T1", "name": "X", "type": "minion", "health": 1 }""", groupsJson));
+
+        Assert.Contains(error.Errors, e => e.Contains(expectedError));
+    }
+
+    [Fact]
+    public void DuplicateCardGroup_IsAnError()
+    {
+        var once = TestCards.With("", """ "mine": ["T_RECRUIT"] """);
+
+        var error = Assert.Throws<CardDataException>(() =>
+            once.With(("again.json", """{ "groups": { "mine": ["T_RECRUIT"] }, "cards": [] }""")));
+        Assert.Contains(error.Errors, e => e.Contains("duplicate group 'mine'"));
+    }
+
+    [Fact]
+    public void BuiltInCardGroups_Exist()
+    {
+        foreach (var group in new[] { CardGroups.Cthun, CardGroups.JadeGolems, CardGroups.Adaptations })
+            Assert.NotEmpty(CardDatabase.Default.Group(group));
+        Assert.Equal(30, CardDatabase.Default.Group(CardGroups.JadeGolems).Count);
     }
 
     [Fact]

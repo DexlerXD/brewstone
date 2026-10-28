@@ -543,16 +543,18 @@ public sealed partial class Game
     internal Minion? LastSummoned { get; private set; }
 
     /// <summary>
-    /// Summons the player's next Jade Golem: 1/1, then 2/2, and so on up to 30/30.
-    /// Uses the Jade Golem token of that size (CFM_712_t01..t30) when it's loaded.
+    /// Summons the player's next Jade Golem: 1/1, then 2/2, and so on up to 30/30. Uses the
+    /// token of that size from the "jadeGolems" card group (1/1 first) when it's loaded;
+    /// otherwise the 1/1 with the size's stats.
     /// </summary>
     public Minion? SummonJadeGolem(Player player, int? position = null)
     {
         player.JadeGolems = Math.Min(player.JadeGolems + 1, 30);
         var size = player.JadeGolems;
-        if (Cards.TryGet($"CFM_712_t{size:00}", out var golem))
+        var golems = Cards.Group(CardGroups.JadeGolems);
+        if (size <= golems.Count && Cards.TryGet(golems[size - 1], out var golem))
             return Summon(player, golem, position);
-        if (!Cards.TryGet(JadeGolemTokenId, out var smallest))
+        if (golems.Count == 0 || !Cards.TryGet(golems[0], out var smallest))
             return null;
 
         var minion = Summon(player, smallest, position);
@@ -564,9 +566,6 @@ public sealed partial class Game
 
         return minion;
     }
-
-    /// <summary>The 1/1 Jade Golem; bigger ones are made from it if their own token isn't loaded.</summary>
-    public const string JadeGolemTokenId = "CFM_712_t01";
 
     /// <summary>Puts a spell into the counter state (Counterspell).</summary>
     public void Counter(Card spell)

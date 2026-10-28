@@ -6,7 +6,6 @@ namespace BrewStone.Engine.Tests;
 
 /// <summary>
 /// Mulligan, Discover, Adapt, Choose One, Combo, Overload, Secrets and Jade Golems, on made-up cards.
-/// (Adaptations and the Jade Golem keep their Hearthstone ids because the engine looks them up by id.)
 /// </summary>
 public class KcMechanicsTests
 {
@@ -29,9 +28,9 @@ public class KcMechanicsTests
 
         { "id": "T_ADAPTER", "name": "Adapter", "type": "minion", "cost": 2, "attack": 2, "health": 2,
           "battlecry": [ { "do": "adapt" } ] },
-        { "id": "UNG_999t3", "name": "Sharp Claws", "type": "spell", "cost": 0, "collectible": false, "target": "anyMinion",
+        { "id": "T_ADAPT_CLAWS", "name": "Sharp Claws", "type": "spell", "cost": 0, "collectible": false, "target": "anyMinion",
           "effects": [ { "do": "buff", "attack": 3, "to": "target" } ] },
-        { "id": "UNG_999t6", "name": "Thick Hide", "type": "spell", "cost": 0, "collectible": false, "target": "anyMinion",
+        { "id": "T_ADAPT_HIDE", "name": "Thick Hide", "type": "spell", "cost": 0, "collectible": false, "target": "anyMinion",
           "effects": [ { "do": "giveKeywords", "keywords": ["taunt"], "to": "target" } ] },
         { "id": "T_SPORES", "name": "Spores", "type": "spell", "cost": 1, "target": "anyMinion",
           "effects": [ { "do": "giveDeathrattle", "to": "target", "effects": [ { "do": "summon", "card": "T_RECRUIT", "count": 2 } ] } ] },
@@ -56,12 +55,14 @@ public class KcMechanicsTests
 
         { "id": "T_FLAME_LORD", "name": "Flame Lord", "type": "minion", "cost": 3, "attack": 2, "health": 2,
           "triggers": [ { "on": "cardPlayed", "effects": [ { "do": "summon", "card": "T_RECRUIT" } ] } ] },
-        { "id": "CFM_712_t01", "name": "Jade Golem", "type": "minion", "cost": 1, "attack": 1, "health": 1, "collectible": false },
+        { "id": "T_JADE_1", "name": "Jade Golem", "type": "minion", "cost": 1, "attack": 1, "health": 1, "collectible": false },
         { "id": "T_JADE_CALL", "name": "Jade Call", "type": "spell", "cost": 2,
           "effects": [ { "do": "summonJade", "count": 2 } ] }
         """;
 
-    private static readonly CardDatabase Cards = TestCards.With(CardsJson);
+    private static readonly CardDatabase Cards = TestCards.With(CardsJson, """
+        "adaptations": ["T_ADAPT_CLAWS", "T_ADAPT_HIDE"], "jadeGolems": ["T_JADE_1"]
+        """);
 
     private static CardDefinition Card(string id) => Cards.Get(id);
 
@@ -210,7 +211,7 @@ public class KcMechanicsTests
     {
         var game = Start(new ScriptedChoices
         {
-            OnChoose = (_, request) => request.Options.ToList().FindIndex(o => o.Id == "UNG_999t6"),
+            OnChoose = (_, request) => request.Options.ToList().FindIndex(o => o.Id == "T_ADAPT_HIDE"),
         });
 
         game.Play(Card("T_ADAPTER")).AssertOk();
@@ -220,7 +221,7 @@ public class KcMechanicsTests
         Assert.Equal(2, minion.Attack);
 
         // Shown as the adaptation, not as the minion that adapted.
-        Assert.Equal("UNG_999t6", Assert.Single(minion.Enchantments).SourceCardId);
+        Assert.Equal("T_ADAPT_HIDE", Assert.Single(minion.Enchantments).SourceCardId);
     }
 
     [Fact]

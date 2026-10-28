@@ -5,6 +5,8 @@
 //
 // --focus: a file with card ids, one per line; decks are built mostly from them, and the
 // report lists those never played.
+// --from N: start at game N (to replay one game: <games> = N + 1). A stuck game is printed
+// with its last events.
 using BrewStone.Engine;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Decks;
@@ -30,7 +32,7 @@ var played = new Dictionary<string, int>();
 var errors = new Dictionary<string, int>();
 int finished = 0, stuck = 0, crashes = 0;
 
-for (var i = 0; i < games; i++)
+for (var i = Option("--from") is { } from ? int.Parse(from) : 0; i < games; i++)
 {
     var first = Focus(RandomDeck.Build(cards, classes[i % classes.Length], "A", format, i), i);
     var second = Focus(RandomDeck.Build(cards, classes[(i * 7 + 3) % classes.Length], "B", format, i + 1000), i + 500);
@@ -74,7 +76,12 @@ for (var i = 0; i < games; i++)
     if (over)
         finished++;
     else
+    {
         stuck++;
+        Console.WriteLine($"STUCK game {i}: turn {session.Game.Turn}, phase {session.Game.Phase}, log {session.Game.Log.Count}");
+        foreach (var e in session.Game.Log.TakeLast(6))
+            Console.WriteLine("  " + e);
+    }
 }
 
 Console.WriteLine($"format {formatId}: games {games}, finished {finished}, stuck {stuck}, crashes {crashes}, engine errors {errors.Values.Sum()}");

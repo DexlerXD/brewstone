@@ -164,7 +164,7 @@
     { "id": "CFM_343", "name": "Jade Behemoth", "type": "minion",
       "battlecry": [ { "do": "summonJade" } ] },
     { "id": "ICC_054", "name": "Spreading Plague", "type": "spell",
-      "effects": [ { "do": "script", "name": "spreadingPlague" } ] },
+      "effects": [ { "do": "script", "name": "spreadingPlague", "cards": ["ICC_832t4"] } ] },
     { "id": "KAR_075", "name": "Moonglade Portal", "type": "spell", "target": "anyCharacter",
       "effects": [ { "do": "heal", "amount": 6, "to": "target" }, { "do": "summonRandom", "where": { "type": "minion", "cost": 6 } } ] },
     { "id": "OG_195", "name": "Wisps of the Old Gods", "type": "spell", "chooseOne": ["OG_195a", "OG_195b"] },
@@ -231,7 +231,7 @@
       "handTriggers": [ { "on": "armorGained", "effects": [ { "do": "transformInHand", "card": "LOOT_051t2", "after": 3, "byAmount": true } ] } ] },
     { "id": "LOOT_051t2", "name": "Greater Jasper Spellstone", "type": "spell", "target": "anyMinion",
       "effects": [ { "do": "damage", "amount": 6, "to": "target" } ] },
-    { "id": "LOOT_054", "name": "Branching Paths", "type": "spell", "effects": [ { "do": "script", "name": "branchingPaths" } ] },
+    { "id": "LOOT_054", "name": "Branching Paths", "type": "spell", "effects": [ { "do": "script", "name": "branchingPaths", "cards": ["LOOT_054d", "LOOT_054b", "LOOT_054c"] } ] },
     { "id": "LOOT_054b", "name": "Explore the Darkness", "type": "spell", "effects": [ { "do": "buff", "attack": 1, "to": "friendlyMinions" } ] },
     { "id": "LOOT_054c", "name": "Loot the Chest", "type": "spell", "effects": [ { "do": "gainArmor", "amount": 6 } ] },
     { "id": "LOOT_054d", "name": "Eat the Mushroom", "type": "spell", "effects": [ { "do": "draw" } ] },
@@ -246,7 +246,7 @@
       "effects": [ { "do": "giveDeathrattle", "to": "self", "effects": [ { "do": "damage", "amount": 3, "to": "allMinions" } ] } ] },
     { "id": "LOOT_329", "name": "Ixlid, Fungal Lord", "type": "minion",
       "triggers": [ { "on": "minionPlayed", "scope": "otherFriendlyMinion", "effects": [ { "do": "summonCopy", "to": "eventSubject" } ] } ] },
-    { "id": "UNG_111", "name": "Living Mana", "type": "spell", "effects": [ { "do": "script", "name": "livingMana" } ] },
+    { "id": "UNG_111", "name": "Living Mana", "type": "spell", "effects": [ { "do": "script", "name": "livingMana", "cards": ["UNG_111t1"] } ] },
     { "id": "UNG_111t1", "name": "Mana Treant", "type": "minion", "deathrattle": [ { "do": "gainManaCrystals", "empty": true } ] },
     { "id": "CFM_811", "name": "Lunar Visions", "type": "spell", "effects": [ { "do": "script", "name": "lunarVisions" } ] }
   ]

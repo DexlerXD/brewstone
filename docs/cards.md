@@ -36,6 +36,25 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 из другого файла). Id должны быть уникальными; для настоящих карт Hearthstone
 используем id из HearthstoneJSON (`CS2_029`).
 
+### Группы карт (`groups`)
+
+Механики сетов, которым нужен список карт, берут его из данных, а не из кода движка.
+Группа — именованный список id на уровне файла:
+
+```json
+{
+  "behaviourOnly": true,
+  "groups": { "jadeGolems": ["CFM_712_t01", "CFM_712_t02", "…"] },
+  "cards": []
+}
+```
+
+Движок знает группы `cthun` (К'Тун, на которого действует `buffCthun`), `jadeGolems`
+(токены нефритовых големов, от 1/1) и `adaptations` (варианты Адаптации). Карта с
+`buffCthun`, `summonJade` или `adapt` не загрузится без своей группы. Группы Hearthstone —
+в `Data/Cards/hearthstone/groups.json`. Имя группы должно быть уникальным среди всех
+файлов; в файле данных (импорт) групп быть не может.
+
 ### Файлы только с поведением
 
 Для карт настоящего Hearthstone статы и тексты берутся из импорта, поэтому
@@ -173,7 +192,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `discover` | `where`, `classes`, `from`, `summon`, `cast`, `buffAttack`, `buffHealth` | Раскопка: игрок выбирает одну из трёх карт. По умолчанию — коллекционные карты своего класса и нейтральные; `classes` — другие классы (Kabal Courier). `from`: `deck` (взять из колоды), `deckCopy` (копия карты из колоды, Shadow Visions), `enemyDeckCopy`, `graveyard` (погибшие ваши существа). `summon: true` — призвать вместо руки (Free From Amber); `cast: true` — разыграть заклинание со случайными целями (Tortollan Primalist) |
 | `adapt` | `to`, `times` | Адаптация: одна из трёх случайных адаптаций для всех выбранных существ (по умолчанию `self`) |
 | `giveDeathrattle` | `to`, `effects` | дать предсмертный хрип (Soul of the Forest, Spikeridged Steed); немота снимает |
-| `summonJade` | `count`, `player` | следующий нефритовый голем: 1/1, 2/2, ... |
+| `summonJade` | `count`, `player` | следующий нефритовый голем: 1/1, 2/2, ... (токены — группа `jadeGolems`) |
 | `counter` | — | в секрете на `spellCast`: заклинание противника не срабатывает (Counterspell); отменяются только перегрузка и текст |
 | `giveImmune` | `to` | неуязвимость до конца хода (Ice Block, Deathspeaker) |
 | `redirectAttack` | `to`, `random` | в секрете на `attack`: новая цель атаки (Noble Sacrifice: `"to": "lastSummoned"`) |
@@ -221,7 +240,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `heroStealth` | — | маскировка вашего героя до вашего следующего хода (Valeera the Hollow) |
 | `stealAtTurnStart` | `to` | забрать существо в начале вашего следующего хода (Embrace Darkness) |
 | `minionsAreFiveFive` | — | ваши существа 5/5 до конца игры (Crystal Core) |
-| `script` | `name`, `to` | код на C# для уникальных карт, см. `CardScripts`; `"to": "target"`, если скрипт использует цель. Встроенные скрипты — в `BuiltInScripts` (EffectSpec.cs и RareScripts.cs: Yogg-Saron, Kazakus, Build-A-Beast, King Togwaggle...) |
+| `script` | `name`, `to`, `cards`, `groups` | код на C# для уникальных карт, см. `CardScripts`; `"to": "target"`, если скрипт использует цель. Токены и варианты скрипта — в данных: `cards` (id по порядку, описанному у скрипта) и `groups` (имена групп); загрузчик проверяет их число и что такие карты есть (`{ "do": "script", "name": "shadowform", "cards": ["EX1_625t", "EX1_625t2"] }`). Встроенные скрипты — в `BuiltInScripts` (EffectSpec.cs и RareScripts.cs: Yogg-Saron, Kazakus, Build-A-Beast, King Togwaggle...) |
 
 Случайные карты (`summonRandom`, `addRandomToHand`) берутся из коллекционных
 реализованных карт игры, а если задан формат партии — только из него.
@@ -433,7 +452,7 @@ rulebook, Rule 4): в конце внешней фазы (до и после ш�
 Задание одно на игрока, его прогресс видят оба. Триггеры задания работают на обоих
 ходах; по достижении цели награда идёт в руку.
 
-**К'Тун** ищется по id `OG_280`. `buffCthun` копит бонусы у игрока и применяет их
+**К'Тун** — карты группы `cthun`. `buffCthun` копит бонусы у игрока и применяет их
 ко всем его К'Тунам — на столе, в руке, в колоде и к тем, что появятся позже. Боевой
 клич самого К'Туна — `splitDamage` с `"amountFrom": "selfAttack"`.
 
@@ -470,8 +489,8 @@ rulebook, Rule 4): в конце внешней фазы (до и после ш�
 общая форма с лучшими статами и обоими свойствами, как в Hearthstone:
 `"chooseBoth": [ { "do": "transform", "card": "OG_044a", "to": "self" } ]` (4/6, Рывок и Провокация).
 
-Адаптации — тоже карты (`UNG_999t2`...`UNG_999t14`), у них `"target": "anyMinion"`:
-цель — адаптирующееся существо.
+Адаптации — тоже карты (группа `adaptations`: `UNG_999t2`...`UNG_999t14`), у них
+`"target": "anyMinion"`: цель — адаптирующееся существо.
 
 ## Секреты, Перегрузка, Комбо, нефритовые големы
 
@@ -481,7 +500,7 @@ rulebook, Rule 4): в конце внешней фазы (до и после ш�
 
 ```json
 { "id": "EX1_130", "type": "spell",
-  "triggers": [ { "on": "attack", "scope": "enemy", "effects": [
+  "triggers": [ { "on": "proposedAttack", "scope": "enemy", "effects": [
     { "do": "summon", "card": "EX1_130a" }, { "do": "redirectAttack", "to": "lastSummoned" } ] } ] }
 ```
 

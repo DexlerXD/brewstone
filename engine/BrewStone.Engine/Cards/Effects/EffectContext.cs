@@ -20,6 +20,19 @@ public sealed record EffectContext(Game Game, Player Controller, Entity Source, 
     /// <summary>For deathrattles: board position the minion died at.</summary>
     public int? Position { get; init; }
 
+    /// <summary>For scripts: the card ids from the effect's "cards" (tokens, options), in order.</summary>
+    public IReadOnlyList<string> ScriptCards { get; init; } = Array.Empty<string>();
+
+    /// <summary>For scripts: the names of the card groups from the effect's "groups".</summary>
+    public IReadOnlyList<string> ScriptGroups { get; init; } = Array.Empty<string>();
+
+    /// <summary>The script's n-th card from "cards" (from 0).</summary>
+    internal CardDefinition ScriptCard(int index) => Game.Cards.Get(ScriptCards[index]);
+
+    /// <summary>The script's "cards" that are loaded, in order.</summary>
+    internal IReadOnlyList<CardDefinition> ScriptCardList() =>
+        ScriptCards.Select(id => Game.Cards.TryGet(id, out var card) ? card : null).OfType<CardDefinition>().ToList();
+
     /// <summary>The effect is a Hero Power: its keywords (Lifesteal) apply instead of the weapon's.</summary>
     public bool IsHeroPower { get; init; }
 

@@ -7,7 +7,6 @@ namespace BrewStone.Engine.Tests;
 /// <summary>
 /// Quests, C'Thun, dormant minions, player-wide rules, attack conditions, event amounts,
 /// weapon rules, extra turns and other rare mechanics, on made-up cards.
-/// (The C'Thun card keeps its Hearthstone id because "wherever it is" effects look it up by id.)
 /// </summary>
 public class RareMechanicsTests
 {
@@ -16,7 +15,7 @@ public class RareMechanicsTests
           "triggers": [ { "on": "minionSummoned", "scope": "friendlyMinion", "where": { "minAttack": 3 }, "effects": [ { "do": "questProgress" } ] } ] },
         { "id": "T_TROPHY", "name": "Trophy", "type": "minion", "cost": 5, "attack": 8, "health": 8, "collectible": false },
 
-        { "id": "OG_280", "name": "Old God", "type": "minion", "cost": 10, "attack": 6, "health": 6,
+        { "id": "T_OLD_GOD", "name": "Old God", "type": "minion", "cost": 10, "attack": 6, "health": 6,
           "battlecry": [ { "do": "splitDamage", "amountFrom": "selfAttack", "among": "enemyCharacters" } ] },
         { "id": "T_CULTIST", "name": "Cultist", "type": "minion", "cost": 2, "attack": 2, "health": 2,
           "battlecry": [ { "do": "buffCthun", "attack": 2, "health": 2 } ] },
@@ -116,7 +115,7 @@ public class RareMechanicsTests
           "battlecry": [ { "do": "script", "name": "lynessa" } ] }
         """;
 
-    private static readonly CardDatabase Cards = TestCards.With(CardsJson);
+    private static readonly CardDatabase Cards = TestCards.With(CardsJson, """ "cthun": ["T_OLD_GOD"] """);
 
     private static CardDefinition Card(string id) => Cards.Get(id);
 
@@ -195,7 +194,7 @@ public class RareMechanicsTests
     public void Cthun_IsBuffedWherever_AndItsBattlecryUsesItsAttack()
     {
         var game = Start();
-        var cthun = game.Give(game.P1(), Card("OG_280"));
+        var cthun = game.Give(game.P1(), Card("T_OLD_GOD"));
         game.Play(Card("T_CULTIST")).AssertOk();
         game.Play(Card("T_CULTIST")).AssertOk();
         Assert.Equal(4, cthun.BuffAttack);
@@ -203,7 +202,7 @@ public class RareMechanicsTests
 
         // A C'Thun that wasn't there yet gets the bonuses too.
         game.P1().Hand.Remove(cthun);
-        var fresh = game.Give(game.P1(), Card("OG_280"));
+        var fresh = game.Give(game.P1(), Card("T_OLD_GOD"));
         Assert.Equal(4, fresh.BuffAttack);
 
         game.P1().SetMana(10);

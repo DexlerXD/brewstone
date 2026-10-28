@@ -72,7 +72,9 @@ public class ConverterTests
         Assert.Contains(senjin, report.Added);
 
         Assert.True(cards.Get("EX1_029").IsImplemented);   // has a deathrattle, and we have behaviour for it
-        Assert.True(cards.Get("CFM_621").IsImplemented);   // a battlecry with behaviour
+        // A battlecry with behaviour, but its tokens (the potion options) aren't in this sample.
+        Assert.False(cards.Get("CFM_621").IsImplemented);
+        Assert.Contains(report.Broken, b => b.Card.Id == "CFM_621" && b.Error.Contains("unknown card 'CFM_621t11'"));
         Assert.False(cards.Get("EX1_560").IsImplemented);  // text we have no behaviour for
         Assert.False(cards.Get("EX1_284").IsImplemented);  // spell damage AND a battlecry: not vanilla
     }

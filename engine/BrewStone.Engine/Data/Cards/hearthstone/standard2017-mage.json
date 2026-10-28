@@ -143,7 +143,7 @@
     { "id": "ICC_838t", "name": "Frozen Champion", "type": "minion",
       "deathrattle": [ { "do": "addRandomToHand", "where": { "type": "minion", "rarity": "legendary" } } ] },
     { "id": "LOOT_535", "name": "Dragoncaller Alanna", "type": "minion",
-      "battlecry": [ { "do": "script", "name": "alanna" } ] },
+      "battlecry": [ { "do": "script", "name": "alanna", "cards": ["LOOT_535t"] } ] },
     { "id": "ICC_833", "name": "Frost Lich Jaina", "type": "hero", "heroPower": "ICC_833h",
       "battlecry": [
         { "do": "summon", "card": "ICC_833t" },

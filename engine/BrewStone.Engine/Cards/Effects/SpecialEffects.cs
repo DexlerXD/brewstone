@@ -29,6 +29,12 @@ public sealed class BuffCthunEffect : EffectSpec
     public bool Taunt { get; init; }
 
     protected override void Run(EffectContext ctx) => ctx.Game.BuffCthun(ctx.Controller, Attack, Health, Taunt);
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        if (!database.HasGroup(CardGroups.Cthun))
+            yield return $"needs the card group '{CardGroups.Cthun}'";
+    }
 }
 
 /// <summary>{"do": "questProgress"} — in a Quest's triggers: one step closer (or "amount" steps).</summary>
