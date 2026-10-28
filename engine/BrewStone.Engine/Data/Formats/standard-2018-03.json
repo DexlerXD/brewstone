@@ -1,0 +1,22 @@
+// Standard at the end of the Kobolds & Catacombs season: the last patch before The Witchwood
+// (patch 10.4, March 2018). Same sets as December 2017, with the 10.2 balance changes
+// (Corridor Creeper, Patches the Pirate, Raza the Chained, Bonemare).
+{
+  "id": "standard-2018-03",
+  "name": "Standard: Kobolds & Catacombs (March 2018)",
+  "patch": "10.4.0.23576",
+  "date": "2018-03-11",
+  "build": "23576",
+  // Basic, Classic, Whispers of the Old Gods, One Night in Karazhan, Mean Streets of Gadgetzan,
+  // Journey to Un'Goro, Knights of the Frozen Throne, Kobolds & Catacombs.
+  "sets": ["CORE", "EXPERT1", "OG", "KARA", "GANGS", "UNGORO", "ICECROWN", "LOOTAPALOOZA"],
+  // Hall of Fame (April 2017), in case the build still lists them under Classic.
+  "banned": [
+    "EX1_284", // Azure Drake
+    "EX1_016", // Sylvanas Windrunner
+    "EX1_298", // Ragnaros the Firelord
+    "EX1_316", // Power Overwhelming
+    "CS2_031", // Ice Lance
+    "EX1_128"  // Conceal
+  ]
+}

@@ -8,7 +8,8 @@ namespace BrewStone.Client.Dev;
 /// Arguments go after "--" when starting Godot:
 ///
 ///   --quickstart            start a match from the saved menu settings right away
-///   --data FILE             card data file (overrides the saved one)
+///   --data FILE             card data file (overrides the saved one and the format's build)
+///   --format ID             format in the menu, or the format to host in (standard-2018-03, none)
 ///   --p1 KEY / --p2 KEY     decks: mage, warlock, warrior or a deck code
 ///   --mode bot|hotseat|bots bots = both players are bots
 ///   --seed N

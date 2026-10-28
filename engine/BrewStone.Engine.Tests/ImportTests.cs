@@ -232,7 +232,7 @@ public class DeckTests
     public void BuiltInFormats_ArePlayedByTheirPatchsRules()
     {
         foreach (var format in GameFormat.BuiltIn)
-            Assert.Equal(new Version(10, 0, 0, 22611), format.Rules.Patch);
+            Assert.Equal(RuleSet.ParsePatch(format.Patch), format.Rules.Patch);
     }
 
     [Theory]

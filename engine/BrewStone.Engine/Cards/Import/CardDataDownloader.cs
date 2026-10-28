@@ -26,7 +26,7 @@ public static class CardDataDownloader
     public static async Task<(ConversionResult Result, string Path)> SaveAsync(
         string localized, string? english, string build, string locale, string outDir)
     {
-        var result = HearthstoneJsonConverter.Convert(localized, english, $"HearthstoneJSON {build} {locale}");
+        var result = HearthstoneJsonConverter.Convert(localized, english, $"HearthstoneJSON {build} {locale}", build);
         Directory.CreateDirectory(outDir);
         var path = Path.Combine(outDir, FileName(build, locale));
         await File.WriteAllTextAsync(path, result.Json);

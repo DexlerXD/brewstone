@@ -29,6 +29,10 @@ public partial class LobbyScreen : Control
     private RichTextLabel _status = null!;
     private Button _ready = null!;
     private Button _leave = null!;
+    private OptionButton _lobbyFormat = null!;
+    private Button _downloadData = null!;
+    private string? _shownFormats;
+    private bool _downloading;
     private Label _error = null!;
 
     private readonly List<string> _notices = new();
@@ -92,7 +96,7 @@ public partial class LobbyScreen : Control
         hostRow.AddChild(Palette.MakeLabel("Порт:", 16));
         _port = new LineEdit { Text = MatchServer.DefaultPort.ToString(), CustomMinimumSize = new Vector2(90, 0) };
         hostRow.AddChild(_port);
-        hostRow.AddChild(Palette.MakeLabel("Формат:", 16));
+        hostRow.AddChild(Palette.MakeLabel("Формат вначале:", 16));
         _format = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         foreach (var format in GameFormat.BuiltIn)
             _format.AddItem(format.Name);
@@ -127,6 +131,18 @@ public partial class LobbyScreen : Control
         joinRow.AddChild(_join);
 
         right.AddChild(Section("Лобби"));
+        var formatRow = Row(right);
+        formatRow.AddChild(Palette.MakeLabel("Формат партии:", 16));
+        _lobbyFormat = new OptionButton
+        {
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TooltipText = "Любой из игроков может выбрать формат из тех, что есть на сервере. Колоды проверяются заново.",
+        };
+        _lobbyFormat.ItemSelected += OnLobbyFormatSelected;
+        formatRow.AddChild(_lobbyFormat);
+        _downloadData = Palette.MakeButton("Скачать данные карт", 16);
+        _downloadData.Pressed += OnDownloadLobbyData;
+        formatRow.AddChild(_downloadData);
         _status = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -237,6 +253,7 @@ public partial class LobbyScreen : Control
         _ready.Disabled = MySeat is not { HeroClass: not null, DeckProblems.Count: 0 };
         _ready.Text = MySeat?.Ready == true ? "Не готов" : "Готов";
         _leave.Disabled = !connected;
+        UpdateLobbyFormats();
 
         var text = new System.Text.StringBuilder();
         if (_connecting)
@@ -248,7 +265,14 @@ public partial class LobbyScreen : Control
             if (client.Lobby is { } lobby)
             {
                 var options = (lobby.Cheats ? ", читы включены" : "") + (lobby.ShowDecks ? ", колоды открыты" : ", колоды скрыты");
-                text.Append($"[color=#b5a98f]Формат: {Texts.Escape(lobby.FormatName)}{options}[/color]\n\n");
+                text.Append($"[color=#b5a98f]Формат: {Texts.Escape(lobby.FormatName)}{options}[/color]\n");
+                if (LobbyBuild(lobby) is { } build && !CardDataStore.Has(build))
+                {
+                    text.Append($"[color=#ff7b6b]У вас нет данных карт билда {build} этого формата: без них карты в руке и на столе "
+                                + "будут без текста и статов. Нажмите «Скачать данные карт».[/color]\n");
+                }
+
+                text.Append('\n');
                 for (var i = 0; i < lobby.Seats.Count; i++)
                 {
                     var seat = lobby.Seats[i];
@@ -297,21 +321,42 @@ public partial class LobbyScreen : Control
             return;
         }
 
-        var dataPath = DevDriver.Get("data") ?? Settings.DataPath;
-        if (dataPath is null)
+        // Every format whose card data is on this computer; players choose among them in the lobby.
+        var initial = HostFormat;
+        var formats = new List<ServerFormat>();
+        foreach (var format in GameFormat.BuiltIn.Cast<GameFormat?>().Append(null))
         {
-            _error.Text = "Чтобы создать игру, нужны данные карт: выберите или скачайте их в главном меню.";
+            CardDatabase? cards;
+            try
+            {
+                cards = format == initial && DevDriver.Get("data") is { } devData
+                    ? CardDataStore.Load(devData, format).Cards
+                    : CardDataStore.TryLoad(format, out _);
+            }
+            catch (Exception e)
+            {
+                GD.Print($"Format {format?.Id ?? ServerFormat.NoFormatId} left out: {e.Message}");
+                cards = null;
+            }
+
+            if (cards is not null)
+                formats.Add(new ServerFormat(format, cards));
+        }
+
+        if (formats.All(f => f.Format != initial))
+        {
+            _error.Text = $"Чтобы создать игру в формате «{initial?.Name ?? "Без проверки колод"}», нужны данные карт билда "
+                          + $"{CardDataStore.BuildOf(initial)}: скачайте их в главном меню (выберите этот формат и нажмите «Скачать»).";
             return;
         }
 
         MatchServer server;
         try
         {
-            var cards = CardDataStore.Load(dataPath).Cards;
             server = new MatchServer(new MatchServerOptions
             {
-                Cards = cards,
-                Format = _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null,
+                Formats = formats,
+                InitialFormat = initial?.Id ?? ServerFormat.NoFormatId,
                 AllowCheats = _cheats.ButtonPressed,
                 ShowDecks = _showDecks.ButtonPressed,
                 Port = port,
@@ -385,25 +430,125 @@ public partial class LobbyScreen : Control
         UpdateControls();
     }
 
-    /// <summary>The local card data (for checking deck codes and showing cards), or null.</summary>
-    private static CardDatabase? LoadCards()
+    /// <summary>The format chosen for hosting (null: no deck checks).</summary>
+    private GameFormat? HostFormat =>
+        _format.Selected >= 0 && _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
+
+    /// <summary>The build of the lobby's format, as the server says.</summary>
+    private static string? LobbyBuild(LobbyState lobby) =>
+        lobby.Formats?.FirstOrDefault(f => f.Id == lobby.FormatId)?.Build;
+
+    /// <summary>
+    /// The local cards of a format the server named (for checking deck codes and showing cards), or null.
+    /// A format this client doesn't know is shown with the data of its build and today's behaviour.
+    /// </summary>
+    private static CardDatabase? LoadCards(string? formatId, string? build)
     {
-        if ((DevDriver.Get("data") ?? Settings.DataPath) is not { } dataPath)
-            return null;
+        var format = GameFormat.BuiltIn.FirstOrDefault(f => f.Id == formatId);
+        if (DevDriver.Get("data") is { } devData)
+        {
+            try
+            {
+                return CardDataStore.Load(devData, format).Cards;
+            }
+            catch (Exception e)
+            {
+                GD.Print($"Local card data not loaded: {e.Message}");
+            }
+        }
+
+        if (format is null && build is not null && formatId != ServerFormat.NoFormatId)
+        {
+            if (!CardDataStore.Has(build))
+                return null;
+            try
+            {
+                return CardDataStore.Load(CardDataStore.PathFor(build), null).Cards;
+            }
+            catch (Exception e)
+            {
+                GD.Print($"Local card data not loaded: {e.Message}");
+                return null;
+            }
+        }
+
+        var cards = CardDataStore.TryLoad(format, out var error);
+        if (cards is null)
+            GD.Print($"Local card data not loaded: {error}");
+        return cards;
+    }
+
+    /// <summary>The local cards of the lobby's format, or of the format chosen for hosting before connecting.</summary>
+    private CardDatabase? LoadCards() =>
+        Net?.Client.Lobby is { } lobby
+            ? LoadCards(lobby.FormatId, LobbyBuild(lobby))
+            : LoadCards(HostFormat?.Id ?? ServerFormat.NoFormatId, CardDataStore.BuildOf(HostFormat));
+
+    /// <summary>Fills the lobby's format list from the server and shows its choice.</summary>
+    private void UpdateLobbyFormats()
+    {
+        var lobby = Net?.Client.Lobby;
+        var formats = lobby?.Formats ?? Array.Empty<FormatInfo>();
+        var key = string.Join("|", formats.Select(f => f.Id)) + "#" + lobby?.FormatId;
+        if (key != _shownFormats)
+        {
+            var formatChanged = _shownFormats?.Split('#').Last() != lobby?.FormatId;
+            _shownFormats = key;
+            _lobbyFormat.Clear();
+            foreach (var format in formats)
+                _lobbyFormat.AddItem(format.Name);
+            var index = formats.ToList().FindIndex(f => f.Id == lobby?.FormatId);
+            if (index >= 0)
+                _lobbyFormat.Select(index);
+
+            // Another format: deck codes and card names come from other card data.
+            if (formatChanged)
+            {
+                _cardsForNames = null;
+                _deck.Revalidate();
+            }
+        }
+
+        _lobbyFormat.Disabled = lobby is null || lobby.InMatch || formats.Count < 2;
+        var build = lobby is null ? null : LobbyBuild(lobby);
+        _downloadData.Visible = build is not null && !CardDataStore.Has(build);
+        _downloadData.Disabled = _downloading;
+    }
+
+    private void OnLobbyFormatSelected(long index)
+    {
+        if (Net?.Client is { Lobby.Formats: { } formats } client && index >= 0 && index < formats.Count)
+            client.ChooseFormat(formats[(int)index].Id);
+    }
+
+    private async void OnDownloadLobbyData()
+    {
+        if (Net?.Client.Lobby is not { } lobby || LobbyBuild(lobby) is not { } build)
+            return;
+
+        _downloading = true;
+        _error.Text = $"Скачиваю данные карт билда {build} с HearthstoneJSON…";
         try
         {
-            return CardDataStore.Load(dataPath).Cards;
+            var (result, _) = await CardDataStore.DownloadAsync(build);
+            _error.Text = $"Готово: {result.Converted} карт билда {build}.";
+            _cardsForNames = null;
+            _deck.Revalidate();
         }
         catch (Exception e)
         {
-            GD.Print($"Local card data not loaded: {e.Message}");
-            return null;
+            _error.Text = $"Не удалось скачать данные карт: {e.Message}";
+        }
+        finally
+        {
+            _downloading = false;
         }
     }
 
     private void StartMatch(NetworkMatch net)
     {
-        var cards = LoadCards();
+        var match = net.Client.Match!;
+        var cards = LoadCards(match.FormatId, match.Build);
 
         MatchConfig.Current = new MatchConfig
         {
@@ -509,6 +654,8 @@ public partial class LobbyScreen : Control
             _address.Text = address;
         if (DevDriver.Get("port") is { } port)
             _port.Text = port;
+        if (DevDriver.Get("format") is { } formatId)
+            _format.Select(MainMenu.FormatIndex(formatId));
         if (DevDriver.Has("cheats"))
             _cheats.ButtonPressed = true;
         if (DevDriver.Has("open-decks"))

@@ -148,6 +148,15 @@ public partial class DeckEditor : Control
         _format.ItemSelected += _ =>
         {
             Settings.Update(c => c.SetValue("decks", "format", _format.Selected));
+            // Each format has the cards of its own build and patch.
+            if (_cards is null)
+            {
+                LoadData(); // the first format with data: open the decks now
+                return;
+            }
+
+            if (!ReloadCards())
+                return;
             RefreshPool();
             RefreshDeck();
         };
@@ -325,29 +334,44 @@ public partial class DeckEditor : Control
     {
         _format.Select(Math.Clamp(Settings.Load().GetValue("decks", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
 
-        var path = Settings.DataPath;
-        if (path is null)
+        _cards = CardDataStore.TryLoad(Format, out var error);
+        if (_cards is null)
         {
-            _status.Text = "Нет данных карт. Выберите или скачайте их в главном меню.";
+            _status.Text = error ?? "Нет данных карт. Выберите или скачайте их в главном меню.";
             return;
         }
 
-        try
-        {
-            _cards = CardDataStore.Load(path).Cards;
-        }
-        catch (Exception e)
-        {
-            _status.Text = $"Не удалось загрузить данные карт: {e.Message}";
-            return;
-        }
-
+        _status.Text = "";
         _saved = DeckStore.Load();
         RefreshDeckList();
         if (_saved.Count > 0)
             OpenSaved(0);
         else
             NewDeck(CardClass.Mage);
+    }
+
+    /// <summary>
+    /// Loads the cards of the chosen format; the deck being edited keeps its cards, now as printed
+    /// in that format's build. False (with the reason shown) if its data isn't there.
+    /// </summary>
+    private bool ReloadCards()
+    {
+        if (CardDataStore.TryLoad(Format, out var error) is not { } cards)
+        {
+            _status.Text = error ?? "";
+            return false;
+        }
+
+        _cards = cards;
+        if (_hero is not null && cards.TryGet(_hero.Id, out var hero))
+            _hero = hero;
+        for (var i = 0; i < _deck.Count; i++)
+        {
+            if (cards.TryGet(_deck[i].Id, out var card))
+                _deck[i] = card;
+        }
+
+        return true;
     }
 
     private void RefreshDeckList()

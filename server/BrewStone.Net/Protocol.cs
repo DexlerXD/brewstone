@@ -10,6 +10,7 @@ namespace BrewStone.Net;
 ///
 /// A match: the client sends <see cref="Hello"/>, gets <see cref="Welcome"/> and a seat,
 /// picks a deck (<see cref="ChooseDeck"/>) and says it's ready (<see cref="SetReady"/>).
+/// A server may offer several formats; either player picks one in the lobby (<see cref="ChooseFormat"/>).
 /// When both seats are ready the server starts the game (<see cref="MatchStarted"/>) and from
 /// then on relays commands one way (<see cref="SendCommand"/>) and updates the other
 /// (<see cref="MatchUpdate"/>), each update cut down to what that player may see.
@@ -17,7 +18,7 @@ namespace BrewStone.Net;
 public abstract record NetMessage
 {
     /// <summary>Bumped whenever messages change in a way older builds can't read.</summary>
-    public const int ProtocolVersion = 2;
+    public const int ProtocolVersion = 3;
 }
 
 // Client → server
@@ -28,6 +29,9 @@ public sealed record Hello(string Name, int Protocol, string? Token = null) : Ne
 public sealed record ChooseDeck(DeckSource Deck) : NetMessage;
 
 public sealed record SetReady(bool Ready) : NetMessage;
+
+/// <summary>Play the next game in another of the server's formats (<see cref="LobbyState.Formats"/>). Only between games.</summary>
+public sealed record ChooseFormat(string FormatId) : NetMessage;
 
 /// <summary>A game command. The server fills in <see cref="Command.Player"/> itself.</summary>
 public sealed record SendCommand(Command Command) : NetMessage;
@@ -47,8 +51,23 @@ public sealed record Aim(AimInfo? Info, int? HeldCard = null) : NetMessage;
 public sealed record Welcome(int Seat, string Name, string Token, string ServerName) : NetMessage;
 
 /// <summary>Who is in the lobby and how the match is set up.</summary>
+/// <param name="FormatName">The chosen format's name.</param>
 /// <param name="ShowDecks">Players see each other's decks in the lobby (a host option; off by default).</param>
-public sealed record LobbyState(IReadOnlyList<SeatInfo> Seats, string FormatName, bool Cheats, bool InMatch, bool ShowDecks = false) : NetMessage;
+/// <param name="FormatId">The chosen format (<see cref="FormatInfo.Id"/>).</param>
+/// <param name="Formats">Every format the server offers.</param>
+public sealed record LobbyState(
+    IReadOnlyList<SeatInfo> Seats,
+    string FormatName,
+    bool Cheats,
+    bool InMatch,
+    bool ShowDecks = false,
+    string? FormatId = null,
+    IReadOnlyList<FormatInfo>? Formats = null) : NetMessage;
+
+/// <summary>A format the server offers.</summary>
+/// <param name="Id">A built-in format's id, or "none" for games without deck checks.</param>
+/// <param name="Build">The game build its card data is from: a client shows cards from the same build.</param>
+public sealed record FormatInfo(string Id, string Name, string? Build);
 
 /// <param name="Name">Null for an empty seat.</param>
 /// <param name="Deck">The chosen deck, if any.</param>
@@ -69,7 +88,9 @@ public sealed record SeatInfo(
 /// <param name="Match">Counts games on this server; a new number means a new game (rematch).</param>
 /// <param name="You">Your player index in this game (0 goes first).</param>
 /// <param name="Names">Player names by player index.</param>
-public sealed record MatchStarted(int Match, int You, IReadOnlyList<string> Names, bool Cheats) : NetMessage;
+/// <param name="FormatId">The format the game is played in (<see cref="FormatInfo.Id"/>).</param>
+/// <param name="Build">The build of the game's card data, for the client to show the same cards.</param>
+public sealed record MatchStarted(int Match, int You, IReadOnlyList<string> Names, bool Cheats, string? FormatId = null, string? Build = null) : NetMessage;
 
 /// <summary>
 /// A session update for this player only. <see cref="CardNames"/> names the cards the events

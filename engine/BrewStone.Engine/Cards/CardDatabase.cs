@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using BrewStone.Engine.Cards.Loading;
@@ -54,7 +55,8 @@ public sealed record BrokenCard(CardDefinition Card, string Error);
 /// </summary>
 public sealed class CardDatabase
 {
-    private static readonly Lazy<CardDatabase> BuiltIn = new(LoadBuiltIn);
+    private static readonly Lazy<(string Name, string Json)[]> BuiltInSources = new(ReadBuiltInSources);
+    private static readonly ConcurrentDictionary<Version, Lazy<CardDatabase>> BuiltInByPatch = new();
 
     /// <summary>Keywords a data file is authoritative for. Freeze is not one of them:
     /// HearthstoneJSON also tags spells and battlecries that freeze.</summary>
@@ -67,16 +69,35 @@ public sealed class CardDatabase
     private readonly Dictionary<int, CardDefinition> _byDbfId;
     private readonly Dictionary<string, IReadOnlyList<string>> _groups;
 
-    /// <summary>All built-in cards.</summary>
-    public static CardDatabase Default => BuiltIn.Value;
+    /// <summary>All built-in cards, as they work in the earliest patch the engine models (<see cref="RuleSet.Earliest"/>).</summary>
+    public static CardDatabase Default => ForPatch(RuleSet.Earliest);
 
-    public static CardDatabase Empty { get; } = new(new Dictionary<string, CardDefinition>(), new Dictionary<string, IReadOnlyList<string>>());
+    /// <summary>No cards, for a patch: cards added to it get their "versions" up to that patch.</summary>
+    public static CardDatabase EmptyAt(Version patch) =>
+        new(new Dictionary<string, CardDefinition>(), new Dictionary<string, IReadOnlyList<string>>(), patch);
 
-    private CardDatabase(Dictionary<string, CardDefinition> cards, Dictionary<string, IReadOnlyList<string>> groups, bool hasCardData = false)
+    /// <summary>No cards and no patch: cards added to it keep their base version.</summary>
+    public static CardDatabase Empty { get; } = new(new Dictionary<string, CardDefinition>(), new Dictionary<string, IReadOnlyList<string>>(), patch: null);
+
+    /// <summary>
+    /// All built-in cards as they work in the given patch: every card's "versions" up to that
+    /// patch are applied (a nerf that changed what a card does). Cards and data added later
+    /// (<see cref="With"/>, <see cref="WithCardData"/>) are for the same patch.
+    /// </summary>
+    public static CardDatabase ForPatch(Version patch) =>
+        BuiltInByPatch.GetOrAdd(patch, p => new Lazy<CardDatabase>(() => LoadBuiltIn(p))).Value;
+
+    /// <summary>The built-in cards for a format's patch, see <see cref="ForPatch"/>.</summary>
+    public static CardDatabase ForFormat(Decks.GameFormat format) => ForPatch(RuleSet.ParsePatch(format.Patch));
+
+    private CardDatabase(Dictionary<string, CardDefinition> cards, Dictionary<string, IReadOnlyList<string>> groups, Version? patch,
+        bool hasCardData = false, string? dataBuild = null)
     {
         _cards = cards;
         _groups = groups;
+        Patch = patch;
         HasCardData = hasCardData;
+        DataBuild = dataBuild;
         _byDbfId = new Dictionary<int, CardDefinition>();
         foreach (var card in cards.Values)
         {
@@ -89,6 +110,15 @@ public sealed class CardDatabase
 
     /// <summary>Whether card data (e.g. a HearthstoneJSON import) has been applied.</summary>
     public bool HasCardData { get; }
+
+    /// <summary>
+    /// The patch the cards' behaviour is for (<see cref="ForPatch"/>); null for databases built
+    /// from <see cref="Empty"/>, which use every card's base version.
+    /// </summary>
+    public Version? Patch { get; }
+
+    /// <summary>The game build the applied card data is from ("22611"), if the data file says.</summary>
+    public string? DataBuild { get; }
 
     public int Count => _cards.Count;
 
@@ -120,7 +150,7 @@ public sealed class CardDatabase
     public CardDatabase With(params (string Name, string Json)[] sources)
     {
         var errors = new List<string>();
-        var loader = new CardLoader(errors);
+        var loader = new CardLoader(errors, Patch);
         var cards = new Dictionary<string, CardDefinition>(_cards);
         var added = new List<CardDefinition>();
 
@@ -145,7 +175,7 @@ public sealed class CardDatabase
                 errors.Add($"duplicate group '{group}'");
         }
 
-        return Build(cards, groups, added, errors, HasCardData);
+        return Build(cards, groups, added, errors, Patch, HasCardData, DataBuild);
     }
 
     /// <summary>Adds every *.json file in a directory (recursively), in path order.</summary>
@@ -160,7 +190,7 @@ public sealed class CardDatabase
     public (CardDatabase Database, CardDataReport Report) WithCardData(params (string Name, string Json)[] sources)
     {
         var errors = new List<string>();
-        var loader = new CardLoader(errors);
+        var loader = new CardLoader(errors, Patch);
         var cards = new Dictionary<string, CardDefinition>(_cards);
         var added = new List<CardDefinition>();
         var updated = new List<CardDefinition>();
@@ -229,7 +259,16 @@ public sealed class CardDatabase
         // Behaviour-only cards that got their data are checked again, now strictly:
         // the tokens they summon must exist in the data too. A wrong id in built-in behaviour
         // only disables that card; anything else wrong in the data fails the import.
-        var checking = new CardDatabase(cards, _groups, hasCardData: true);
+        string? dataBuild = null;
+        if (loader.DataBuilds.Count > 1)
+            errors.Add($"the data files are from different game builds: {string.Join(", ", loader.DataBuilds.Order(StringComparer.Ordinal))}");
+        else if (loader.DataBuilds.Count == 1)
+            dataBuild = loader.DataBuilds.Single();
+        if (dataBuild is not null && DataBuild is not null && dataBuild != DataBuild)
+            errors.Add($"card data from build {DataBuild} is already applied; can't add data from build {dataBuild}");
+        dataBuild ??= DataBuild;
+
+        var checking = new CardDatabase(cards, _groups, Patch, hasCardData: true, dataBuild);
         var broken = new List<BrokenCard>();
         foreach (var card in updated.Where(c => c.IsBehaviourOnly).ToList())
         {
@@ -243,7 +282,7 @@ public sealed class CardDatabase
             broken.Add(new BrokenCard(disabled, string.Join("; ", cardErrors)));
         }
 
-        var database = Build(cards, _groups, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, hasCardData: true);
+        var database = Build(cards, _groups, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, Patch, hasCardData: true, dataBuild);
         var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
         return (database, new CardDataReport(added, updated, differences, withoutData) { Broken = broken });
     }
@@ -273,9 +312,9 @@ public sealed class CardDatabase
     }
 
     private static CardDatabase Build(Dictionary<string, CardDefinition> cards, Dictionary<string, IReadOnlyList<string>> groups,
-        IEnumerable<CardDefinition> toCheck, List<string> errors, bool hasCardData)
+        IEnumerable<CardDefinition> toCheck, List<string> errors, Version? patch, bool hasCardData, string? dataBuild)
     {
-        var result = new CardDatabase(cards, groups, hasCardData);
+        var result = new CardDatabase(cards, groups, patch, hasCardData, dataBuild);
         foreach (var card in toCheck)
             errors.AddRange(result.Check(card).Select(e => $"{card.Id} ({card.Name}): {e}"));
 
@@ -333,17 +372,17 @@ public sealed class CardDatabase
             .Select(file => (Path.GetRelativePath(path, file), File.ReadAllText(file)))
             .ToArray();
 
-    private static CardDatabase LoadBuiltIn()
+    private static CardDatabase LoadBuiltIn(Version patch) => EmptyAt(patch).With(BuiltInSources.Value);
+
+    private static (string Name, string Json)[] ReadBuiltInSources()
     {
         var assembly = typeof(CardDatabase).Assembly;
-        var sources = assembly
+        return assembly
             .GetManifestResourceNames()
             .Where(name => name.Contains(".Data.Cards.") && name.EndsWith(".json", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .Select(name => (ShortName(name), ReadResource(assembly, name)))
             .ToArray();
-
-        return Empty.With(sources);
     }
 
     // "BrewStone.Engine.Data.Cards.basic.json" -> "basic.json"

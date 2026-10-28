@@ -119,6 +119,9 @@ public sealed class MatchClient : IDisposable
 
     public void SetReady(bool ready) => _connection.Send(new SetReady(ready));
 
+    /// <summary>Asks the server to play the next game in another of its formats (<see cref="LobbyState.Formats"/>).</summary>
+    public void ChooseFormat(string formatId) => _connection.Send(new ChooseFormat(formatId));
+
     public void Send(Command command) => _connection.Send(new SendCommand(command));
 
     public void AskRematch() => _connection.Send(new AskRematch());

@@ -44,8 +44,12 @@ dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU
 
 ```bash
 dotnet run --project tools/BotFuzz -- cards-cache/hsjson-22611-ruRU.json 100
+dotnet run --project tools/BotFuzz -- cards-cache/hsjson-23576-ruRU.json 100 --format standard-2018-03
 dotnet run --project tools/BotFuzz -- <данные> 100 --format standard-2017-12 --focus ids.txt
 ```
+
+Данные должны быть из билда формата (без `--format` — формата по умолчанию), иначе BotFuzz
+сразу скажет, какой билд нужен.
 
 `--focus` — файл с id карт (по одному в строке): колоды собираются в основном из них,
 в конце выводятся те, что так и не были разыграны. Код возврата не 0, если что-то пошло не так.

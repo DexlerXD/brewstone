@@ -190,7 +190,10 @@
       "triggers": [ { "on": "healed", "scope": "any", "effects": [ { "do": "buffCthun", "attack": 1, "health": 1 } ] } ] },
     { "id": "EX1_335", "name": "Lightspawn", "type": "minion", "attackEqualsHealth": true },
     { "id": "CFM_020", "name": "Raza the Chained", "type": "minion",
-      "battlecry": [ { "do": "setHeroPowerCost", "cost": 0, "if": "noDuplicatesInDeck" } ] },
+      "battlecry": [ { "do": "setHeroPowerCost", "cost": 0, "if": "noDuplicatesInDeck" } ],
+      // Nerfed in 10.2: the Hero Power costs (1).
+      "versions": [ { "patch": "10.2.0.23180",
+                      "battlecry": [ { "do": "setHeroPowerCost", "cost": 1, "if": "noDuplicatesInDeck" } ] } ] },
     { "id": "OG_096", "name": "Twilight Darkmender", "type": "minion",
       "battlecry": [ { "do": "heal", "amount": 10, "to": "friendlyHero", "if": { "cthun": { "minAttack": 10 } } } ] },
     { "id": "ICC_849", "name": "Embrace Darkness", "type": "spell", "target": "enemyMinion",
