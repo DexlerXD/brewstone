@@ -324,9 +324,6 @@ public sealed partial class Game
         Raise(new DecksSwapped());
     }
 
-    /// <summary>Resolves what's pending and removes the dead, in the middle of an effect (between Yogg-Saron's spells).</summary>
-    internal void SettleNow() => Settle();
-
     #endregion
 
     #region Turns

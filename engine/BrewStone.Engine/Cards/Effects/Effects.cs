@@ -63,7 +63,10 @@ public sealed class SplitDamageEffect : EffectSpec
             if (candidates.Count == 0)
                 return;
 
-            ctx.Game.DealDamage(ctx.Source, ctx.Game.Rng.Pick(candidates), damage, ctx.DamageKeywords);
+            // Each missile resolves before the next one is aimed (Mad Bomber hitting a Dragon Egg
+            // can hit the Whelp with a later bomb).
+            var target = ctx.Game.Rng.Pick(candidates);
+            ctx.Game.Step(() => ctx.Game.DealDamage(ctx.Source, target, damage, ctx.DamageKeywords));
         }
     }
 

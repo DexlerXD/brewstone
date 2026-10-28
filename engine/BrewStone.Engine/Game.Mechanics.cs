@@ -680,8 +680,11 @@ public sealed partial class Game
         Raise(new AttackDeclared(attacker.Id, defender.Id));
         var damageToDefender = attacker.Attack;
         var damageToAttacker = defender is Hero ? 0 : defender.Attack;
-        DealDamage(attacker, defender, damageToDefender);
-        DealDamage(defender, attacker, damageToAttacker);
+        Step(() =>
+        {
+            DealDamage(attacker, defender, damageToDefender);
+            DealDamage(defender, attacker, damageToAttacker);
+        }, keepOrder: true);
     }
 
     public void DestroySecrets(Player player)
