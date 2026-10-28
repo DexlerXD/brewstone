@@ -1,3 +1,4 @@
+using BrewStone.Engine.Decks;
 using BrewStone.Engine.Cards.Import;
 
 namespace BrewStone.Cli;
@@ -10,7 +11,8 @@ internal static class ImportCommand
 {
     public static async Task<int> Run(Options options)
     {
-        var build = options.Get("build", "22611");
+        // Default: the build of the default format.
+        var build = options.Get("build", GameFormat.Default.Build ?? throw new InvalidOperationException("The default format has no build."));
         var locale = options.Get("lang", "enUS");
         var outDir = options.Get("out", "cards-cache");
 

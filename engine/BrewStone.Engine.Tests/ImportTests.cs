@@ -223,6 +223,46 @@ public class DeckTests
         Assert.Contains("LOOTAPALOOZA", standard.Sets);
         Assert.Contains("EX1_284", standard.Banned);
         Assert.Contains(GameFormat.BuiltIn, f => f.Id == "wild-2017-12");
+        Assert.Equal(standard, GameFormat.Default);
+    }
+
+    [Fact]
+    public void BuiltInFormats_ArePlayedByTheirPatchsRules()
+    {
+        foreach (var format in GameFormat.BuiltIn)
+            Assert.Equal(new Version(10, 0, 0, 22611), format.Rules.Patch);
+    }
+
+    [Theory]
+    [InlineData("9.2.0.21517", "9.2: \"after\" triggers")]
+    [InlineData("11.2.0.24769", "11.2: \"whenever\" and \"after you cast\"")]
+    [InlineData("22.0", "22.0: enchantment priority")]
+    public void FormatsOfOtherPatches_NameTheRuleChangesNotModelled(string patch, string missing)
+    {
+        var format = GameFormat.Parse($$"""{ "id": "x", "name": "X", "patch": "{{patch}}" }""");
+
+        var error = Assert.Throws<NotSupportedException>(() => format.Rules);
+        Assert.Contains(missing, error.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "id": "x", "name": "X" }""", "required properties, including the following: Patch")]
+    [InlineData("""{ "id": "x", "name": "X", "patch": "ten" }""", "not a patch version")]
+    [InlineData("""{ "id": "x", "name": "X", "patch": "10.0.0.22611", "build": "20457" }""", "doesn't match patch")]
+    public void BrokenFormat_GivesAClearError(string json, string expected)
+    {
+        var error = Assert.Throws<FormatException>(() => GameFormat.Parse(json));
+        Assert.Contains(expected, error.Message);
+    }
+
+    [Fact]
+    public void GameRules_ComeFromTheFormat()
+    {
+        var game = TestGame.Start(format: GameFormat.Get("standard-2017-12"));
+
+        Assert.Equal(new Version(10, 0, 0, 22611), game.Rules.Patch);
+        Assert.True(game.Rules.AfterSpellTriggersOnCounteredSpell);
+        Assert.True(game.Rules.YoggStopsWhenGone);
     }
 
     [Fact]

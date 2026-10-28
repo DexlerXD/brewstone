@@ -377,7 +377,9 @@ internal static partial class BuiltInScripts
         var count = ctx.Controller.SpellsCastThisGame;
         for (var i = 0; i < count && spells.Count > 0 && game.Phase == GamePhase.Playing; i++)
         {
-            if (ctx.Source is Minion yogg && (yogg.IsMortallyWounded || !OnBoard(yogg)))
+            // V2: Yogg stops once it's destroyed, silenced, transformed or returned to hand.
+            if (game.Rules.YoggStopsWhenGone && ctx.Source is Minion yogg
+                && (yogg.IsMortallyWounded || yogg.IsSilenced || !OnBoard(yogg)))
                 break;
 
             game.CastSpellRandomly(ctx.Controller, game.Rng.Pick(spells));

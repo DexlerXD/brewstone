@@ -7,7 +7,7 @@ using BrewStone.Net;
 //   dotnet run --project server/BrewStone.Server            (or the published ./BrewStone.Server)
 // Card data: --data FILE or DIR. Without it the server looks for cards-cache/hsjson-<build>-<lang>.json
 // next to itself and in the current folder, and downloads it from HearthstoneJSON if it's not there
-// (--build 22611, --lang ruRU; --no-download to forbid that).
+// (--build, default: the default format's build; --lang ruRU; --no-download to forbid that).
 // Options: --port N (7777), --format ID (standard-2017-12; "none" turns deck checks off),
 //          --cheats (debug panel for both players), --show-decks (players see each other's decks
 //          in the lobby), --name TEXT.
@@ -15,7 +15,7 @@ using BrewStone.Net;
 var options = ParseOptions(args);
 if (!options.TryGetValue("data", out var data))
 {
-    var build = options.GetValueOrDefault("build", "22611");
+    var build = options.GetValueOrDefault("build", GameFormat.Default.Build ?? "");
     var lang = options.GetValueOrDefault("lang", "ruRU");
     var fileName = CardDataDownloader.FileName(build, lang);
     var candidates = new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }
