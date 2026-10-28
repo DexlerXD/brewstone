@@ -174,7 +174,7 @@ public sealed partial class Game
     /// <summary>Gives a minion an extra Deathrattle (Living Spores; <paramref name="from"/>: whose it was, Seeping Oozeling).</summary>
     public void GiveDeathrattle(Minion minion, IReadOnlyList<EffectSpec> deathrattle, CardDefinition? from = null)
     {
-        minion.ExtraDeathrattles.Add(deathrattle);
+        minion.ExtraDeathrattles.Add((deathrattle, NextOrder()));
         Enchant(minion.Enchantments, deathrattle: from, givesDeathrattle: true);
     }
 
@@ -275,6 +275,7 @@ public sealed partial class Game
     public void ReplaceHeroPower(Player player, CardDefinition heroPower)
     {
         player.HeroPower = heroPower;
+        player.HeroPowerOrder = NextOrder();
         player.HeroPowerUsedThisTurn = false;
         Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
     }
@@ -438,12 +439,14 @@ public sealed partial class Game
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
-        var minion = Register(new Minion(card.Id, player, card.Definition, _nextPlayOrder++));
+        var minion = Register(new Minion(card.Id, player, card.Definition, NextOrder()));
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
         minion.Keywords |= card.ExtraKeywords;
         minion.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
-        minion.ExtraDeathrattles.AddRange(card.ExtraDeathrattles);
+        // Deathrattles the card got in hand enter play with it, after it.
+        foreach (var deathrattle in card.ExtraDeathrattles)
+            minion.ExtraDeathrattles.Add((deathrattle, NextOrder()));
         minion.IsDormant = card.Definition.StartsDormant;
         if (player.MinionsAreFiveFive)
         {
@@ -473,7 +476,7 @@ public sealed partial class Game
         var player = minion.Controller;
         var position = player.Board.IndexOf(minion);
         var card = Register(new Card(NextId(), into, player));
-        var replacement = Register(new Minion(card.Id, player, into, _nextPlayOrder++));
+        var replacement = Register(new Minion(card.Id, player, into, NextOrder()));
         replacement.IsSummoningSick = minion.IsSummoningSick;
 
         player.Board[position] = replacement;
@@ -579,6 +582,7 @@ public sealed partial class Game
         if (!player.Deck.Remove(secret))
             return;
 
+        secret.Order = NextOrder();
         player.Secrets.Add(secret);
         player.SecretsPlayedThisGame++;
         Raise(new SecretPlayed(player.Index, secret.Id));
@@ -591,6 +595,7 @@ public sealed partial class Game
             return;
 
         var card = Register(new Card(NextId(), definition, player));
+        card.Order = NextOrder();
         player.Secrets.Add(card);
         Raise(new SecretPlayed(player.Index, card.Id));
     }
@@ -795,6 +800,7 @@ public sealed partial class Game
     {
         var hero = player.Hero;
         hero.Definition = heroCard;
+        hero.Order = NextOrder();
         if (setHealth)
         {
             hero.BaseMaxHealth = heroCard.Health;
@@ -805,6 +811,7 @@ public sealed partial class Game
         if (heroCard.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
         {
             player.HeroPower = heroPower;
+            player.HeroPowerOrder = NextOrder();
             player.HeroPowerUsedThisTurn = false;
         }
 
@@ -970,6 +977,7 @@ public sealed partial class Game
 
         // Like minions, the weapon keeps the card's id.
         var weapon = Register(new Weapon(card.Id, player, card.Definition));
+        weapon.Order = NextOrder();
         weapon.Attack += card.BuffAttack;
         weapon.Durability += card.BuffHealth;
         weapon.ExtraKeywords = card.ExtraKeywords;

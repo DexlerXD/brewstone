@@ -111,7 +111,7 @@ public sealed class Player
     public HashSet<PlayerFlag> TemporaryFlags { get; } = new();
 
     /// <summary>"This turn, whenever..." triggers (Stampede); they belong to the hero and end with the turn.</summary>
-    public List<TriggerSpec> TurnTriggers { get; } = new();
+    public List<(TriggerSpec Trigger, long Order)> TurnTriggers { get; } = new();
 
     /// <summary>Turns this player takes again right after the current one (Time Warp).</summary>
     public int ExtraTurns { get; internal set; }
@@ -146,6 +146,9 @@ public sealed class Player
 
     /// <summary>Bonus damage for spells, from minions with Spell Damage.</summary>
     public int SpellDamage => Board.Sum(m => m.SpellDamage);
+
+    /// <summary>The Hero Power's place in the order of play (for its triggers); new when it's replaced.</summary>
+    public long HeroPowerOrder { get; internal set; }
 
     internal Player(int index, string name, CardDefinition heroPower)
     {

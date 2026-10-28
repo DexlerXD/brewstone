@@ -70,6 +70,7 @@ public sealed partial class Game
     /// <summary>Puts a Quest into play (one at a time).</summary>
     private void StartQuest(Player player, Card quest)
     {
+        quest.Order = NextOrder();
         player.Quest = quest;
         quest.Progress = 0;
         Raise(new QuestStarted(player.Index, quest.Id, quest.Definition.Id, quest.Definition.Quest!.Goal));
@@ -229,6 +230,7 @@ public sealed partial class Game
         {
             if (player.Secrets.Count < Player.MaxSecrets && player.Secrets.All(s => s.Definition.Id != spell.Id))
             {
+                card.Order = NextOrder();
                 player.Secrets.Add(card);
                 player.SecretsPlayedThisGame++;
                 Raise(new SecretPlayed(player.Index, card.Id));

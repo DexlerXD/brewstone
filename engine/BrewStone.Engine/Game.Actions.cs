@@ -126,6 +126,7 @@ public sealed partial class Game
 
                 if (definition.HasKeyword(Keyword.Secret))
                 {
+                    card.Order = NextOrder();
                     player.Secrets.Add(card);
                     player.SecretsPlayedThisGame++;
                     Raise(new SecretPlayed(player.Index, card.Id));

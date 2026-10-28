@@ -33,7 +33,7 @@ public sealed partial class Game
             }
         }
 
-        foreach (var minion in AllMinions.Where(m => !m.IsSilenced).OrderBy(m => m.PlayOrder))
+        foreach (var minion in AllMinions.Where(m => !m.IsSilenced).OrderBy(m => m.Order))
         {
             foreach (var aura in minion.Definition.CostAuras)
             {

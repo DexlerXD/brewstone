@@ -27,7 +27,7 @@ public sealed partial class Game
     private readonly List<GameEvent> _log = new();
     private readonly CardDefinition _coin;
     private int _nextEntityId = 1;
-    private int _nextPlayOrder;
+    private long _nextOrder;
 
     /// <summary>The effects running right now, innermost on top: where enchantments come from.</summary>
     internal Stack<EffectContext> EffectSources { get; } = new();
@@ -51,6 +51,12 @@ public sealed partial class Game
     public Player? Winner { get; private set; }
 
     public Rng Rng { get; }
+
+    /// <summary>
+    /// When both players' triggers answer the same event, all of this player's resolve first
+    /// (see <see cref="GameSetup.DominantPlayer"/>). Fixed for the whole game.
+    /// </summary>
+    public Player DominantPlayer { get; }
 
     /// <summary>Who makes the players' decisions (mulligan, Discover...).</summary>
     public IPlayerChoices Choices { get; }
@@ -83,6 +89,18 @@ public sealed partial class Game
         second.Opponent = first;
         Players = new[] { first, second };
         CurrentPlayer = first;
+
+        // Picked with its own generator, so the game's random numbers stay the same as before.
+        var dominant = setup.DominantPlayer ?? (int)(new Rng(setup.Seed ^ 0xD0_4A_17_A9_7E_00_00_01UL).NextULong() & 1);
+        if (dominant is not (0 or 1))
+            throw new ArgumentException("DominantPlayer must be 0 or 1.", nameof(setup));
+        DominantPlayer = Players[dominant];
+
+        // Heroes are older than everything else; the dominant player's hero is the oldest.
+        foreach (var player in new[] { DominantPlayer, DominantPlayer.Opponent })
+            player.Hero.Order = NextOrder();
+        foreach (var player in new[] { DominantPlayer, DominantPlayer.Opponent })
+            player.HeroPowerOrder = NextOrder();
 
         if (setup.ShuffleDecks)
         {
@@ -404,6 +422,9 @@ public sealed partial class Game
     #region Internal helpers
 
     private int NextId() => _nextEntityId++;
+
+    /// <summary>The next place in the order of play, for something entering play now.</summary>
+    internal long NextOrder() => ++_nextOrder;
 
     private T Register<T>(T entity) where T : Entity
     {
