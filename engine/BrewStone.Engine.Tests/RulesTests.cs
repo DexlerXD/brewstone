@@ -1,0 +1,421 @@
+using BrewStone.Engine.Entities;
+using BrewStone.Engine.Events;
+
+namespace BrewStone.Engine.Tests;
+
+/// <summary>
+/// Interactions from the rules summary (claude/rules.md in the project docs, rule ids in the names):
+/// what Hearthstone does, checked on made-up cards (<see cref="RulesCards"/>).
+///
+/// Tests with a Skip describe rules the current engine doesn't follow yet; they are the target of
+/// the engine refactor. Run them with <c>dotnet run --project tools/TestRunner/Engine -- Rules --skipped</c>
+/// (or remove the Skip locally). When the engine starts passing one, remove its Skip.
+/// </summary>
+public class RulesTests
+{
+    private const string NotYet = "Rule not followed by the current engine yet: ";
+
+    private static Game Start() => TestGame.Start(cards: RulesCards.Database);
+
+    /// <summary>Sources of the triggers, deathrattles and Secrets that ran since the log had this many events.</summary>
+    private static List<int> TriggeredSince(Game game, int logCount) =>
+        game.Log.Skip(logCount).OfType<EffectTriggered>().Select(e => e.SourceId).ToList();
+
+    private static Card PutSecret(Game game, Player player, Cards.CardDefinition secret)
+    {
+        game.PutSecret(player, secret);
+        return player.Secrets.Last();
+    }
+
+    // ---------- R1: depth-first resolution ----------
+
+    [Fact(Skip = NotYet + "R1 (resolution is depth-first: what a trigger causes resolves before the next queued trigger)")]
+    public void R1_TriggersCausedByATrigger_ResolveBeforeTheNextQueuedTrigger()
+    {
+        var game = Start();
+        var first = game.PutOnBoard(game.P2(), RulesCards.Echo);
+        var second = game.PutOnBoard(game.P2(), RulesCards.Echo);
+        var warden = game.PutOnBoard(game.P2(), RulesCards.Warden);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Equal(new[] { first.Id, warden.Id, second.Id, warden.Id }, TriggeredSince(game, before));
+    }
+
+    // ---------- R2: order of play ----------
+
+    [Fact(Skip = NotYet + "R2a (Secrets and minions share one order of play)")]
+    public void R2a_SecretPlayedEarlier_TriggersBeforeANewerMinion()
+    {
+        var game = Start();
+        var secret = PutSecret(game, game.P2(), RulesCards.Watch);
+        var spotter = game.PutOnBoard(game.P2(), RulesCards.Spotter);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Footman).AssertOk();
+
+        Assert.Equal(new[] { secret.Id, spotter.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact(Skip = NotYet + "R2a (weapons and minions share one order of play)")]
+    public void R2a_WeaponEquippedEarlier_TriggersBeforeANewerMinion()
+    {
+        var game = Start();
+        var weapon = game.EquipWeapon(game.P1(), RulesCards.EotBlade);
+        var imp = game.PutOnBoard(game.P1(), RulesCards.EotImp);
+        var before = game.Log.Count;
+
+        game.EndTurn().AssertOk();
+
+        var ours = TriggeredSince(game, before).Where(id => id == weapon.Id || id == imp.Id).ToList();
+        Assert.Equal(new[] { weapon.Id, imp.Id }, ours);
+    }
+
+    [Fact(Skip = NotYet + "R2b (simultaneous damage events resolve in order of play, not board order)")]
+    public void R2b_SimultaneousDamage_TriggersInOrderOfPlay_NotBoardOrder()
+    {
+        var game = Start();
+        var older = game.PutOnBoard(game.P2(), RulesCards.Sufferer);
+        var newer = game.Summon(game.P2(), RulesCards.Sufferer, position: 0)!; // newer, but on the left
+        game.Settle();
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Equal(new[] { older.Id, newer.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact(Skip = NotYet + "DP1 (both players' triggers on one event: the dominant player's first, each side in order of play)")]
+    public void DP1_DominantPlayersTriggers_ResolveFirst_RegardlessOfOrderOfPlay()
+    {
+        // Two Flesheating Ghouls: the dominant player's goes first even if it is newer.
+        // The dominant player is picked once per game from the seed; when GameSetup gets a way to set it,
+        // set it to P1 here explicitly. Until then the test assumes P1.
+        var game = Start();
+        var theirs = game.PutOnBoard(game.P2(), RulesCards.Gravewatch);
+        var ours = game.PutOnBoard(game.P1(), RulesCards.Gravewatch);
+        var victim = game.PutOnBoard(game.P2(), RulesCards.Footman);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, victim).AssertOk();
+
+        Assert.Equal(new[] { ours.Id, theirs.Id }, TriggeredSince(game, before));
+    }
+
+    // ---------- R4 / R5: mortally wounded characters ----------
+
+    [Fact]
+    public void R4_MortallyWoundedMinion_CanBeHealedBeforeTheDeathCheck()
+    {
+        // Baron Geddon and Healing Totem: the Totem drops to 0, heals itself and survives.
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Scorcher);
+        var mender = game.PutOnBoard(game.P1(), RulesCards.Mender);
+
+        game.EndTurn().AssertOk();
+
+        Assert.Contains(mender, game.P1().Board);
+        Assert.Equal(1, mender.Health);
+    }
+
+    [Fact]
+    public void R5_SecretDoesNotFireOnAMortallyWoundedMinion()
+    {
+        // Explosive Runes, then Potion of Polymorph: the Potion stays.
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Runes);
+        var potion = PutSecret(game, game.P2(), RulesCards.Potion);
+
+        game.Play(RulesCards.Footman).AssertOk();
+
+        Assert.Empty(game.P1().Board);
+        Assert.Contains(potion, game.P2().Secrets);
+        Assert.DoesNotContain(game.AllMinions, m => m.Definition == RulesCards.Sheep);
+    }
+
+    // ---------- R6: a sequence stops when its subject is gone ----------
+
+    [Fact(Skip = NotYet + "R6 + S3 (deaths are processed after the Battlecry phase; After Summon needs its minion in play)")]
+    public void R6_PlayedMinionKilledByADeathrattleAfterItsBattlecry_DoesNotSetOffAfterSummonTriggers()
+    {
+        // Elven Archer onto Unstable Ghoul with Knife Juggler: the Archer dies before the Juggler's turn.
+        var game = Start();
+        var juggler = game.PutOnBoard(game.P1(), RulesCards.Juggler);
+        var ghoul = game.PutOnBoard(game.P2(), RulesCards.Ghoul);
+
+        game.Play(RulesCards.Archer, ghoul).AssertOk();
+
+        Assert.Equal(30, game.P2().Hero.Health);
+        Assert.Equal(new[] { juggler }, game.P1().Board);
+        Assert.Equal(1, juggler.Health);
+    }
+
+    // ---------- R7: the Death phase ----------
+
+    [Fact(Skip = NotYet + "R7 (all triggers of one death resolve in order of play; Deathrattles have no priority)")]
+    public void R7_OlderDeathTrigger_ResolvesBeforeTheDeadMinionsDeathrattle()
+    {
+        var game = Start();
+        var mourner = game.PutOnBoard(game.P1(), RulesCards.Mourner);
+        var boomer = game.PutOnBoard(game.P1(), RulesCards.Boomer);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, boomer).AssertOk();
+
+        Assert.Equal(new[] { mourner.Id, boomer.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact]
+    public void R7_OlderDeathrattle_ResolvesBeforeANewerDeathTrigger()
+    {
+        var game = Start();
+        var boomer = game.PutOnBoard(game.P1(), RulesCards.Boomer);
+        var mourner = game.PutOnBoard(game.P1(), RulesCards.Mourner);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, boomer).AssertOk();
+
+        Assert.Equal(new[] { boomer.Id, mourner.Id }, TriggeredSince(game, before));
+    }
+
+    [Fact]
+    public void R7_MinionsDyingTogether_DoNotSeeEachOthersDeaths()
+    {
+        // Cult Master and a friendly minion killed by the same spell.
+        var game = Start();
+        game.PutOnBoard(game.P2(), RulesCards.Mourner).Damage = 2;
+        game.PutOnBoard(game.P2(), RulesCards.Footman);
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+        Assert.Equal(0, game.P2().Hero.Armor);
+    }
+
+    [Fact(Skip = NotYet + "MPR1 (a minion removed from play mid-phase loses its queued triggers; Deathrattles are the exception, MPR2)")]
+    public void MPR1_TriggerOfAMinionBouncedByAnEarlierDeathrattle_DoesNotResolve()
+    {
+        // Anub'ar Ambusher then Cult Master: the Deathrattle returns the Cult Master before it can draw.
+        var game = Start();
+        game.PutOnBoard(game.P2(), RulesCards.Snatcher);
+        game.PutOnBoard(game.P2(), RulesCards.Mourner);
+        var snatcher = game.P2().Board[0];
+
+        game.Play(RulesCards.Smite, snatcher).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+        Assert.Contains(game.P2().Hand, c => c.Definition == RulesCards.Mourner);
+        Assert.Equal(0, game.P2().Hero.Armor);
+    }
+
+    // ---------- R9: the game ends when the sequence ends ----------
+
+    [Fact(Skip = NotYet + "R9 (win/loss is checked at the end of the sequence: both heroes dying in one sequence is a draw)")]
+    public void R9_BothHeroesDieInOneSequence_IsADraw()
+    {
+        var game = Start();
+        game.P1().Hero.Damage = 29;
+        game.P2().Hero.Damage = 25;
+        game.PutOnBoard(game.P2(), RulesCards.Martyr);
+
+        game.Play(RulesCards.Backfire).AssertOk();
+
+        Assert.Equal(GamePhase.Over, game.Phase);
+        Assert.Null(game.Winner);
+    }
+
+    [Fact]
+    public void R9_HeroKilledByASecretBeforeCombat_LosesWithoutDealingDamage()
+    {
+        // The attack exception: the game is decided between the Preparation and Combat phases.
+        var game = Start();
+        game.P1().Hero.Damage = 28;
+        game.EquipWeapon(game.P1(), RulesCards.Database.Get("T_DAGGER"));
+        PutSecret(game, game.P2(), RulesCards.Trap);
+
+        game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertOk();
+
+        Assert.Equal(GamePhase.Over, game.Phase);
+        Assert.Same(game.P2(), game.Winner);
+        Assert.Equal(30, game.P2().Hero.Health);
+    }
+
+    // ---------- R11: "after" triggers need to be there when the sequence starts ----------
+
+    [Fact(Skip = NotYet + "R11 (an After trigger summoned during the sequence doesn't react to it; patch 9.2)")]
+    public void R11_AfterSpellTrigger_SummonedByTheSpell_DoesNotReactToIt()
+    {
+        var game = Start();
+
+        game.Play(RulesCards.CallPyro).AssertOk();
+
+        var pyro = Assert.Single(game.P1().Board);
+        Assert.Equal(0, pyro.Damage);
+    }
+
+    // ---------- S1: turns ----------
+
+    [Fact]
+    public void S1_StartOfTurnTriggers_ResolveBeforeTheDraw()
+    {
+        var game = Start();
+        var dawn = game.PutOnBoard(game.P2(), RulesCards.Dawn);
+        var before = game.Log.Count;
+
+        game.EndTurn().AssertOk();
+
+        var events = game.Log.Skip(before).ToList();
+        var triggered = events.FindIndex(e => e is EffectTriggered t && t.SourceId == dawn.Id);
+        var drawn = events.FindIndex(e => e is CardDrawn { PlayerIndex: 1 });
+        Assert.True(triggered >= 0 && drawn > triggered, "start of turn triggers come before the draw");
+    }
+
+    // ---------- S2: playing a spell ----------
+
+    [Fact(Skip = NotYet + "S2 (deaths are processed between the On Play phase and the Spell Text phase)")]
+    public void S2_DeathsFromOnPlayTriggers_AreProcessedBeforeTheSpellText()
+    {
+        // The Seedling dies to the Tutor's trigger, its Sprout appears and Ripple hits it.
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Teacher);
+        game.PutOnBoard(game.P2(), RulesCards.Seedling);
+
+        game.Play(RulesCards.Ripple).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+    }
+
+    [Fact(Skip = NotYet + "S2 (deaths and Deathrattles from the spell resolve before the After Spell phase)")]
+    public void S2_AfterSpellTrigger_SeesMinionsSummonedByDeathrattlesOfTheSpell()
+    {
+        // Wild Pyromancer: it activates only after the spell's deaths and Deathrattles have resolved.
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Pyro);
+        var seedling = game.PutOnBoard(game.P2(), RulesCards.Seedling);
+
+        game.Play(RulesCards.Smite, seedling).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+    }
+
+    [Fact(Skip = NotYet + "S2 + R4 (a minion killed by the spell is gone before the After Spell phase)")]
+    public void S2_AfterSpellTrigger_OfAMinionKilledByTheSpell_DoesNotFire()
+    {
+        var game = Start();
+        var pyro = game.PutOnBoard(game.P1(), RulesCards.Pyro);
+        var turtle = game.PutOnBoard(game.P2(), RulesCards.Turtle);
+
+        game.Play(RulesCards.Smite, pyro).AssertOk();
+
+        Assert.Equal(0, turtle.Damage);
+    }
+
+    [Fact(Skip = NotYet + "SEC3 (Counterspell stops the Overload and the Spell Text phase only)")]
+    public void SEC3_CounteredSpell_DoesNotOverload()
+    {
+        var game = Start();
+        PutSecret(game, game.P2(), RulesCards.Counter);
+
+        game.Play(RulesCards.Surge).AssertOk();
+
+        Assert.Equal(30, game.P2().Hero.Health);
+        Assert.Equal(0, game.P1().Overload);
+    }
+
+    [Fact(Skip = NotYet + "SEC3 + V1 (in December 2017 After Spell triggers still fire for a countered spell; changed in patch 11.2)")]
+    public void SEC3_CounteredSpell_StillSetsOffAfterSpellTriggers_In2017()
+    {
+        var game = Start();
+        var pyro = game.PutOnBoard(game.P1(), RulesCards.Pyro);
+        var turtle = game.PutOnBoard(game.P2(), RulesCards.Turtle);
+        PutSecret(game, game.P2(), RulesCards.Counter);
+
+        game.Play(RulesCards.Smite, turtle).AssertOk();
+
+        Assert.Equal(1, turtle.Damage);
+        Assert.Equal(1, pyro.Damage);
+    }
+
+    [Fact(Skip = NotYet + "SEC4 + E3 (Counterspell resolves in the On Play phase, Spellbender only at the start of the Spell Text phase)")]
+    public void SEC4_Counterspell_BeatsSpellbender_WhateverTheOrderTheyWerePlayed()
+    {
+        var game = Start();
+        var turtle = game.PutOnBoard(game.P2(), RulesCards.Turtle);
+        var bender = PutSecret(game, game.P2(), RulesCards.Bender);
+        var counter = PutSecret(game, game.P2(), RulesCards.Counter);
+
+        game.Play(RulesCards.Smite, turtle).AssertOk();
+
+        Assert.Equal(0, turtle.Damage);
+        Assert.Contains(bender, game.P2().Secrets);
+        Assert.DoesNotContain(counter, game.P2().Secrets);
+        Assert.DoesNotContain(game.P2().Board, m => m.Definition == RulesCards.BenderToken);
+    }
+
+    // ---------- S6: combat ----------
+
+    [Fact(Skip = NotYet + "S6 (all Proposed Attack triggers resolve before the Attack event: Explosive Trap before Truesilver)")]
+    public void S6_ProposedAttackSecret_ResolvesBeforeAttackTriggers()
+    {
+        var game = Start();
+        game.P1().Hero.Damage = 1;
+        game.EquipWeapon(game.P1(), RulesCards.Blade);
+        PutSecret(game, game.P2(), RulesCards.Trap);
+
+        game.Attack(game.P1().Hero.Id, game.P2().Hero.Id).AssertOk();
+
+        // 29 - 2 (trap) + 2 (heal) = 29. Healing first would be capped at 30 and end at 28.
+        Assert.Equal(29, game.P1().Hero.Health);
+        Assert.Equal(28, game.P2().Hero.Health);
+    }
+
+    [Fact(Skip = NotYet + "S6 (combat cancelled because the defender died in the preparation phase doesn't use up the attack)")]
+    public void S6_CancelledCombat_DoesNotUseUpTheAttack()
+    {
+        // Truesilver into Novice Engineer with a Shadowboxer: no combat, and you can attack again.
+        var game = Start();
+        var striker = game.PutOnBoard(game.P1(), RulesCards.Striker);
+        var footman = game.PutOnBoard(game.P2(), RulesCards.Footman);
+
+        game.Attack(striker.Id, footman.Id).AssertOk();
+
+        Assert.Empty(game.P2().Board);
+        Assert.Equal(0, striker.Damage);
+        Assert.True(striker.CanAttack, "the cancelled attack is not used up");
+    }
+
+    // ---------- S8: drawing a card ----------
+
+    [Fact(Skip = NotYet + "S8/DC2 (\"whenever you draw\" triggers resolve first, then the drawn card's own effect)")]
+    public void S8_DrawTriggers_ResolveBeforeACastsWhenDrawnCard()
+    {
+        var game = TestGame.Start(firstDeck: new[] { RulesCards.Tripwire }.Concat(TestGame.Motes(29)), cards: RulesCards.Database);
+        var scribe = game.PutOnBoard(game.P1(), RulesCards.Scribe);
+        var before = game.Log.Count;
+
+        game.DrawCard(game.P1());
+        game.Settle();
+
+        var events = game.Log.Skip(before).ToList();
+        var triggered = events.FindIndex(e => e is EffectTriggered t && t.SourceId == scribe.Id);
+        var cast = events.FindIndex(e => e is CardCastWhenDrawn);
+        Assert.True(triggered >= 0 && cast > triggered, "the draw trigger comes before the card's effect");
+        Assert.Equal(3, game.P1().Hero.Armor);
+    }
+
+    // ---------- Known bugs found while checking the rules ----------
+
+    [Fact(Skip = NotYet + "B1 [crash] (Lifesteal turned into damage by Auchenai deals that damage once; the engine loops until the stack overflows). Fixed in PR #17: remove this Skip after merging it")]
+    public void B1_LifestealWithAuchenai_DamagesTheOwnHeroOnce()
+    {
+        var game = Start();
+        game.PutOnBoard(game.P1(), RulesCards.Soulpriest);
+        var leech = game.PutOnBoard(game.P1(), RulesCards.Leech);
+
+        game.Attack(leech.Id, game.P2().Hero.Id).AssertOk();
+
+        Assert.Equal(28, game.P2().Hero.Health);
+        Assert.Equal(28, game.P1().Hero.Health);
+    }
+}
