@@ -1,0 +1,28 @@
+// Card groups that set mechanics use (see CardGroups in the engine, docs/cards.md).
+// Behaviour only: the tokens get their names and stats from imported card data.
+{
+  "behaviourOnly": true,
+  "groups": {
+    // Whispers of the Old Gods: buffs to C'Thun apply wherever it is.
+    "cthun": ["OG_280"],
+    // Mean Streets of Gadgetzan: Jade Golems, 1/1 to 30/30.
+    "jadeGolems": [
+      "CFM_712_t01", "CFM_712_t02", "CFM_712_t03", "CFM_712_t04", "CFM_712_t05",
+      "CFM_712_t06", "CFM_712_t07", "CFM_712_t08", "CFM_712_t09", "CFM_712_t10",
+      "CFM_712_t11", "CFM_712_t12", "CFM_712_t13", "CFM_712_t14", "CFM_712_t15",
+      "CFM_712_t16", "CFM_712_t17", "CFM_712_t18", "CFM_712_t19", "CFM_712_t20",
+      "CFM_712_t21", "CFM_712_t22", "CFM_712_t23", "CFM_712_t24", "CFM_712_t25",
+      "CFM_712_t26", "CFM_712_t27", "CFM_712_t28", "CFM_712_t29", "CFM_712_t30"
+    ],
+    // Journey to Un'Goro: the ten adaptations.
+    "adaptations": [
+      "UNG_999t2", "UNG_999t3", "UNG_999t4", "UNG_999t5", "UNG_999t6",
+      "UNG_999t7", "UNG_999t8", "UNG_999t10", "UNG_999t13", "UNG_999t14"
+    ],
+    // Kazakus's ingredients for the 1-, 5- and 10-mana potion.
+    "kazakusIngredients1": ["CFM_621t2", "CFM_621t3", "CFM_621t4", "CFM_621t5", "CFM_621t6", "CFM_621t8", "CFM_621t9", "CFM_621t10", "CFM_621t37"],
+    "kazakusIngredients5": ["CFM_621t16", "CFM_621t17", "CFM_621t18", "CFM_621t19", "CFM_621t20", "CFM_621t21", "CFM_621t22", "CFM_621t23", "CFM_621t24", "CFM_621t38"],
+    "kazakusIngredients10": ["CFM_621t25", "CFM_621t26", "CFM_621t27", "CFM_621t28", "CFM_621t29", "CFM_621t30", "CFM_621t31", "CFM_621t32", "CFM_621t33", "CFM_621t39"]
+  },
+  "cards": []
+}

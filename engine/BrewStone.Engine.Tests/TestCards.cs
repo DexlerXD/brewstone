@@ -5,7 +5,6 @@ namespace BrewStone.Engine.Tests;
 /// <summary>
 /// Made-up cards for tests: they cover the same mechanics as Hearthstone's Basic and
 /// Classic cards, but with our own names and ids, so tests don't depend on imported data.
-/// (The four totems keep their Hearthstone ids because the Totemic Call script uses them; see TotemsJson.)
 /// </summary>
 internal static class TestCards
 {
@@ -33,7 +32,7 @@ internal static class TestCards
             { "id": "T_HP_ARMOR", "name": "Brace", "type": "heroPower", "cost": 2, "collectible": false,
               "effects": [ { "do": "gainArmor", "amount": 2 } ] },
             { "id": "T_HP_TOTEM", "name": "Call Totem", "type": "heroPower", "cost": 2, "collectible": false,
-              "effects": [ { "do": "script", "name": "totemicCall" } ] },
+              "effects": [ { "do": "script", "name": "totemicCall", "cards": ["T_TOTEM_FLAME", "T_TOTEM_STONE", "T_TOTEM_MENDING", "T_TOTEM_WIND"] } ] },
             { "id": "T_HP_DAGGER", "name": "Draw Blade", "type": "heroPower", "cost": 2, "collectible": false,
               "effects": [ { "do": "equipWeapon", "card": "T_DAGGER" } ] },
             { "id": "T_HP_RECRUIT", "name": "Muster", "type": "heroPower", "cost": 2, "collectible": false,
@@ -125,40 +124,35 @@ internal static class TestCards
               "effects": [ { "do": "destroy", "to": "target" } ] },
 
             // Weapons
-            { "id": "T_GREATAXE", "name": "Greataxe", "type": "weapon", "class": "warrior", "cost": 5, "attack": 5, "durability": 2 }
+            { "id": "T_GREATAXE", "name": "Greataxe", "type": "weapon", "class": "warrior", "cost": 5, "attack": 5, "durability": 2 },
+
+            // The basic totems Call Totem summons.
+            { "id": "T_TOTEM_FLAME", "name": "Flame Totem", "type": "minion", "cost": 1, "attack": 1, "health": 1, "race": "totem", "collectible": false },
+            { "id": "T_TOTEM_STONE", "name": "Stone Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "keywords": ["taunt"], "collectible": false },
+            { "id": "T_TOTEM_MENDING", "name": "Mending Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "collectible": false,
+              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "heal", "amount": 1, "to": "friendlyMinions" } ] } ] },
+            { "id": "T_TOTEM_WIND", "name": "Wind Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "spellDamage": 1, "collectible": false }
           ]
         }
         """;
 
-    /// <summary>
-    /// The shaman totems use Hearthstone's ids (the Totemic Call script summons them by id),
-    /// so they are kept apart: <see cref="On"/> doesn't add them next to the built-in cards.
-    /// </summary>
-    public const string TotemsJson = """
-        {
-          "set": "TEST",
-          "cards": [
-            { "id": "CS2_050", "name": "Flame Totem", "type": "minion", "cost": 1, "attack": 1, "health": 1, "race": "totem", "collectible": false },
-            { "id": "CS2_051", "name": "Stone Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "keywords": ["taunt"], "collectible": false },
-            { "id": "NEW1_009", "name": "Mending Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "collectible": false,
-              "triggers": [ { "on": "turnEnd", "effects": [ { "do": "heal", "amount": 1, "to": "friendlyMinions" } ] } ] },
-            { "id": "CS2_052", "name": "Wind Totem", "type": "minion", "cost": 1, "attack": 0, "health": 2, "race": "totem", "spellDamage": 1, "collectible": false }
-          ]
-        }
-        """;
 
     private static readonly Lazy<CardDatabase> Cards =
-        new(() => CardDatabase.Empty.With(("test-cards.json", Json), ("test-totems.json", TotemsJson)));
+        new(() => CardDatabase.Empty.With(("test-cards.json", Json)));
 
     /// <summary>All test cards.</summary>
     public static CardDatabase Database => Cards.Value;
 
-    /// <summary>Adds the test cards (without totems) to another database, e.g. built-in behaviour + imported data.</summary>
+    /// <summary>Adds the test cards to another database, e.g. built-in behaviour + imported data.</summary>
     public static CardDatabase On(CardDatabase database) => database.With(("test-cards.json", Json));
 
     /// <summary>Test cards plus extra test-only cards written in JSON.</summary>
     public static CardDatabase With(string cardsJson) =>
         Database.With(("extra.json", $$"""{ "set": "TEST", "cards": [ {{cardsJson}} ] }"""));
+
+    /// <summary>Test cards plus extra cards and card groups ("name": ["id", ...]) written in JSON.</summary>
+    public static CardDatabase With(string cardsJson, string groupsJson) =>
+        Database.With(("extra.json", $$"""{ "set": "TEST", "groups": { {{groupsJson}} }, "cards": [ {{cardsJson}} ] }"""));
 
     private static CardDefinition Get(string id) => Database.Get(id);
 
@@ -174,7 +168,7 @@ internal static class TestCards
     public static CardDefinition PriestHero => Get("T_HERO_PRIEST");
     public static CardDefinition ShamanHero => Get("T_HERO_SHAMAN");
     public static CardDefinition BrokenGolem => Get("T_BROKEN_GOLEM");
-    public static CardDefinition MendingTotem => Get("NEW1_009");
+    public static CardDefinition MendingTotem => Get("T_TOTEM_MENDING");
     public static CardDefinition Dagger => Get("T_DAGGER");
 
     // Minions

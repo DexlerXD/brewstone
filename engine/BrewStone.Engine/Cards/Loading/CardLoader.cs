@@ -71,6 +71,12 @@ internal sealed class CardLoader
         _errors = errors;
     }
 
+    /// <summary>
+    /// Named lists of card ids from the files' "groups" (Jade Golems, adaptations, basic Totems):
+    /// set mechanics name a group instead of having the ids in the engine.
+    /// </summary>
+    public Dictionary<string, IReadOnlyList<string>> Groups { get; } = new();
+
     /// <param name="dataOnly">Load a data file: behaviour fields are not allowed, 'vanilla' is.</param>
     public List<CardDefinition> ParseFile(string json, string sourceName, bool dataOnly = false)
     {
@@ -100,6 +106,14 @@ internal sealed class CardLoader
                 file.Error("a data file can't be 'behaviourOnly'");
 
             var kind = dataOnly ? CardFileKind.Data : behaviourOnly ? CardFileKind.BehaviourOnly : CardFileKind.Full;
+            if (file.Has("groups"))
+            {
+                if (dataOnly)
+                    file.Error("a data file can't have 'groups'");
+                else
+                    ParseGroups(file.Child("groups"));
+            }
+
             var cardsElement = file.Raw("cards");
 
             if (cardsElement is not { ValueKind: JsonValueKind.Array } list)
@@ -121,6 +135,20 @@ internal sealed class CardLoader
         }
 
         return cards;
+    }
+
+    private void ParseGroups(JsonFields f)
+    {
+        foreach (var name in f.FieldNames.ToList())
+        {
+            var ids = f.StringList(name);
+            if (ids.Count == 0)
+                f.Error($"group '{name}' is empty");
+            else if (!Groups.TryAdd(name, ids))
+                f.Error($"duplicate group '{name}'");
+        }
+
+        f.CheckUnknownFields();
     }
 
     /// <summary>"CS2_029 (Fireball)" for error messages.</summary>
@@ -790,6 +818,8 @@ internal sealed class CardLoader
             {
                 Name = f.String("name", required: true) ?? "",
                 UsesTarget = f.Has("to") && f.Enum("to", Selector.Target) == Selector.Target,
+                Cards = f.StringList("cards"),
+                Groups = f.StringList("groups"),
                 If = condition,
             },
             "extraAttack" => new ExtraAttackEffect { To = ParseSelector(f, "to", Selector.Self), If = condition },

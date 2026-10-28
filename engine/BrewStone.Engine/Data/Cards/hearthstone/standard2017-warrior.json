@@ -168,7 +168,7 @@
     { "id": "LOOT_044", "name": "Bladed Gauntlet", "type": "weapon", "attackFromArmor": true, "cantAttackHeroes": true },
     { "id": "NEW1_036", "name": "Commanding Shout", "type": "spell",
       "effects": [ { "do": "thisTurnRule", "rule": "minionsSurvive" }, { "do": "draw" } ] },
-    { "id": "UNG_922", "name": "Explore Un'Goro", "type": "spell", "effects": [ { "do": "script", "name": "exploreUngoro" } ] },
+    { "id": "UNG_922", "name": "Explore Un'Goro", "type": "spell", "effects": [ { "do": "script", "name": "exploreUngoro", "cards": ["UNG_922t1"] } ] },
     { "id": "UNG_922t1", "name": "Choose Your Path", "type": "spell", "effects": [ { "do": "discover" } ] },
     { "id": "CFM_756", "name": "Alley Armorsmith", "type": "minion",
       "triggers": [ { "on": "damageTaken", "scope": "any", "byThis": true, "effects": [ { "do": "gainArmor", "amountFrom": "eventAmount" } ] } ] },

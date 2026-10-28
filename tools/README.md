@@ -50,6 +50,9 @@ dotnet run --project tools/BotFuzz -- <данные> 100 --format standard-2017-
 `--focus` — файл с id карт (по одному в строке): колоды собираются в основном из них,
 в конце выводятся те, что так и не были разыграны. Код возврата не 0, если что-то пошло не так.
 
+`--from N` starts at game N, so `<games> = N + 1` replays a single game. A stuck game is printed
+with its turn and last events.
+
 ## Клиент без экрана: `shot.sh` и DevDriver
 
 Клиент понимает аргументы после `--` (`client/src/Dev/DevDriver.cs`). С `xvfb-run` его можно

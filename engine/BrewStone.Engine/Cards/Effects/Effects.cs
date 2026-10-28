@@ -1119,24 +1119,22 @@ public sealed class DiscoverEffect : EffectSpec
 /// </summary>
 public sealed class AdaptEffect : EffectSpec
 {
-    /// <summary>The ten Un'Goro adaptations; ones missing from the game's cards are skipped.</summary>
-    public static readonly string[] DefaultOptions =
-    {
-        "UNG_999t2", "UNG_999t3", "UNG_999t4", "UNG_999t5", "UNG_999t6",
-        "UNG_999t7", "UNG_999t8", "UNG_999t10", "UNG_999t13", "UNG_999t14",
-    };
-
     public SelectorSpec To { get; init; } = Selector.Self;
 
     /// <summary>How many times each minion adapts (Volcanosaur: 2).</summary>
     public int Times { get; init; } = 1;
 
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        if (!database.HasGroup(CardGroups.Adaptations))
+            yield return $"needs the card group '{CardGroups.Adaptations}'";
+    }
+
     protected override void Run(EffectContext ctx)
     {
         var game = ctx.Game;
-        var available = DefaultOptions
-            .Select(id => game.Cards.TryGet(id, out var card) ? card : null)
-            .OfType<CardDefinition>()
+        // The options are the "adaptations" card group; ones missing from the game's cards are skipped.
+        var available = game.Cards.GroupCards(CardGroups.Adaptations)
             .Where(c => c.IsImplemented)
             .ToList();
         if (available.Count == 0)
@@ -1249,6 +1247,12 @@ public sealed class SummonJadeEffect : EffectSpec
     public int Count { get; init; } = 1;
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        if (!database.HasGroup(CardGroups.JadeGolems))
+            yield return $"needs the card group '{CardGroups.JadeGolems}'";
+    }
 
     protected override void Run(EffectContext ctx)
     {

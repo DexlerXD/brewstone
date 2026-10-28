@@ -67,7 +67,7 @@
     { "id": "LOOT_534", "name": "Gilded Gargoyle", "type": "minion",
       "deathrattle": [ { "do": "addToHand", "card": "GAME_005" } ] },
     { "id": "EX1_625", "name": "Shadowform", "type": "spell",
-      "effects": [ { "do": "script", "name": "shadowform" } ] },
+      "effects": [ { "do": "script", "name": "shadowform", "cards": ["EX1_625t", "EX1_625t2"] } ] },
     { "id": "EX1_625t", "name": "Mind Spike", "type": "heroPower", "target": "anyCharacter",
       "effects": [ { "do": "damage", "amount": 2, "to": "target" } ] },
     { "id": "EX1_625t2", "name": "Mind Shatter", "type": "heroPower", "target": "anyCharacter",

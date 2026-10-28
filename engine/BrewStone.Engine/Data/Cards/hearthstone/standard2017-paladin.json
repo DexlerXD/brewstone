@@ -153,7 +153,7 @@
     { "id": "ICC_829", "name": "Uther of the Ebon Blade", "type": "hero", "heroPower": "ICC_829p",
       "battlecry": [ { "do": "equipWeapon", "card": "ICC_829t" } ] },
     { "id": "ICC_829p", "name": "The Four Horsemen", "type": "heroPower",
-      "effects": [ { "do": "script", "name": "fourHorsemen" } ] },
+      "effects": [ { "do": "script", "name": "fourHorsemen", "cards": ["ICC_829t2", "ICC_829t3", "ICC_829t4", "ICC_829t5"] } ] },
 
     // ---------- Quest and the rest ----------
     { "id": "UNG_954", "name": "The Last Kaleidosaur", "type": "spell", "quest": { "goal": 6, "reward": "UNG_954t1" },

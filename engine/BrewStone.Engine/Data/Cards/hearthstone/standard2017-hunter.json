@@ -129,7 +129,8 @@
     { "id": "CFM_335", "name": "Dispatch Kodo", "type": "minion", "target": "anyCharacter",
       "battlecry": [ { "do": "damage", "amountFrom": "selfAttack", "to": "target" } ] },
     { "id": "ICC_204", "name": "Professor Putricide", "type": "minion",
-      "triggers": [ { "on": "afterSpellCast", "where": { "keywords": ["secret"] }, "effects": [ { "do": "script", "name": "putricide" } ] } ] },
+      "triggers": [ { "on": "afterSpellCast", "where": { "keywords": ["secret"] }, "effects": [ { "do": "script", "name": "putricide",
+                      "cards": ["EX1_610", "EX1_611", "EX1_554", "EX1_533", "EX1_609", "CFM_026", "KAR_004", "ICC_200", "LOOT_079"] } ] } ] },
     { "id": "DS1_070", "name": "Houndmaster", "type": "minion",
       "target": { "type": "friendlyMinion", "where": { "race": "beast" } },
       "battlecry": [ { "do": "buff", "attack": 2, "health": 2, "to": "target" }, { "do": "giveKeywords", "keywords": ["taunt"], "to": "target" } ] },
@@ -200,7 +201,7 @@
                                                      "effects": [ { "do": "addRandomToHand", "where": { "type": "minion", "race": "beast" } } ] } } ] },
     { "id": "ICC_828", "name": "Deathstalker Rexxar", "type": "hero", "heroPower": "ICC_828p",
       "battlecry": [ { "do": "damage", "amount": 2, "to": "enemyMinions" } ] },
-    { "id": "ICC_828p", "name": "Build-A-Beast", "type": "heroPower", "effects": [ { "do": "script", "name": "buildABeast" } ] },
+    { "id": "ICC_828p", "name": "Build-A-Beast", "type": "heroPower", "effects": [ { "do": "script", "name": "buildABeast", "cards": ["ICC_828t"] } ] },
     { "id": "OG_308", "name": "Giant Sand Worm", "type": "minion",
       "triggers": [ { "on": "afterAttack", "scope": "self",
                       "effects": [ { "do": "extraAttack", "if": { "all": [ "attackedMinion", "defenderDied", "selfAlive" ] } } ] } ] }

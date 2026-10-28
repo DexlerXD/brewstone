@@ -168,9 +168,7 @@ public sealed record PlayerView
                 ? new QuestView(quest.Id, CardInfo.From(quest.Definition), quest.Progress, spec.Goal)
                 : null,
             CthunAttack = player.CthunAttack != 0 || player.CthunHealth != 0 ? game.CthunAttack(player) : null,
-            CthunHealth = player.CthunAttack != 0 || player.CthunHealth != 0
-                ? (game.Cards.TryGet(Game.CthunId, out var cthun) ? cthun.Health : 6) + player.CthunHealth
-                : null,
+            CthunHealth = player.CthunAttack != 0 || player.CthunHealth != 0 ? game.CthunHealth(player) : null,
         };
     }
 }

@@ -202,6 +202,6 @@
     { "id": "ICC_827", "name": "Valeera the Hollow", "type": "hero", "heroPower": "ICC_827p",
       "battlecry": [ { "do": "heroStealth" } ] },
     { "id": "ICC_827p", "name": "Death's Shadow", "type": "heroPower",
-      "triggers": [ { "on": "turnStart", "effects": [ { "do": "script", "name": "deathsShadow" } ] } ] }
+      "triggers": [ { "on": "turnStart", "effects": [ { "do": "script", "name": "deathsShadow", "cards": ["ICC_827t"] } ] } ] }
   ]
 }

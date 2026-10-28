@@ -65,15 +65,17 @@ public sealed class CardDatabase
 
     private readonly Dictionary<string, CardDefinition> _cards;
     private readonly Dictionary<int, CardDefinition> _byDbfId;
+    private readonly Dictionary<string, IReadOnlyList<string>> _groups;
 
     /// <summary>All built-in cards.</summary>
     public static CardDatabase Default => BuiltIn.Value;
 
-    public static CardDatabase Empty { get; } = new(new Dictionary<string, CardDefinition>());
+    public static CardDatabase Empty { get; } = new(new Dictionary<string, CardDefinition>(), new Dictionary<string, IReadOnlyList<string>>());
 
-    private CardDatabase(Dictionary<string, CardDefinition> cards, bool hasCardData = false)
+    private CardDatabase(Dictionary<string, CardDefinition> cards, Dictionary<string, IReadOnlyList<string>> groups, bool hasCardData = false)
     {
         _cards = cards;
+        _groups = groups;
         HasCardData = hasCardData;
         _byDbfId = new Dictionary<int, CardDefinition>();
         foreach (var card in cards.Values)
@@ -99,6 +101,16 @@ public sealed class CardDatabase
 
     public bool TryGetByDbfId(int dbfId, [NotNullWhen(true)] out CardDefinition? card) =>
         _byDbfId.TryGetValue(dbfId, out card);
+
+    /// <summary>The ids of a named group of cards ("jadeGolems"); empty if there's no such group.</summary>
+    public IReadOnlyList<string> Group(string name) =>
+        _groups.TryGetValue(name, out var ids) ? ids : Array.Empty<string>();
+
+    public bool HasGroup(string name) => _groups.ContainsKey(name);
+
+    /// <summary>The loaded cards of a group, in its order; ids without a card are skipped.</summary>
+    public IReadOnlyList<CardDefinition> GroupCards(string name) =>
+        Group(name).Select(id => TryGet(id, out var card) ? card : null).OfType<CardDefinition>().ToList();
 
     /// <summary>
     /// Returns a new database with the full cards from the given JSON sources added.
@@ -126,7 +138,14 @@ public sealed class CardDatabase
             }
         }
 
-        return Build(cards, added, errors, HasCardData);
+        var groups = new Dictionary<string, IReadOnlyList<string>>(_groups);
+        foreach (var (group, ids) in loader.Groups)
+        {
+            if (!groups.TryAdd(group, ids))
+                errors.Add($"duplicate group '{group}'");
+        }
+
+        return Build(cards, groups, added, errors, HasCardData);
     }
 
     /// <summary>Adds every *.json file in a directory (recursively), in path order.</summary>
@@ -210,7 +229,7 @@ public sealed class CardDatabase
         // Behaviour-only cards that got their data are checked again, now strictly:
         // the tokens they summon must exist in the data too. A wrong id in built-in behaviour
         // only disables that card; anything else wrong in the data fails the import.
-        var checking = new CardDatabase(cards, hasCardData: true);
+        var checking = new CardDatabase(cards, _groups, hasCardData: true);
         var broken = new List<BrokenCard>();
         foreach (var card in updated.Where(c => c.IsBehaviourOnly).ToList())
         {
@@ -224,7 +243,7 @@ public sealed class CardDatabase
             broken.Add(new BrokenCard(disabled, string.Join("; ", cardErrors)));
         }
 
-        var database = Build(cards, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, hasCardData: true);
+        var database = Build(cards, _groups, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, hasCardData: true);
         var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
         return (database, new CardDataReport(added, updated, differences, withoutData) { Broken = broken });
     }
@@ -253,10 +272,10 @@ public sealed class CardDatabase
         return checks.OfType<StatDifference>();
     }
 
-    private static CardDatabase Build(Dictionary<string, CardDefinition> cards, IEnumerable<CardDefinition> toCheck,
-        List<string> errors, bool hasCardData)
+    private static CardDatabase Build(Dictionary<string, CardDefinition> cards, Dictionary<string, IReadOnlyList<string>> groups,
+        IEnumerable<CardDefinition> toCheck, List<string> errors, bool hasCardData)
     {
-        var result = new CardDatabase(cards, hasCardData);
+        var result = new CardDatabase(cards, groups, hasCardData);
         foreach (var card in toCheck)
             errors.AddRange(result.Check(card).Select(e => $"{card.Id} ({card.Name}): {e}"));
 
