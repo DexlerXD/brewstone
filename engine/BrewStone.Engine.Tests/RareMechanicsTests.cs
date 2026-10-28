@@ -41,6 +41,15 @@ public class RareMechanicsTests
         { "id": "T_TWO_WAYS", "name": "Two Ways", "type": "spell", "cost": 1, "chooseOne": ["T_WAY_DRAW", "T_WAY_ARMOR"] },
         { "id": "T_WAY_DRAW", "name": "Way of Books", "type": "spell", "cost": 1, "collectible": false, "effects": [ { "do": "draw" } ] },
         { "id": "T_WAY_ARMOR", "name": "Way of Bark", "type": "spell", "cost": 1, "collectible": false, "effects": [ { "do": "gainArmor", "amount": 3 } ] },
+        { "id": "T_SHIFTER", "name": "Shapeshifter", "type": "minion", "cost": 5, "attack": 4, "health": 4,
+          "chooseOne": ["T_CAT_FORM", "T_BEAR_FORM"], "chooseBoth": [ { "do": "transform", "card": "T_BEARCAT", "to": "self" } ] },
+        { "id": "T_CAT_FORM", "name": "Cat Form", "type": "spell", "cost": 5, "collectible": false,
+          "effects": [ { "do": "transform", "card": "T_CAT", "to": "self" } ] },
+        { "id": "T_BEAR_FORM", "name": "Bear Form", "type": "spell", "cost": 5, "collectible": false,
+          "effects": [ { "do": "transform", "card": "T_BEAR", "to": "self" } ] },
+        { "id": "T_CAT", "name": "Cat", "type": "minion", "cost": 5, "attack": 4, "health": 4, "keywords": ["charge"], "collectible": false },
+        { "id": "T_BEAR", "name": "Bear", "type": "minion", "cost": 5, "attack": 4, "health": 6, "keywords": ["taunt"], "collectible": false },
+        { "id": "T_BEARCAT", "name": "Bearcat", "type": "minion", "cost": 5, "attack": 4, "health": 6, "keywords": ["charge", "taunt"], "collectible": false },
 
         { "id": "T_SANDWORM", "name": "Sandworm", "type": "minion", "cost": 8, "attack": 8, "health": 8,
           "triggers": [ { "on": "afterAttack", "scope": "self",
@@ -307,6 +316,33 @@ public class RareMechanicsTests
         game.Play(Card("T_TWO_WAYS")).AssertOk();
         Assert.Equal(3, game.P1().Hero.Armor);
         Assert.Single(game.P1().Hand);
+    }
+
+    [Fact]
+    public void ChooseBoth_SelfTransformingMinion_BecomesItsCombinedForm()
+    {
+        // Fandral Staghelm + Druid of the Claw: one 4/6 with Charge and Taunt, not a crash trying
+        // to transform the minion a second time.
+        var game = Start();
+        game.PutOnBoard(game.P1(), Card("T_ARCHDRUID"));
+
+        game.Play(Card("T_SHIFTER")).AssertOk();
+
+        var shifted = game.P1().Board.Last();
+        Assert.Equal("T_BEARCAT", shifted.Definition.Id);
+        Assert.Equal(2, game.P1().Board.Count);
+    }
+
+    [Fact]
+    public void ChooseOne_SelfTransformingMinion_WithoutChooseBoth_UsesTheChosenForm()
+    {
+        var game = Start();
+        var card = game.Give(game.P1(), Card("T_SHIFTER"));
+        game.P1().SetMana(10);
+
+        game.PlayCard(card.Id, option: 1).AssertOk();
+
+        Assert.Equal("T_BEAR", game.P1().Board.Last().Definition.Id);
     }
 
     [Fact]

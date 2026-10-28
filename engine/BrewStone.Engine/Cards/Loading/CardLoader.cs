@@ -32,7 +32,7 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne",
+        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
           "identifyInHand", "startOfGame", "requires", "unplayable" };
@@ -195,6 +195,7 @@ internal sealed class CardLoader
             Armor = f.Int("armor"),
             Overload = f.Int("overload"),
             ChooseOne = f.StringList("chooseOne"),
+            ChooseBoth = Effects(f, "chooseBoth"),
             Keywords = f.Keywords("keywords"),
             SpellDamage = f.Int("spellDamage"),
             Text = f.String("text") ?? "",
@@ -258,6 +259,8 @@ internal sealed class CardLoader
             f.Error("only minions, weapons, Secrets and hero powers can have 'triggers'");
         if (f.Has("chooseOne") && (f.Has("effects") || f.Has("battlecry") || f.Has("target")))
             f.Error("a Choose One card takes its target and effects from the options; leave out 'effects', 'battlecry' and 'target'");
+        if (f.Has("chooseBoth") && !f.Has("chooseOne"))
+            f.Error("'chooseBoth' is for Choose One cards: what they do when both options are chosen");
         if (f.Has("chooseOne") && card.ChooseOne.Count < 2)
             f.Error("'chooseOne' needs at least two option ids");
         if (!isMinion && f.Has("costAuras"))

@@ -91,6 +91,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `collectible` | все | `false` для токенов, сил героя, героев |
 | `target` | заклинания, силы героя, боевые кличи | кого выбирает игрок: `anyCharacter`, `anyMinion`, `enemyCharacter`, `enemyMinion`, `friendlyCharacter`, `friendlyMinion`. С фильтром: `{ "type": "anyMinion", "where": { "race": "murloc" } }`. С условием — цель выбирается, только если оно выполнено: `{ "type": "anyCharacter", "if": "combo" }` (SI:7 Agent) |
 | `chooseOne` | все | «Выберите эффект»: id карт-вариантов, см. ниже |
+| `chooseBoth` | с `chooseOne` | что делает карта, когда выбраны оба варианта (Fandral Staghelm), если это не просто оба варианта подряд |
 | `effects` | заклинания, силы героя | список действий |
 | `battlecry` | существа, оружие | список действий при розыгрыше из руки |
 | `deathrattle` | существа, оружие | список действий при смерти |
@@ -424,6 +425,11 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 
 У существ с выбором эффекта `self` в вариантах — само существо
 (Druid of the Claw: `{ "do": "transform", "card": "EX1_165t1", "to": "self" }`).
+
+С Fandral Staghelm срабатывают оба варианта подряд. Существо, которое превращает себя, так не
+может (второе превращение — уже не того существа), поэтому у таких карт есть `chooseBoth` —
+общая форма с лучшими статами и обоими свойствами, как в Hearthstone:
+`"chooseBoth": [ { "do": "transform", "card": "OG_044a", "to": "self" } ]` (4/6, Рывок и Провокация).
 
 Адаптации — тоже карты (`UNG_999t2`...`UNG_999t14`), у них `"target": "anyMinion"`:
 цель — адаптирующееся существо.
