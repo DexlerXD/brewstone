@@ -26,6 +26,7 @@ public partial class MainMenu : Control
     private CheckBox _handoff = null!;
     private RichTextLabel _errors = null!;
     private FileDialog _fileDialog = null!;
+    private FormatsDialog _formatsDialog = null!;
     private bool _bothBots;
 
     private sealed class PlayerPanel
@@ -69,6 +70,11 @@ public partial class MainMenu : Control
             GetTree().ChangeSceneToFile("res://scenes/decks.tscn");
         };
         links.AddChild(deckEditor);
+        var formats = Palette.MakeButton("Форматы", 20);
+        formats.CustomMinimumSize = new Vector2(260, 44);
+        formats.TooltipText = "Все форматы: какие данные карт уже скачаны, скачать недостающие и картинки.";
+        formats.Pressed += () => _formatsDialog.PopupCentered();
+        links.AddChild(formats);
         var network = Palette.MakeButton("Сетевая игра →", 20);
         network.CustomMinimumSize = new Vector2(260, 44);
         network.Pressed += () =>
@@ -177,6 +183,17 @@ public partial class MainMenu : Control
             UpdateDataStatus();
         };
         AddChild(_fileDialog);
+
+        _formatsDialog = new FormatsDialog();
+        _formatsDialog.DataDownloaded += build =>
+        {
+            if (!IsInstanceValid(_dataPath))
+                return;
+            if (build == CardDataStore.BuildOf(SelectedFormat))
+                _dataPath.Text = CardDataStore.PathFor(build);
+            UpdateDataStatus();
+        };
+        AddChild(_formatsDialog);
 
         LoadSettings();
         if (DevDriver.Get("format") is { } formatId)
