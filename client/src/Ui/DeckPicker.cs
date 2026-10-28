@@ -172,6 +172,13 @@ public partial class DeckPicker : VBoxContainer
             CheckCode();
     }
 
+    /// <summary>Checks the pasted code again, e.g. after the card data changed (another format).</summary>
+    public void Revalidate()
+    {
+        if (_code.Visible)
+            CheckCode();
+    }
+
     /// <summary>Reads the pasted code in the background (repairing a damaged code can take a few seconds).</summary>
     private void CheckCode()
     {

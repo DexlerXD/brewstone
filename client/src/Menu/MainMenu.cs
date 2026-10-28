@@ -81,13 +81,13 @@ public partial class MainMenu : Control
         // Card data.
         column.AddChild(Section("Данные карт"));
         var dataRow = Row(column);
-        _dataPath = new LineEdit { SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "Файл с данными карт (hsjson-22611-ruRU.json)" };
+        _dataPath = new LineEdit { SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "Файл с данными карт билда формата (hsjson-<билд>-ruRU.json)" };
         _dataPath.TextChanged += _ => UpdateDataStatus();
         dataRow.AddChild(_dataPath);
         var browse = Palette.MakeButton("Обзор…", 16);
         browse.Pressed += () => _fileDialog.PopupCentered(new Vector2I(1000, 700));
         dataRow.AddChild(browse);
-        _download = Palette.MakeButton($"Скачать ({CardDataStore.DefaultBuild}, {CardDataStore.DefaultLocale})", 16);
+        _download = Palette.MakeButton($"Скачать ({CardDataStore.DefaultBuild}, {CardDataStore.DefaultLocale})", 16); // text follows the format
         _download.Pressed += OnDownload;
         dataRow.AddChild(_download);
         _dataStatus = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
@@ -123,6 +123,8 @@ public partial class MainMenu : Control
         foreach (var format in GameFormat.BuiltIn)
             _format.AddItem(format.Name);
         _format.AddItem("Без проверки колод");
+        // Each format has the card data of its own build.
+        _format.ItemSelected += _ => UseFormatData();
         settingsRow.AddChild(_format);
         settingsRow.AddChild(new Control { CustomMinimumSize = new Vector2(30, 0) });
         settingsRow.AddChild(Palette.MakeLabel("Режим:", 16));
@@ -177,6 +179,10 @@ public partial class MainMenu : Control
         AddChild(_fileDialog);
 
         LoadSettings();
+        if (DevDriver.Get("format") is { } formatId)
+            _format.Select(FormatIndex(formatId));
+        if (!DevDriver.Has("data"))
+            UseFormatData();
         ApplyCommandLine();
         UpdateModeLabels();
         UpdateDataStatus();
@@ -238,6 +244,27 @@ public partial class MainMenu : Control
         return panel;
     }
 
+    /// <summary>The position of a format in the list ("none" or an unknown id: no deck checks, the last item).</summary>
+    internal static int FormatIndex(string formatId)
+    {
+        var index = GameFormat.BuiltIn.ToList().FindIndex(f => f.Id == formatId);
+        return index >= 0 ? index : GameFormat.BuiltIn.Count;
+    }
+
+    /// <summary>The chosen format (null: no deck checks).</summary>
+    private GameFormat? SelectedFormat =>
+        _format.Selected >= 0 && _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
+
+    /// <summary>Points the data field at the chosen format's build (where «Скачать» puts it).</summary>
+    private void UseFormatData()
+    {
+        var build = CardDataStore.BuildOf(SelectedFormat);
+        if (SelectedFormat is not null || _dataPath.Text.Trim().Length == 0)
+            _dataPath.Text = CardDataStore.PathFor(build);
+        _download.Text = $"Скачать ({build}, {CardDataStore.DefaultLocale})";
+        UpdateDataStatus();
+    }
+
     /// <summary>The chosen card data for checking deck codes, or null if it isn't there yet.</summary>
     private CardDatabase? LoadCardsQuietly()
     {
@@ -246,7 +273,7 @@ public partial class MainMenu : Control
             return null;
         try
         {
-            return CardDataStore.Load(path).Cards;
+            return CardDataStore.Load(path, SelectedFormat).Cards;
         }
         catch (Exception)
         {
@@ -269,9 +296,10 @@ public partial class MainMenu : Control
             return;
         }
 
+        var build = CardDataStore.BuildOf(SelectedFormat);
         _dataStatus.Text = File.Exists(path)
             ? $"Файл найден ({new FileInfo(path).Length / 1024} КБ). Данные © Blizzard Entertainment, хранятся только у вас."
-            : "Файл не найден.";
+            : $"Данных билда {build} для этого формата ещё нет. Нажмите «Скачать».";
     }
 
     private async void OnDownload()
@@ -280,8 +308,7 @@ public partial class MainMenu : Control
         _dataStatus.Text = "Скачиваю с HearthstoneJSON…";
         try
         {
-            var (result, path) = await CardDataDownloader.DownloadAsync(
-                CardDataStore.DefaultBuild, CardDataStore.DefaultLocale, CardDataStore.CacheDirectory);
+            var (result, path) = await CardDataStore.DownloadAsync(CardDataStore.BuildOf(SelectedFormat));
             _dataPath.Text = path;
             UpdateDataStatus();
             _dataStatus.Text = $"Готово: {result.Converted} карт сохранено в {path}.";
@@ -309,7 +336,7 @@ public partial class MainMenu : Control
             return;
         }
 
-        var format = _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
+        var format = SelectedFormat;
         var ids = cards.All
             .Where(c => format is null ? c.Collectible || c.IsImplemented : format.Sets.Contains(c.Set))
             .Select(c => c.Id)
@@ -351,10 +378,11 @@ public partial class MainMenu : Control
             return;
         }
 
+        var format = SelectedFormat;
         CardDatabase cards;
         try
         {
-            cards = CardDataStore.Load(path).Cards;
+            cards = CardDataStore.Load(path, format).Cards;
         }
         catch (Exception e)
         {
@@ -362,7 +390,6 @@ public partial class MainMenu : Control
             return;
         }
 
-        var format = _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
         var seed = ulong.TryParse(_seed.Text.Trim(), out var fixedSeed) ? fixedSeed : (ulong)Random.Shared.NextInt64();
 
         var problems = new List<string>();

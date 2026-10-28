@@ -1,16 +1,22 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Import;
+using BrewStone.Engine.Decks;
 using Godot;
 
 namespace BrewStone.Client.Menu;
 
 /// <summary>
-/// Finds and loads card data (an imported HearthstoneJSON snapshot). Loaded databases are kept,
-/// so going back to the menu and starting again is instant.
+/// Finds and loads card data (imported HearthstoneJSON snapshots, one file per game build).
+/// A format is played with the data of its build and the behaviour of its patch
+/// (<see cref="CardDatabase.ForFormat"/>). Loaded databases are kept, so going back to the menu
+/// and starting again is instant.
 /// </summary>
 public static class CardDataStore
 {
-    public const string DefaultBuild = "22611";
     public const string DefaultLocale = "ruRU";
+
+    /// <summary>The build of the default format.</summary>
+    public static string DefaultBuild => GameFormat.Default.Build ?? "22611";
 
     private static readonly Dictionary<string, (DateTime Modified, CardDatabase Cards, CardDataReport Report)> Loaded = new();
 
@@ -34,28 +40,81 @@ public static class CardDataStore
         }
     }
 
+    /// <summary>The build a format's data comes from (the default build for "no format").</summary>
+    public static string BuildOf(GameFormat? format) => format?.Build ?? DefaultBuild;
+
+    /// <summary>Where the data of a build is (or will be, once downloaded).</summary>
+    public static string PathFor(string build) =>
+        Path.Combine(CacheDirectory, CardDataDownloader.FileName(build, DefaultLocale));
+
+    /// <summary>Whether the data of a build is in the cache.</summary>
+    public static bool Has(string build) => File.Exists(PathFor(build));
+
     /// <summary>The default build's file if it exists, else any data file in the cache.</summary>
     public static string? FindDefault()
     {
-        var directory = CacheDirectory;
-        var preferred = Path.Combine(directory, $"hsjson-{DefaultBuild}-{DefaultLocale}.json");
+        var preferred = PathFor(DefaultBuild);
         if (File.Exists(preferred))
             return preferred;
 
+        var directory = CacheDirectory;
         return Directory.Exists(directory)
             ? Directory.GetFiles(directory, "*.json").OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault()
             : null;
     }
 
-    public static (CardDatabase Cards, CardDataReport Report) Load(string path)
+    /// <summary>Downloads the data of a build into the cache. Returns the saved path.</summary>
+    public static async Task<(ConversionResult Result, string Path)> DownloadAsync(string build) =>
+        await CardDataDownloader.DownloadAsync(build, DefaultLocale, CacheDirectory);
+
+    /// <summary>
+    /// Loads a data file for a format: the built-in cards of the format's patch with the file's data.
+    /// Throws if the file can't be read, or if it is from another build than the format's.
+    /// </summary>
+    public static (CardDatabase Cards, CardDataReport Report) Load(string path, GameFormat? format)
     {
         var full = Path.GetFullPath(path);
+        var builtIn = format is null ? CardDatabase.Default : CardDatabase.ForFormat(format);
+        var key = $"{full}|{builtIn.Patch}";
         var modified = File.GetLastWriteTimeUtc(full);
-        if (Loaded.TryGetValue(full, out var cached) && cached.Modified == modified)
-            return (cached.Cards, cached.Report);
+        if (!Loaded.TryGetValue(key, out var cached) || cached.Modified != modified)
+        {
+            var (cards, report) = builtIn.WithCardData((Path.GetFileName(full), File.ReadAllText(full)));
+            cached = (modified, cards, report);
+            Loaded[key] = cached;
+        }
 
-        var (cards, report) = CardDatabase.Default.WithCardData((Path.GetFileName(full), File.ReadAllText(full)));
-        Loaded[full] = (modified, cards, report);
-        return (cards, report);
+        if (format?.Build is { } build && cached.Cards.DataBuild is { } dataBuild && dataBuild != build)
+        {
+            throw new InvalidDataException(
+                $"Данные карт из билда {dataBuild}, а формату «{format.Name}» нужен билд {build}. Скачайте его в главном меню.");
+        }
+
+        return (cached.Cards, cached.Report);
+    }
+
+    /// <summary>
+    /// The cards of a format from the cache (its build's file), or null with the reason: the file
+    /// isn't downloaded yet or can't be loaded.
+    /// </summary>
+    public static CardDatabase? TryLoad(GameFormat? format, out string? error)
+    {
+        var path = format is null ? Settings.DataPath : PathFor(BuildOf(format));
+        if (path is null || !File.Exists(path))
+        {
+            error = $"Нет данных карт билда {BuildOf(format)}: скачайте их в главном меню.";
+            return null;
+        }
+
+        try
+        {
+            error = null;
+            return Load(path, format).Cards;
+        }
+        catch (Exception e)
+        {
+            error = $"Не удалось загрузить данные карт: {e.Message}";
+            return null;
+        }
     }
 }

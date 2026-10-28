@@ -9,13 +9,41 @@ using BrewStone.Engine.Hosting;
 
 namespace BrewStone.Net;
 
+/// <summary>A format a server offers, with the cards its games run with.</summary>
+/// <param name="Format">Decks must be legal in it and games follow its rules; null: any implemented card.</param>
+/// <param name="Cards">The format's cards (<see cref="CardDatabase.ForFormat"/> plus card data of its build).</param>
+public sealed record ServerFormat(GameFormat? Format, CardDatabase Cards)
+{
+    /// <summary>The id of games without a format.</summary>
+    public const string NoFormatId = "none";
+
+    public string Id => Format?.Id ?? NoFormatId;
+
+    public string Name => Format?.Name ?? "Без проверки колод";
+
+    public FormatInfo Info => new(Id, Name, Format?.Build ?? Cards.DataBuild);
+}
+
 public sealed record MatchServerOptions
 {
-    /// <summary>Card data the games run with (behaviour plus an imported snapshot).</summary>
-    public required CardDatabase Cards { get; init; }
+    /// <summary>
+    /// Card data the games run with (behaviour plus an imported snapshot), for a server with one
+    /// format (<see cref="Format"/>). Not needed when <see cref="Formats"/> is given.
+    /// </summary>
+    public CardDatabase? Cards { get; init; }
 
-    /// <summary>Decks must be legal in this format; null allows any implemented card.</summary>
+    /// <summary>Decks must be legal in this format; null allows any implemented card. Used with <see cref="Cards"/>.</summary>
     public GameFormat? Format { get; init; }
+
+    /// <summary>
+    /// The formats players can choose from in the lobby, each with its own cards. The first is
+    /// chosen at the start, unless <see cref="InitialFormat"/> says otherwise. Empty: the one
+    /// format of <see cref="Cards"/> and <see cref="Format"/>.
+    /// </summary>
+    public IReadOnlyList<ServerFormat> Formats { get; init; } = Array.Empty<ServerFormat>();
+
+    /// <summary>The id of the format chosen at the start (one of <see cref="Formats"/>).</summary>
+    public string? InitialFormat { get; init; }
 
     /// <summary>Accept debug commands (add cards, fill mana) from both players.</summary>
     public bool AllowCheats { get; init; }
@@ -48,6 +76,11 @@ public sealed class MatchServer : IDisposable
     private static readonly Dictionary<Type, PropertyInfo[]> CardIdProperties = new();
 
     private readonly MatchServerOptions _options;
+    private readonly IReadOnlyList<ServerFormat> _formats;
+    private ServerFormat _format;
+
+    /// <summary>The format of the game in progress (the lobby can't change it, but be explicit).</summary>
+    private ServerFormat _gameFormat;
     private readonly object _gate = new();
     private readonly Seat[] _seats = { new(), new() };
     private readonly List<NetConnection> _newcomers = new();
@@ -75,9 +108,43 @@ public sealed class MatchServer : IDisposable
         public int Player;
     }
 
+    /// <exception cref="ArgumentException">No cards, a format twice, or cards that don't fit their format.</exception>
     public MatchServer(MatchServerOptions options)
     {
         _options = options;
+        _formats = options.Formats.Count > 0
+            ? options.Formats
+            : new[] { new ServerFormat(options.Format, options.Cards ?? throw new ArgumentException("A server needs Cards or Formats.", nameof(options))) };
+
+        if (_formats.Select(f => f.Id).Distinct().Count() != _formats.Count)
+            throw new ArgumentException("The same format is offered twice.", nameof(options));
+        foreach (var format in _formats)
+        {
+            if (format.Format is null)
+                continue;
+            if (format.Cards.Patch is { } patch && patch != RuleSet.ParsePatch(format.Format.Patch))
+                throw new ArgumentException($"Format '{format.Id}': the cards are loaded for patch {patch}, the format is from {format.Format.Patch}.", nameof(options));
+            if (format.Cards.DataBuild is { } build && format.Format.Build is { } formatBuild && build != formatBuild)
+                throw new ArgumentException($"Format '{format.Id}': the card data is from build {build}, the format needs {formatBuild}.", nameof(options));
+        }
+
+        _format = options.InitialFormat is { } initial
+            ? _formats.FirstOrDefault(f => f.Id == initial) ?? throw new ArgumentException($"Unknown initial format '{initial}'.", nameof(options))
+            : _formats[0];
+        _gameFormat = _format;
+    }
+
+    /// <summary>The formats players can choose from.</summary>
+    public IReadOnlyList<ServerFormat> Formats => _formats;
+
+    /// <summary>The format the next game is played in.</summary>
+    public ServerFormat Format
+    {
+        get
+        {
+            lock (_gate)
+                return _format;
+        }
     }
 
     /// <summary>The port the server listens on (after <see cref="Start"/>).</summary>
@@ -178,6 +245,10 @@ public sealed class MatchServer : IDisposable
                 BroadcastLobby();
                 break;
 
+            case ChooseFormat choose:
+                ChooseFormatFor(seat, choose.FormatId);
+                break;
+
             case SetReady ready:
                 if (ready.Ready && seat.Setup is null)
                 {
@@ -273,7 +344,7 @@ public sealed class MatchServer : IDisposable
 
         if (returning && _session is not null)
         {
-            connection.Send(new MatchStarted(_matchNumber, seat.Player, PlayerNames(), _options.AllowCheats));
+            connection.Send(MatchStartedFor(seat));
             _session.Send(new RefreshCommand { Player = seat.Player });
             Other(index).Connection?.Send(new Notice($"{seat.Name} снова в игре."));
         }
@@ -322,9 +393,41 @@ public sealed class MatchServer : IDisposable
     {
         seat.Deck = deck;
         seat.Ready = false;
-        var (setup, problems) = deck.TryBuild(_options.Cards, seat.Name ?? "", _options.Format, Random.Shared.Next());
+        var (setup, problems) = deck.TryBuild(_format.Cards, seat.Name ?? "", _format.Format, Random.Shared.Next());
         seat.Setup = setup;
         seat.DeckProblems = problems;
+    }
+
+    /// <summary>A new format for the next game: both decks are checked again and nobody is ready.</summary>
+    private void ChooseFormatFor(Seat seat, string formatId)
+    {
+        if (_session is not null)
+        {
+            seat.Connection?.Send(new Notice("Формат меняется только в лобби, до начала партии."));
+            return;
+        }
+
+        if (_formats.FirstOrDefault(f => f.Id == formatId) is not { } format)
+        {
+            seat.Connection?.Send(new Notice($"На сервере нет формата «{formatId}»."));
+            return;
+        }
+
+        if (format == _format)
+            return;
+
+        _format = format;
+        foreach (var each in _seats)
+        {
+            each.Ready = false;
+            if (each.Deck is { } deck)
+                ChooseDeckFor(each, deck);
+        }
+
+        Log($"{seat.Name} chose the format {format.Name}.");
+        foreach (var each in _seats)
+            each.Connection?.Send(new Notice($"{seat.Name} выбрал формат: {format.Name}."));
+        BroadcastLobby();
     }
 
     private void TryStartMatch()
@@ -348,12 +451,13 @@ public sealed class MatchServer : IDisposable
                 First = SetupOf(first),
                 Second = SetupOf(1 - first),
                 Seed = (ulong)Random.Shared.NextInt64(),
-                Cards = _options.Cards,
-                Format = _options.Format,
+                Cards = _format.Cards,
+                Format = _format.Format,
             },
             new SessionOptions { AllowCheats = _options.AllowCheats });
         session.UpdateQueued += () => Pump(session);
         _session = session;
+        _gameFormat = _format;
         _gameOver = false;
         _matchNumber++;
 
@@ -361,14 +465,18 @@ public sealed class MatchServer : IDisposable
         {
             seat.Ready = false;
             seat.WantsRematch = false;
-            seat.Connection?.Send(new MatchStarted(_matchNumber, seat.Player, PlayerNames(), _options.AllowCheats));
+            seat.Connection?.Send(MatchStartedFor(seat));
         }
 
-        Log($"Game {_matchNumber}: {_seats[first].Name} vs {_seats[1 - first].Name}.");
+        Log($"Game {_matchNumber} ({_format.Name}): {_seats[first].Name} vs {_seats[1 - first].Name}.");
         UpdateAudience();
         BroadcastLobby();
         session.Start();
     }
+
+    /// <summary>The format and build of the game in progress are the ones chosen when it started.</summary>
+    private MatchStarted MatchStartedFor(Seat seat) =>
+        new(_matchNumber, seat.Player, PlayerNames(), _options.AllowCheats, _gameFormat.Id, _gameFormat.Info.Build);
 
     private IReadOnlyList<string> PlayerNames() =>
         _seats.OrderBy(s => s.Player).Select(s => s.Name ?? "?").ToList();
@@ -410,7 +518,7 @@ public sealed class MatchServer : IDisposable
 
         void Add(string? id)
         {
-            if (!string.IsNullOrEmpty(id) && !names.ContainsKey(id) && _options.Cards.TryGet(id, out var card))
+            if (!string.IsNullOrEmpty(id) && !names.ContainsKey(id) && _gameFormat.Cards.TryGet(id, out var card))
                 names[id] = card.Name;
         }
 
@@ -463,10 +571,12 @@ public sealed class MatchServer : IDisposable
 
         return new LobbyState(
             Enumerable.Range(0, _seats.Length).Select(Info).ToList(),
-            _options.Format?.Name ?? "Без проверки колод",
+            _format.Name,
             _options.AllowCheats,
             _session is not null,
-            _options.ShowDecks);
+            _options.ShowDecks,
+            _format.Id,
+            _formats.Select(f => f.Info).ToList());
     }
 
     private void Log(string text) => _options.Log?.Invoke(text);
