@@ -397,7 +397,8 @@ public sealed partial class Game
         if (definition.ChooseOne.Count == 0)
             return option is null ? ActionResult.Ok() : ActionResult.Fail("This card has no options to choose from.");
 
-        // Fandral Staghelm: every option at once, with the first option's target that has one.
+        // Fandral Staghelm: every option at once, with the first option's target that has one;
+        // or the card's own combined effect ("chooseBoth": Druid of the Claw's combined form).
         if (option is null && player is not null && ChoosesBoth(player))
         {
             var options = GetOptions(definition);
@@ -407,7 +408,7 @@ public sealed partial class Game
                 Target = targeted?.Target ?? TargetType.None,
                 TargetFilter = targeted?.TargetFilter,
                 TargetIf = targeted?.TargetIf,
-                OnPlay = options.SelectMany(o => o.OnPlay).ToList(),
+                OnPlay = definition.ChooseBoth.Count > 0 ? definition.ChooseBoth : options.SelectMany(o => o.OnPlay).ToList(),
             };
             return ActionResult.Ok();
         }

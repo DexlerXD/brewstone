@@ -111,6 +111,13 @@ public sealed record CardDefinition
     /// </summary>
     public IReadOnlyList<string> ChooseOne { get; init; } = Array.Empty<string>();
 
+    /// <summary>
+    /// What a Choose One card does when both options are chosen (Fandral Staghelm), if that isn't
+    /// simply both options one after the other: a minion that transforms itself becomes one combined
+    /// form (Druid of the Claw → a 4/6 with Charge and Taunt), not one form and then the other.
+    /// </summary>
+    public IReadOnlyList<Effects.EffectSpec> ChooseBoth { get; init; } = Array.Empty<Effects.EffectSpec>();
+
     /// <summary>Triggers that work while the card is in its owner's hand (Spellstones).</summary>
     public IReadOnlyList<TriggerSpec> HandTriggers { get; init; } = Array.Empty<TriggerSpec>();
 

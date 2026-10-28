@@ -270,6 +270,7 @@ public sealed class CardDatabase
     private IEnumerable<string> Check(CardDefinition card)
     {
         var effects = card.OnPlay
+            .Concat(card.ChooseBoth)
             .Concat(card.Deathrattle)
             .Concat(card.OnDiscard)
             .Concat(card.HandTriggers.SelectMany(t => t.Effects))
