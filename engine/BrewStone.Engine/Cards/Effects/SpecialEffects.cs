@@ -88,7 +88,7 @@ public sealed class ThisTurnTriggerEffect : EffectSpec
 {
     public required TriggerSpec Trigger { get; init; }
 
-    protected override void Run(EffectContext ctx) => ctx.Controller.TurnTriggers.Add(Trigger);
+    protected override void Run(EffectContext ctx) => ctx.Controller.TurnTriggers.Add((Trigger, ctx.Game.NextOrder()));
 
     internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards) =>
         Trigger.Effects.SelectMany(e => e.Link(database, allowMissingCards));
@@ -107,7 +107,7 @@ public sealed class GiveTriggerEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         foreach (var minion in Selectors.Resolve(To, ctx).OfType<Minion>())
-            minion.ExtraTriggers.Add((Trigger, ctx.Controller));
+            minion.ExtraTriggers.Add((Trigger, ctx.Controller, ctx.Game.NextOrder()));
     }
 
     internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards) =>

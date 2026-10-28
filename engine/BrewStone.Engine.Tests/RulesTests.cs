@@ -45,7 +45,7 @@ public class RulesTests
 
     // ---------- R2: order of play ----------
 
-    [Fact(Skip = NotYet + "R2a (Secrets and minions share one order of play)")]
+    [Fact]
     public void R2a_SecretPlayedEarlier_TriggersBeforeANewerMinion()
     {
         var game = Start();
@@ -58,7 +58,7 @@ public class RulesTests
         Assert.Equal(new[] { secret.Id, spotter.Id }, TriggeredSince(game, before));
     }
 
-    [Fact(Skip = NotYet + "R2a (weapons and minions share one order of play)")]
+    [Fact]
     public void R2a_WeaponEquippedEarlier_TriggersBeforeANewerMinion()
     {
         var game = Start();
@@ -70,6 +70,38 @@ public class RulesTests
 
         var ours = TriggeredSince(game, before).Where(id => id == weapon.Id || id == imp.Id).ToList();
         Assert.Equal(new[] { weapon.Id, imp.Id }, ours);
+    }
+
+    [Fact]
+    public void R2d_DominantPlayer_IsPickedFromTheSeed_AndDoesNotChangeTheGamesRandomNumbers()
+    {
+        Game New(ulong seed, int? dominant = null) => new(new GameSetup
+        {
+            First = new PlayerSetup { Name = "A", Hero = TestCards.MageHero, Deck = TestGame.Motes(30).ToList() },
+            Second = new PlayerSetup { Name = "B", Hero = TestCards.WarlockHero, Deck = TestGame.Motes(30).ToList() },
+            Seed = seed,
+            Cards = RulesCards.Database,
+            CoinId = TestCards.CoinId,
+            DominantPlayer = dominant,
+        });
+
+        var picked = Enumerable.Range(0, 20).Select(seed => New((ulong)seed).DominantPlayer.Index).ToList();
+        Assert.Equal(picked, Enumerable.Range(0, 20).Select(seed => New((ulong)seed).DominantPlayer.Index).ToList());
+        Assert.Contains(0, picked);
+        Assert.Contains(1, picked);
+
+        Assert.Equal(1, New(5, dominant: 1).DominantPlayer.Index);
+        Assert.Equal(New(5, dominant: 0).Rng.NextULong(), New(5, dominant: 1).Rng.NextULong());
+    }
+
+    [Fact]
+    public void R2a_DominantPlayersHero_IsOlderThanEverythingElse()
+    {
+        var game = TestGame.Start(cards: RulesCards.Database, dominantPlayer: 1);
+        var minion = game.PutOnBoard(game.P1(), RulesCards.Footman);
+
+        Assert.True(game.P2().Hero.Order < game.P1().Hero.Order);
+        Assert.True(game.P1().Hero.Order < minion.Order);
     }
 
     [Fact(Skip = NotYet + "R2b (simultaneous damage events resolve in order of play, not board order)")]
@@ -86,13 +118,11 @@ public class RulesTests
         Assert.Equal(new[] { older.Id, newer.Id }, TriggeredSince(game, before));
     }
 
-    [Fact(Skip = NotYet + "DP1 (both players' triggers on one event: the dominant player's first, each side in order of play)")]
+    [Fact]
     public void DP1_DominantPlayersTriggers_ResolveFirst_RegardlessOfOrderOfPlay()
     {
         // Two Flesheating Ghouls: the dominant player's goes first even if it is newer.
-        // The dominant player is picked once per game from the seed; when GameSetup gets a way to set it,
-        // set it to P1 here explicitly. Until then the test assumes P1.
-        var game = Start();
+        var game = TestGame.Start(cards: RulesCards.Database, dominantPlayer: 0);
         var theirs = game.PutOnBoard(game.P2(), RulesCards.Gravewatch);
         var ours = game.PutOnBoard(game.P1(), RulesCards.Gravewatch);
         var victim = game.PutOnBoard(game.P2(), RulesCards.Footman);
@@ -153,7 +183,7 @@ public class RulesTests
 
     // ---------- R7: the Death phase ----------
 
-    [Fact(Skip = NotYet + "R7 (all triggers of one death resolve in order of play; Deathrattles have no priority)")]
+    [Fact]
     public void R7_OlderDeathTrigger_ResolvesBeforeTheDeadMinionsDeathrattle()
     {
         var game = Start();
@@ -180,6 +210,24 @@ public class RulesTests
     }
 
     [Fact]
+    public void R7_GivenDeathrattle_HasItsOwnPlaceInTheOrderOfPlay()
+    {
+        // Ancestral Spirit-like: a Deathrattle given after the Mourner arrived resolves after the
+        // Mourner's trigger, while the minion's own Deathrattle resolves before it.
+        var game = Start();
+        var ghoul = game.PutOnBoard(game.P2(), RulesCards.Ghoul);
+        var mourner = game.PutOnBoard(game.P2(), RulesCards.Mourner);
+        game.GiveDeathrattle(ghoul, RulesCards.Seedling.Deathrattle);
+        var before = game.Log.Count;
+
+        game.Play(RulesCards.Smite, ghoul).AssertOk();
+
+        Assert.Equal(new[] { ghoul.Id, mourner.Id, ghoul.Id }, TriggeredSince(game, before));
+        var sprout = Assert.Single(game.P2().Board, m => m.Definition == RulesCards.Sprout);
+        Assert.Equal(0, sprout.Damage); // summoned after the Ghoul's damage
+    }
+
+    [Fact]
     public void R7_MinionsDyingTogether_DoNotSeeEachOthersDeaths()
     {
         // Cult Master and a friendly minion killed by the same spell.
@@ -193,7 +241,7 @@ public class RulesTests
         Assert.Equal(0, game.P2().Hero.Armor);
     }
 
-    [Fact(Skip = NotYet + "MPR1 (a minion removed from play mid-phase loses its queued triggers; Deathrattles are the exception, MPR2)")]
+    [Fact]
     public void MPR1_TriggerOfAMinionBouncedByAnEarlierDeathrattle_DoesNotResolve()
     {
         // Anub'ar Ambusher then Cult Master: the Deathrattle returns the Cult Master before it can draw.
@@ -406,7 +454,7 @@ public class RulesTests
 
     // ---------- Known bugs found while checking the rules ----------
 
-    [Fact(Skip = NotYet + "B1 [crash] (Lifesteal turned into damage by Auchenai deals that damage once; the engine loops until the stack overflows). Fixed in PR #17: remove this Skip after merging it")]
+    [Fact]
     public void B1_LifestealWithAuchenai_DamagesTheOwnHeroOnce()
     {
         var game = Start();

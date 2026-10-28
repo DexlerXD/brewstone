@@ -10,7 +10,8 @@ internal static class TestGame
 {
     /// <summary>
     /// Creates and starts a game with unshuffled decks (top = first card).
-    /// By default both decks are 30 Motes, P1 is a Mage hero, P2 a Warlock hero.
+    /// By default both decks are 30 Motes, P1 is a Mage hero, P2 a Warlock hero,
+    /// and P1 is the dominant player (their triggers go first when both players' answer one event).
     /// </summary>
     public static Game Start(
         IEnumerable<CardDefinition>? firstDeck = null,
@@ -18,7 +19,8 @@ internal static class TestGame
         ulong seed = 1,
         CardDefinition? firstHero = null,
         CardDefinition? secondHero = null,
-        CardDatabase? cards = null)
+        CardDatabase? cards = null,
+        int dominantPlayer = 0)
     {
         var game = new Game(new GameSetup
         {
@@ -38,6 +40,7 @@ internal static class TestGame
             ShuffleDecks = false,
             Cards = cards ?? TestCards.Database,
             CoinId = TestCards.CoinId,
+            DominantPlayer = dominantPlayer,
         });
 
         game.Start();

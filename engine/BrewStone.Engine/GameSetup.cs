@@ -38,6 +38,13 @@ public sealed record GameSetup
     /// <summary>Who answers the mulligan, Discover and other choices. By default: keep, pick at random.</summary>
     public IPlayerChoices Choices { get; init; } = RandomChoices.Instance;
 
+    /// <summary>
+    /// The dominant player (0 or 1): when both players' triggers answer the same event, all of this
+    /// player's resolve first (Hearthstone's "Dominant Player", PLAYER_ID 1). It doesn't depend on who
+    /// goes first. Null: picked from <see cref="Seed"/>, so the same seed always gives the same one.
+    /// </summary>
+    public int? DominantPlayer { get; init; }
+
     /// <summary>If set, random cards ("add a random Dragon to your hand") only come from this format.</summary>
     public Decks.GameFormat? Format { get; init; }
 }

@@ -34,13 +34,41 @@ public sealed partial class Game
         public TriggerEvent? Event { get; init; }
     }
 
-    /// <summary>Queues every trigger in play that listens to this event.</summary>
+    /// <summary>A trigger that answers an event, with what decides its place in the queue.</summary>
+    /// <param name="Controller">Whose trigger it is: the dominant player's go first.</param>
+    /// <param name="Zone">Where it is: in play (0), in the deck (1), in the hand (2).</param>
+    /// <param name="Order">Its place in the order of play (in the deck or hand: its place there).</param>
+    private readonly record struct Listener(PendingEffect Effect, Player Controller, int Zone, long Order);
+
+    private const int InPlay = 0, InDeck = 1, InHand = 2;
+
+    /// <summary>
+    /// The queue order for triggers answering one event (Advanced rulebook, Rules 2a and DP1): first
+    /// all of the dominant player's triggers, then the other player's; for each player those in play
+    /// before those in the deck and hand; then the order of play, oldest first.
+    /// </summary>
+    private IEnumerable<PendingEffect> InQueueOrder(IEnumerable<Listener> listeners) =>
+        listeners
+            .OrderBy(l => l.Controller == DominantPlayer ? 0 : 1)
+            .ThenBy(l => l.Zone)
+            .ThenBy(l => l.Order)
+            .Select(l => l.Effect);
+
+    /// <summary>Queues every trigger that listens to this event, in queue order.</summary>
     /// <param name="cause">What caused the event (the damage source), for triggers with "by".</param>
     /// <param name="amount">Damage dealt, health restored, armor gained ("deal that much damage").</param>
     internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null, int? amount = null)
     {
+        foreach (var pending in InQueueOrder(Listeners(triggerEvent, subject, cause, amount)))
+            _pending.Enqueue(pending);
+    }
+
+    /// <summary>Every trigger that listens to this event, in no particular order.</summary>
+    private List<Listener> Listeners(TriggerEvent triggerEvent, Entity subject, Entity? cause, int? amount)
+    {
         var subjectOwner = ControllerOf(subject);
         var causeOwner = ControllerOf(cause);
+        var result = new List<Listener>();
 
         bool Listens(TriggerSpec trigger, Entity owner, Player ownerPlayer) =>
             trigger.Event == triggerEvent
@@ -61,63 +89,63 @@ public sealed partial class Game
                 EventAmount = amount,
             }));
 
-        void Queue(string kind, Entity source, Player controller, TriggerSpec trigger, int times = 1)
+        void Add(string kind, Entity source, Player controller, TriggerSpec trigger, int zone, long order, int times = 1)
         {
+            if (trigger.Effects.Count == 0)
+                return;
             for (var i = 0; i < times; i++)
             {
-                if (trigger.Effects.Count > 0)
-                    _pending.Enqueue(new PendingEffect(kind, source, controller, trigger.Effects, subject, null)
-                    {
-                        Amount = amount,
-                        Event = trigger.Event,
-                    });
+                var pending = new PendingEffect(kind, source, controller, trigger.Effects, subject, null)
+                {
+                    Amount = amount,
+                    Event = trigger.Event,
+                };
+                result.Add(new Listener(pending, controller, zone, order));
             }
         }
 
-        foreach (var minion in AllMinions.OrderBy(m => m.PlayOrder).ToList())
+        foreach (var minion in AllMinions.ToList())
         {
             // Drakkari Enchanter: end of turn effects twice.
             var times = triggerEvent == TriggerEvent.TurnEnd && HasFlag(minion.Controller, PlayerFlag.EndOfTurnTwice) ? 2 : 1;
             foreach (var trigger in minion.Triggers)
             {
                 if (Listens(trigger, minion, minion.Controller))
-                    Queue("trigger", minion, minion.Controller, trigger, times);
+                    Add("trigger", minion, minion.Controller, trigger, InPlay, minion.Order, times);
             }
 
             if (minion.IsSilenced)
                 continue;
-            foreach (var (trigger, owner) in minion.ExtraTriggers)
+            // Given triggers work for whoever gave them and have their own place in the order of play.
+            foreach (var (trigger, owner, order) in minion.ExtraTriggers)
             {
                 if (Listens(trigger, minion, owner))
-                    Queue("trigger", minion, owner, trigger);
+                    Add("trigger", minion, owner, trigger, InPlay, order);
             }
         }
 
         foreach (var player in Players)
         {
-            if (player.Weapon is not { } weapon)
-                continue;
-
-            foreach (var trigger in weapon.Definition.Triggers)
+            if (player.Weapon is { } weapon)
             {
-                if (Listens(trigger, weapon, player))
-                    Queue("trigger", weapon, player, trigger);
+                foreach (var trigger in weapon.Definition.Triggers)
+                {
+                    if (Listens(trigger, weapon, player))
+                        Add("trigger", weapon, player, trigger, InPlay, weapon.Order);
+                }
             }
-        }
 
-        foreach (var player in Players)
-        {
             foreach (var trigger in player.HeroPower.Triggers)
             {
                 if (Listens(trigger, player.Hero, player))
-                    Queue("trigger", player.Hero, player, trigger);
+                    Add("trigger", player.Hero, player, trigger, InPlay, player.HeroPowerOrder);
             }
 
             // "This turn, whenever..." (Stampede).
-            foreach (var trigger in player.TurnTriggers.ToList())
+            foreach (var (trigger, order) in player.TurnTriggers.ToList())
             {
                 if (Listens(trigger, player.Hero, player))
-                    Queue("trigger", player.Hero, player, trigger);
+                    Add("trigger", player.Hero, player, trigger, InPlay, order);
             }
 
             // Quests listen on both players' turns.
@@ -126,44 +154,48 @@ public sealed partial class Game
                 foreach (var trigger in quest.Definition.Triggers)
                 {
                     if (Listens(trigger, quest, player))
-                        Queue("quest", quest, player, trigger);
+                        Add("quest", quest, player, trigger, InPlay, quest.Order);
+                }
+            }
+
+            // Secrets only work during the opponent's turn. FatalDamage is handled by DealDamage.
+            if (player != CurrentPlayer)
+            {
+                foreach (var secret in player.Secrets.ToList())
+                {
+                    foreach (var trigger in secret.Definition.Triggers)
+                    {
+                        if (trigger.Event != TriggerEvent.FatalDamage && Listens(trigger, secret, player))
+                            Add("secret", secret, player, trigger, InPlay, secret.Order);
+                    }
+                }
+            }
+
+            // Cards in the deck and hand: after the player's triggers in play, in their place in the zone.
+            // (The rulebook has hand before deck; that order is unconfirmed after patch 9.2, so the
+            // engine keeps deck before hand, as before.)
+            var deck = player.Deck.ToList();
+            for (var i = 0; i < deck.Count; i++)
+            {
+                foreach (var trigger in deck[i].Definition.DeckTriggers)
+                {
+                    if (Listens(trigger, deck[i], player))
+                        Add("deckTrigger", deck[i], player, trigger, InDeck, i);
+                }
+            }
+
+            var hand = player.Hand.ToList();
+            for (var i = 0; i < hand.Count; i++)
+            {
+                foreach (var trigger in hand[i].Definition.HandTriggers)
+                {
+                    if (Listens(trigger, hand[i], player))
+                        Add("handTrigger", hand[i], player, trigger, InHand, i);
                 }
             }
         }
 
-        // Secrets only work during the opponent's turn. FatalDamage is handled by DealDamage.
-        foreach (var player in Players.Where(p => p != CurrentPlayer))
-        {
-            foreach (var secret in player.Secrets.ToList())
-            {
-                foreach (var trigger in secret.Definition.Triggers)
-                {
-                    if (trigger.Event != TriggerEvent.FatalDamage && Listens(trigger, secret, player))
-                        Queue("secret", secret, player, trigger);
-                }
-            }
-        }
-
-        foreach (var player in Players)
-        {
-            foreach (var card in player.Deck.Where(c => c.Definition.DeckTriggers.Count > 0).ToList())
-            {
-                foreach (var trigger in card.Definition.DeckTriggers)
-                {
-                    if (Listens(trigger, card, player))
-                        Queue("deckTrigger", card, player, trigger);
-                }
-            }
-
-            foreach (var card in player.Hand.Where(c => c.Definition.HandTriggers.Count > 0).ToList())
-            {
-                foreach (var trigger in card.Definition.HandTriggers)
-                {
-                    if (Listens(trigger, card, player))
-                        Queue("handTrigger", card, player, trigger);
-                }
-            }
-        }
+        return result;
     }
 
     /// <summary>"This minion deals damage": the cause is the owner (for a weapon: its hero).</summary>
@@ -213,6 +245,18 @@ public sealed partial class Game
                 throw new InvalidOperationException("Too many chained effects; is there an infinite loop?");
 
             var pending = _pending.Dequeue();
+
+            // A minion or weapon that left play in the middle of the phase (returned to hand,
+            // transformed) takes its queued triggers with it. Deathrattles still resolve
+            // (Advanced rulebook, "Mid-Phase removal and triggers").
+            if (pending.Kind == "trigger" && pending.Source switch
+                {
+                    Minion minion => !IsInPlay(minion),
+                    Weapon weapon => weapon.Owner.Weapon != weapon,
+                    _ => false,
+                })
+                continue;
+
             if (pending.Kind == "secret")
             {
                 // A Secret triggers only once, even if two events queued it.
@@ -271,7 +315,7 @@ public sealed partial class Game
 
         var dead = AllMinions
             .Where(m => m.IsMortallyWounded)
-            .OrderBy(m => m.PlayOrder)
+            .OrderBy(m => m.Order)
             .ToList();
 
         // Remove everyone first, so a minion dying at the same time
@@ -286,11 +330,22 @@ public sealed partial class Game
             Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
         }
 
+        // Deaths in the order of play; for each, its Deathrattles and the "when a minion dies"
+        // triggers together in queue order: Deathrattles have no priority (Advanced rulebook, Rule 7).
         for (var i = 0; i < dead.Count; i++)
         {
             var minion = dead[i];
-            Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion, positions[i]);
-            Fire(TriggerEvent.MinionDied, minion);
+            var listeners = Listeners(TriggerEvent.MinionDied, minion, cause: null, amount: null);
+            foreach (var (effects, order) in minion.DeathrattlesInOrder())
+            {
+                if (effects.Count > 0)
+                    listeners.Add(new Listener(
+                        new PendingEffect("deathrattle", minion, minion.Controller, effects, minion, positions[i]),
+                        minion.Controller, InPlay, order));
+            }
+
+            foreach (var pending in InQueueOrder(listeners))
+                _pending.Enqueue(pending);
         }
 
         if (dead.Count > 0)

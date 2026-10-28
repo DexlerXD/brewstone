@@ -11,6 +11,13 @@ public abstract class Entity
 {
     public int Id { get; }
 
+    /// <summary>
+    /// Order of play: when the entity last entered play (bigger is newer), from one counter for
+    /// everything in play: minions, heroes, weapons, Secrets, Quests. Simultaneous triggers and
+    /// deaths resolve oldest first. 0 for cards that never were in play.
+    /// </summary>
+    public long Order { get; internal set; }
+
     protected Entity(int id)
     {
         Id = id;
@@ -234,12 +241,6 @@ public sealed class Minion : Character
     /// <summary>Whose minions the remembered ones were (Moat Lurker resummons them for their owner).</summary>
     internal List<Player> RememberedOwners { get; } = new();
 
-    /// <summary>
-    /// Global summon order. Used to resolve simultaneous events
-    /// (deaths, triggers) in the order Hearthstone does.
-    /// </summary>
-    public int PlayOrder { get; }
-
     public override string Name => Definition.Name;
 
     public override bool HasTaunt => HasKeyword(Keyword.Taunt);
@@ -270,8 +271,11 @@ public sealed class Minion : Character
     /// </summary>
     public bool IsDormant { get; internal set; }
 
-    /// <summary>Triggers given by other cards, working for whoever gave them (Blessing of Wisdom).</summary>
-    public List<(TriggerSpec Trigger, Player Owner)> ExtraTriggers { get; } = new();
+    /// <summary>
+    /// Triggers given by other cards, working for whoever gave them (Blessing of Wisdom).
+    /// Like Hearthstone's enchantments, each has its own place in the order of play.
+    /// </summary>
+    public List<(TriggerSpec Trigger, Player Owner, long Order)> ExtraTriggers { get; } = new();
 
     /// <summary>Spells its controller cast on this minion (Primalfin Champion).</summary>
     public List<CardDefinition> SpellsCastOnThis { get; } = new();
@@ -287,23 +291,36 @@ public sealed class Minion : Character
     public IReadOnlyList<AuraSpec> Auras =>
         IsSilenced || IsDormant ? Array.Empty<AuraSpec>() : Definition.Auras;
 
-    /// <summary>Deathrattles given by other effects (Living Spores, Ancestral Spirit). Silence removes them.</summary>
-    public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
+    /// <summary>
+    /// Deathrattles given by other effects (Living Spores, Ancestral Spirit), each with its own place
+    /// in the order of play. Silence removes them.
+    /// </summary>
+    public List<(IReadOnlyList<Cards.Effects.EffectSpec> Effects, long Order)> ExtraDeathrattles { get; } = new();
 
+    /// <summary>All of its Deathrattles: its own (unless silenced), then the given ones.</summary>
     public IReadOnlyList<Cards.Effects.EffectSpec> Deathrattle =>
         ExtraDeathrattles.Count == 0
             ? IsSilenced ? Array.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle
             : (IsSilenced ? Enumerable.Empty<Cards.Effects.EffectSpec>() : Definition.Deathrattle)
-                .Concat(ExtraDeathrattles.SelectMany(d => d)).ToList();
+                .Concat(ExtraDeathrattles.SelectMany(d => d.Effects)).ToList();
 
-    internal Minion(int id, Player controller, CardDefinition definition, int playOrder)
+    /// <summary>Its Deathrattles with their places in the order of play: its own has the minion's.</summary>
+    internal IEnumerable<(IReadOnlyList<Cards.Effects.EffectSpec> Effects, long Order)> DeathrattlesInOrder()
+    {
+        if (!IsSilenced && Definition.Deathrattle.Count > 0)
+            yield return (Definition.Deathrattle, Order);
+        foreach (var given in ExtraDeathrattles)
+            yield return given;
+    }
+
+    internal Minion(int id, Player controller, CardDefinition definition, long order)
         : base(id, controller)
     {
         Definition = definition;
         BaseAttack = definition.Attack;
         BaseMaxHealth = definition.Health;
         Keywords = definition.Keywords;
-        PlayOrder = playOrder;
+        Order = order;
         IsSummoningSick = true;
     }
 
