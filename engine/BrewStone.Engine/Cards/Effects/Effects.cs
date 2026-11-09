@@ -197,6 +197,8 @@ public sealed class SilenceEffect : EffectSpec
 /// </summary>
 public sealed class DrawEffect : EffectSpec
 {
+    public bool LowestCost { get; init; }
+
     public int Count { get; init; } = 1;
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
@@ -212,7 +214,7 @@ public sealed class DrawEffect : EffectSpec
                 if (Where is null)
                     ctx.Game.DrawCard(player);
                 else
-                    ctx.Game.DrawMatching(player, Where);
+                    ctx.Game.DrawMatching(player, Where, LowestCost);
             }
         }
     }

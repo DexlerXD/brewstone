@@ -742,12 +742,18 @@ public sealed partial class Game
             .ToList();
 
     /// <summary>Draws a random card matching the filter from the deck. Nothing happens if there is none.</summary>
-    public Card? DrawMatching(Player player, Filter filter)
+    public Card? DrawMatching(Player player, Filter filter, bool lowestCost = false)
     {
         var matching = player.Deck.Where(c => filter.Matches(c.Definition)).ToList();
         if (matching.Count == 0)
             return null;
 
+        if (lowestCost)
+        {
+            // Deck costs include individual modifications, not auras that apply to cards in hand.
+            var minimum = matching.Min(c => Math.Max(0, c.Cost + c.CostChange));
+            matching = matching.Where(c => Math.Max(0, c.Cost + c.CostChange) == minimum).ToList();
+        }
         var card = Rng.Pick(matching);
         player.Deck.Remove(card);
 

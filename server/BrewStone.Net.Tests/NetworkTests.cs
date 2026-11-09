@@ -356,6 +356,17 @@ public sealed class NetworkTests : IDisposable
         WaitUntil(() => alice.Match!.Match == 2 && bob.Match!.Match == 2, "second game");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Card_destruction_visibility_survives_json(bool reveal)
+    {
+        var update = new EventsUpdate(new GameEvent[] { new CardDestroyed(0, 7, "T_MOTE", true) { Reveal = reveal } }, new Dictionary<int, string>()) { Views = Array.Empty<GameView>() };
+        var message = new MatchUpdate(update, new Dictionary<string, string>());
+        var back = Assert.IsType<MatchUpdate>(NetJson.Deserialize(NetJson.Serialize(message)));
+        Assert.Equal(reveal, Assert.IsType<CardDestroyed>(Assert.IsType<EventsUpdate>(back.Update).Events.Single()).Reveal);
+    }
+
     [Fact]
     public void Messages_survive_the_trip_through_json()
     {

@@ -740,6 +740,7 @@ internal sealed class CardLoader
             "silence" => new SilenceEffect { To = To(f), If = condition },
             "draw" => new DrawEffect
             {
+                LowestCost = f.Bool("lowestCost"),
                 Count = f.Int("count", 1),
                 Player = PlayerOf(f),
                 Where = Where(f),

@@ -304,13 +304,13 @@ public sealed partial class Game
     public void RevealCard(Card card) => Raise(new CardRevealed(card.Owner.Index, card.Id, card.Definition.Id));
 
     /// <summary>Destroys a card in a hand or deck, openly (Skulking Geist).</summary>
-    public void DestroyCardInHandOrDeck(Card card)
+    public void DestroyCardInHandOrDeck(Card card, bool reveal = true)
     {
         var owner = card.Owner;
         var fromHand = owner.Hand.Remove(card);
         if (!fromHand && !owner.Deck.Remove(card))
             return;
-        Raise(new CardDestroyed(owner.Index, card.Id, card.Definition.Id, fromHand));
+        Raise(new CardDestroyed(owner.Index, card.Id, card.Definition.Id, fromHand) { Reveal = reveal });
     }
 
     /// <summary>Takes a card out of the deck without drawing it (Grand Archivist, Army of the Dead).</summary>

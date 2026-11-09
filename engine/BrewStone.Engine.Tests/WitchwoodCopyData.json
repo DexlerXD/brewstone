@@ -1,0 +1,15 @@
+[
+  {"attack": 8, "cardClass": "HUNTER", "collectible": true, "cost": 10, "health": 8, "id": "GIL_128", "mechanics": ["BATTLECRY"], "name": "Emeriss", "race": "DRAGON", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 7, "health": 3, "id": "GIL_198", "mechanics": ["BATTLECRY"], "name": "Azalina Soulthief", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 5, "cardClass": "PRIEST", "collectible": true, "cost": 6, "health": 5, "id": "GIL_840", "mechanics": ["BATTLECRY"], "name": "Lady in White", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 2, "id": "GIL_125", "mechanics": ["BATTLECRY"], "name": "Mad Hatter", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "SHAMAN", "collectible": true, "cost": 4, "health": 3, "id": "GIL_583", "mechanics": ["BATTLECRY", "TAUNT"], "name": "Totem Cruncher", "race": "BEAST", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "WARLOCK", "collectible": true, "cost": 3, "health": 2, "id": "GIL_515", "mechanics": ["BATTLECRY", "RUSH"], "name": "Ratcatcher", "set": "GILNEAS", "type": "MINION"},
+  {"cardClass": "MAGE", "collectible": true, "cost": 2, "id": "GIL_548", "name": "Book of Specters", "set": "GILNEAS", "type": "SPELL"},
+  {"cardClass": "WARRIOR", "collectible": true, "cost": 6, "id": "GIL_537", "mechanics": ["AFFECTED_BY_SPELL_POWER"], "name": "Deadly Arsenal", "set": "GILNEAS", "type": "SPELL"},
+  {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 3, "id": "GIL_584", "mechanics": ["BATTLECRY"], "name": "Witchwood Piper", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "MAGE", "collectible": true, "cost": 2, "health": 2, "id": "GIL_691", "mechanics": ["TRIGGER_VISUAL"], "name": "Archmage Arugal", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 5, "health": 6, "id": "GIL_620", "mechanics": ["TRIGGER_VISUAL"], "name": "Dollmaster Dorian", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 4, "cardClass": "PALADIN", "collectible": true, "cost": 4, "health": 3, "id": "GIL_817", "mechanics": ["DIVINE_SHIELD", "TRIGGER_VISUAL"], "name": "The Glass Knight", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "HUNTER", "collectible": true, "cost": 4, "health": 4, "id": "GIL_607", "mechanics": ["TRIGGER_VISUAL"], "name": "Toxmonger", "set": "GILNEAS", "type": "MINION"}
+]

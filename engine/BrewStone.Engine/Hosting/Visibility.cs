@@ -29,11 +29,15 @@ public static class Visibility
 
     private static EventsUpdate ForPlayer(EventsUpdate update, int player)
     {
-        var hidden = update.HiddenFrom.Count > player ? update.HiddenFrom[player] : new HashSet<int>();
+        var hidden = update.HiddenFrom.Count > player ? update.HiddenFrom[player].ToHashSet() : new HashSet<int>();
+        // Removed cards are no longer in the snapshot's hand/deck sets. Concealed replacements
+        // must still hide their identities, names and earlier hand-stat snapshots in this update.
+        hidden.UnionWith(update.Events.OfType<CardDestroyed>().Where(d => !d.Reveal && d.PlayerIndex != player).Select(d => d.CardId));
         bool Hidden(int cardId) => hidden.Contains(cardId);
 
         var events = update.Events.Select(e => e switch
         {
+            CardDestroyed d when !d.Reveal && d.PlayerIndex != player => d with { CardDefinitionId = "" },
             CardDrawn d when Hidden(d.CardId) => d with { CardDefinitionId = "" },
             CardAddedToHand a when Hidden(a.CardId) => a with { CardDefinitionId = "" },
             CardShuffledIntoDeck s when Hidden(s.CardId) => s with { CardDefinitionId = "" },

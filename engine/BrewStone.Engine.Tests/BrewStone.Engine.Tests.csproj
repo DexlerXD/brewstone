@@ -18,6 +18,7 @@
     <Using Include="Xunit" />
     <EmbeddedResource Include="WitchwoodBatchData.json" />
     <EmbeddedResource Include="WitchwoodConditionalData.json" />
+    <EmbeddedResource Include="WitchwoodCopyData.json" />
   </ItemGroup>
 
   <ItemGroup>
