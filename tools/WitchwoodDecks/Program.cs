@@ -1,0 +1,84 @@
+using System.Text.Json;
+using BrewStone.Engine;
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Decks;
+using BrewStone.Engine.Hosting;
+
+// Offline acceptance recipes, not a promise that the in-development format is ready.
+// WitchwoodDecks <converted 23966 data.json> [games per ordered pair, including mirrors]
+if (args.Length is < 1 or > 2)
+{
+    Console.Error.WriteLine("Usage: WitchwoodDecks <converted 23966 data.json> [games per ordered pair]");
+    return 2;
+}
+try
+{
+    var repeats = args.Length == 2 ? int.Parse(args[1]) : 0;
+    if (repeats < 0) throw new ArgumentException("Games per pair must be nonnegative.");
+    var recipes = JsonSerializer.Deserialize<Recipes>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "witchwood-decks.json")),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("Missing recipes.");
+    var format = GameFormat.Get(recipes.Format);
+    var cards = CardDatabase.ForFormat(format).WithCardData(("data.json", File.ReadAllText(args[0]))).Database;
+    if (cards.DataBuild != format.Build) throw new ArgumentException($"Expected build {format.Build}, got {cards.DataBuild ?? "unknown"}.");
+    var decks = new List<PlayerSetup>();
+    foreach (var recipe in recipes.Decks)
+    {
+        var setup = new PlayerSetup { Name = recipe.Name, Hero = cards.Get(recipe.Hero),
+            Deck = recipe.Cards.SelectMany(c => Enumerable.Repeat(cards.Get(c.Id), c.Count)).ToList() };
+        var errors = DeckRules.Validate(setup.Hero, setup.Deck, format).ToList();
+        if (recipe.Parity is { } parity)
+        {
+            var remainder = parity switch { "odd" => 1, "even" => 0, _ => throw new InvalidDataException($"Unknown parity: {parity}") };
+            if (setup.Deck.Any(c => c.Cost % 2 != remainder)) errors.Add("Printed costs do not match the recipe parity.");
+        }
+        foreach (var id in recipe.Required)
+            if (!cards.TryGet(id, out var needed) || !needed.IsImplemented || needed.IsAwaitingData)
+                errors.Add($"Required token/power/variant is not ready: {id}");
+        if (setup.Hero.DbfId is null || setup.Deck.Any(c => c.DbfId is null)) errors.Add("Missing dbfIds for deck-code export.");
+        if (errors.Count != 0) throw new InvalidDataException($"{recipe.Id}: {string.Join("; ", errors)}");
+        var code = DeckCode.FromSetup(setup);
+        var roundTrip = DeckCode.ToPlayerSetup(code, cards, recipe.Name);
+        if (roundTrip.Hero.Id != setup.Hero.Id || !roundTrip.Deck.Select(c => c.Id).Order().SequenceEqual(setup.Deck.Select(c => c.Id).Order()))
+            throw new InvalidDataException($"{recipe.Id}: deck-code round trip changed the deck.");
+        decks.Add(setup);
+        Console.WriteLine($"OK {recipe.Id}: {setup.Deck.Count} legal cards; required tokens/powers/variants loaded.");
+        Console.WriteLine(code);
+    }
+
+    var completed = 0;
+    foreach (var first in decks)
+    foreach (var second in decks)
+    for (var repeat = 0; repeat < repeats; repeat++)
+    {
+        var seed = completed;
+        using var session = new GameSession(new GameSetup { First = first, Second = second, Cards = cards, Format = format, Seed = (ulong)seed },
+            new SessionOptions { Bots = new Dictionary<int, IBot> { [0] = new SimpleBot(seed), [1] = new SimpleBot(seed + 100) }, BotDelay = TimeSpan.Zero });
+        session.Start();
+        var over = false;
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            var update = session.WaitForUpdate(TimeSpan.FromSeconds(1));
+            if (update is SessionCrashed crash) throw new InvalidOperationException(crash.Error);
+            if (update is CommandFailed failed && failed.Error.StartsWith("Engine", StringComparison.Ordinal))
+                throw new InvalidOperationException(failed.Error);
+            if (update is null) continue;
+            if (update.Views[0].Phase == GamePhase.Over) { over = true; break; }
+            if (update.Views[0].Turn > 120) break;
+        }
+        if (!over) throw new TimeoutException($"Stuck match: seed {seed}, {first.Name} vs {second.Name}");
+        completed++;
+        Console.WriteLine($"OK game {seed}: {first.Name} vs {second.Name}");
+    }
+    Console.WriteLine($"Verified {decks.Count} recipes; completed {completed} bot games. Format remains in development.");
+    return 0;
+}
+catch (Exception error) when (error is IOException or InvalidDataException or CardDataException or ArgumentException or InvalidOperationException or FormatException or JsonException or KeyNotFoundException or TimeoutException)
+{
+    Console.Error.WriteLine(error.Message);
+    return 1;
+}
+
+internal sealed record Recipes(string Format, IReadOnlyList<Recipe> Decks);
+internal sealed record Recipe(string Id, string Name, string Hero, string? Parity, IReadOnlyList<RecipeCard> Cards, IReadOnlyList<string> Required);
+internal sealed record RecipeCard(string Id, int Count);
