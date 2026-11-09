@@ -1,0 +1,14 @@
+{
+  "behaviourOnly": true,
+  "set": "GILNEAS",
+  "cards": [
+    { "id": "GIL_803", "name": "Militia Commander", "type": "minion",
+      "battlecry": [ { "do": "buff", "attack": 3, "thisTurn": true, "to": "self" } ] },
+    { "id": "GIL_654", "name": "Warpath", "type": "spell",
+      "effects": [ { "do": "damage", "amount": 1, "to": "allMinions" } ] },
+    { "id": "GIL_506", "name": "Cheap Shot", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "damage", "amount": 2, "to": "target" } ] },
+    { "id": "GIL_145", "name": "Sound the Bells!", "type": "spell", "target": "anyMinion",
+      "effects": [ { "do": "buff", "attack": 1, "health": 2, "to": "target" } ] }
+  ]
+}

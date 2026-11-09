@@ -230,6 +230,16 @@ public sealed partial class Game
         player.CardsPlayedThisGame.Add(definition);
 
         Settle();
+        // Echo resolves after the play and its deaths. A countered spell does not
+        // repeat, nor does a spell merely cast by another effect. Echo copies are
+        // fresh printed cards, not copies of hand buffs or one-card cost changes.
+        // In the modelled 2018 rules their cost may reach zero (no 16.0 floor).
+        if (Phase == GamePhase.Playing && !card.IsCountered && definition.HasKeyword(Keyword.Echo))
+        {
+            var original = Cards.TryGet(definition.Id, out var printedCard) ? printedCard : definition;
+            if (AddToHand(player, original, createdBy: definition.Id) is { } echo)
+                echo.ExpiresAtTurnEnd = true;
+        }
         return ActionResult.Ok();
     }
 

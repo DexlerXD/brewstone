@@ -49,6 +49,8 @@ public static partial class Texts
     {
         if (keywords.HasFlag(Keyword.Taunt)) yield return "Провокация";
         if (keywords.HasFlag(Keyword.Charge)) yield return "Рывок";
+        if (keywords.HasFlag(Keyword.Rush)) yield return "Натиск";
+        if (keywords.HasFlag(Keyword.Echo)) yield return "Эхо";
         if (keywords.HasFlag(Keyword.DivineShield)) yield return "Божественный щит";
         if (keywords.HasFlag(Keyword.Windfury)) yield return "Неистовство ветра";
         if (keywords.HasFlag(Keyword.Stealth)) yield return "Маскировка";

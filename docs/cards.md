@@ -103,7 +103,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `health` | герои | здоровье героя |
 | `armor` | герои | броня, которую даёт карта героя при розыгрыше (рыцари смерти) |
 | `attack`, `durability` | оружие | |
-| `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze`, `cantAttack`, `elusive` (нельзя выбрать целью заклинаний и сил героя), `secret` (заклинание — секрет) |
+| `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `rush`, `echo`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze`, `cantAttack`, `elusive` (нельзя выбрать целью заклинаний и сил героя), `secret` (заклинание — секрет) |
 | `overload` | все | Перегрузка: столько кристаллов будет заблокировано на следующий ход |
 | `spellDamage` | существа | +N к урону заклинаний |
 | `text` | все | текст для показа игроку, на правила не влияет |

@@ -239,7 +239,7 @@ public sealed record MinionView : CharacterView
 
     public required bool Silenced { get; init; }
 
-    /// <summary>Played this turn without Charge: "zzz".</summary>
+    /// <summary>Summoning sick without Charge or Rush: "zzz".</summary>
     public required bool Sleeping { get; init; }
 
     public required bool HasDeathrattle { get; init; }
@@ -269,7 +269,8 @@ public sealed record MinionView : CharacterView
             AttackTargets = canAttack ? game.GetValidAttackTargets(minion).Select(t => t.Id).ToList() : Array.Empty<int>(),
             Keywords = minion.AllKeywords,
             Silenced = minion.IsSilenced,
-            Sleeping = minion.IsSummoningSick && !minion.HasKeyword(Keyword.Charge) && !minion.HasKeyword(Keyword.CantAttack),
+            Sleeping = minion.IsSummoningSick && !minion.HasKeyword(Keyword.Charge)
+                && !minion.HasKeyword(Keyword.Rush) && !minion.HasKeyword(Keyword.CantAttack),
             HasDeathrattle = minion.Deathrattle.Count > 0,
             HasTrigger = minion.Triggers.Count > 0 || minion.Auras.Count > 0,
             SpellDamage = minion.SpellDamage,
