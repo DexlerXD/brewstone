@@ -31,6 +31,8 @@ internal static class PlayCommand
         }
 
         var format = options.Format;
+        if (format?.IsInDevelopment == true)
+            Console.WriteLine($"In development: {format.Name}. Card coverage and mechanics are incomplete.");
 
         var first = Deck(options.Get("p1", "mage"), "Player 1", cards, format, seed);
         var second = Deck(options.Get("p2", "warlock"), "Player 2", cards, format, seed + 1);
@@ -53,6 +55,7 @@ internal static class PlayCommand
             Second = second,
             Seed = seed,
             Cards = cards,
+            Format = format,
             Choices = new ConsoleChoices(),
         });
         game.EventRaised += e =>

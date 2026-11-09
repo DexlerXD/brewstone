@@ -14,6 +14,9 @@ internal static class ReportCommand
         var (cards, dataReport) = options.LoadCards();
         var format = options.Format;
 
+        if (format?.IsInDevelopment == true)
+            Console.WriteLine("In development: imported data and partial card coverage do not make this format ready to play.");
+
         if (dataReport is not null)
         {
             Console.WriteLine($"Card data: {dataReport.Added.Count} new cards, {dataReport.Updated.Count} merged with our behaviour.");

@@ -9,7 +9,11 @@ namespace BrewStone.Engine.Decks;
 /// </summary>
 public sealed record GameFormat
 {
-    private static readonly Lazy<IReadOnlyList<GameFormat>> BuiltInFormats = new(LoadBuiltIn);
+    private static readonly Lazy<IReadOnlyList<GameFormat>> AllFormats = new(LoadBuiltIn);
+    private static readonly Lazy<IReadOnlyList<GameFormat>> BuiltInFormats = new(
+        () => AllFormats.Value.Where(f => !f.IsInDevelopment).ToList());
+    private static readonly Lazy<IReadOnlyList<GameFormat>> DevelopmentFormats = new(
+        () => AllFormats.Value.Where(f => f.IsInDevelopment).ToList());
 
     public required string Id { get; init; }
 
@@ -30,6 +34,10 @@ public sealed record GameFormat
     /// <summary>The format used when none is chosen (deck import, default card data build).</summary>
     public bool IsDefault { get; init; }
 
+    /// <summary>Incomplete format: available by explicit id for development, excluded from menus
+    /// and the server's default list (<see cref="BuiltIn"/>).</summary>
+    public bool IsInDevelopment { get; init; }
+
     /// <summary>The rules of the format's patch.</summary>
     /// <exception cref="NotSupportedException">The engine doesn't model that patch's rules.</exception>
     public RuleSet Rules => RuleSet.For(RuleSet.ParsePatch(Patch));
@@ -40,13 +48,17 @@ public sealed record GameFormat
     /// <summary>Card ids that are not allowed even if their set is.</summary>
     public IReadOnlyList<string> Banned { get; init; } = Array.Empty<string>();
 
+    /// <summary>Formats offered in menus and by default on the server.</summary>
     public static IReadOnlyList<GameFormat> BuiltIn => BuiltInFormats.Value;
+
+    /// <summary>Incomplete snapshots for explicit import/report/testing only.</summary>
+    public static IReadOnlyList<GameFormat> InDevelopment => DevelopmentFormats.Value;
 
     /// <summary>The built-in format marked as default.</summary>
     public static GameFormat Default => BuiltIn.Single(f => f.IsDefault);
 
     public static GameFormat Get(string id) =>
-        BuiltIn.FirstOrDefault(f => f.Id == id)
+        AllFormats.Value.FirstOrDefault(f => f.Id == id)
         ?? throw new KeyNotFoundException(
             $"Unknown format '{id}'. Available: {string.Join(", ", BuiltIn.Select(f => f.Id))}.");
 
@@ -73,6 +85,9 @@ public sealed record GameFormat
 
         if (format is null)
             throw new FormatException("Empty format file.");
+
+        if (format.IsInDevelopment && format.IsDefault)
+            throw new FormatException($"Format '{format.Id}': an in-development format can't be the default.");
 
         var patch = RuleSet.ParsePatch(format.Patch);
         if (format.Build is { } build && patch.Revision >= 0 && build != patch.Revision.ToString())
