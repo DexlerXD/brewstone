@@ -191,7 +191,7 @@ public static class CardScripts
 
     static CardScripts()
     {
-        foreach (var (name, script) in BuiltInScripts.Rare)
+        foreach (var (name, script) in BuiltInScripts.Rare.Concat(BuiltInScripts.Witchwood))
             Scripts[name] = script;
     }
 

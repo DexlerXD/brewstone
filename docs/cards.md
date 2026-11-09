@@ -158,7 +158,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `giveKeywords` | `keywords`, `to` | `{ "do": "giveKeywords", "keywords": ["taunt"], "to": "target" }` |
 | `freeze` | `to` | |
 | `silence` | `to` | |
-| `draw` | `count`, `player`, `where` | с `where` — случайная подходящая карта из колоды («возьмите мурлока») |
+| `draw` | `count`, `player`, `where`, `lowestCost` | с `where` — случайная подходящая карта из колоды («возьмите мурлока») |
 | `discard` | `count`, `player` | случайные карты |
 | `gainMana` | `amount`, `player` | мана только на этот ход |
 | `gainManaCrystals` | `amount`, `empty`, `player` | кристаллы маны; `empty: true` — пустые (Wild Growth) |
@@ -277,6 +277,10 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `attack`, `minAttack`, `maxAttack`, `minHealth`, `maxHealth`, `keywords` (все из списка),
 `damaged`, `frozen`, `hasDeathrattle`, `hasOverload`, `hasBattlecry`, `id` (именно эта карта: `{ "id": "CS2_101t" }` — Silver Hand Recruit),
 `notId` (кроме этой карты — Ysera Awakens), `set` (из этого набора — Un'Goro Pack: `"UNGORO"`).
+
+`draw` с `where` и `lowestCost: true` берёт случайную карту среди самых дешёвых
+подходящих карт в колоде. Учитываются индивидуальные изменения стоимости;
+ауры для карт в руке не влияют на выбор. Без совпадения нет добора/усталости.
 
 ### Условия (`if`)
 

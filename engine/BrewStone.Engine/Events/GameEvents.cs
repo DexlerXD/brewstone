@@ -174,7 +174,11 @@ public sealed record DecksSwapped : GameEvent;
 public sealed record CardRevealed(int PlayerIndex, int CardId, string CardDefinitionId) : GameEvent;
 
 /// <summary>A card in a hand or a deck was destroyed in front of both players (Skulking Geist).</summary>
-public sealed record CardDestroyed(int PlayerIndex, int CardId, string CardDefinitionId, bool FromHand) : GameEvent;
+public sealed record CardDestroyed(int PlayerIndex, int CardId, string CardDefinitionId, bool FromHand) : GameEvent
+{
+    /// <summary>False for concealed hand replacement (Azalina); ordinary destruction reveals the card.</summary>
+    public bool Reveal { get; init; } = true;
+}
 
 /// <summary>A debug action was used (see Game.Debug*).</summary>
 public sealed record CheatUsed(int PlayerIndex, string What) : GameEvent;
