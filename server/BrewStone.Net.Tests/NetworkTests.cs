@@ -20,7 +20,13 @@ public sealed class NetworkTests : IDisposable
     {
         _server = new MatchServer(new MatchServerOptions
         {
-            Cards = TestCards.Database.With(("coin.json", """{ "set": "TEST", "cards": [ { "id": "GAME_005", "name": "Coin", "type": "spell", "cost": 0, "collectible": false, "effects": [ { "do": "gainMana", "amount": 1 } ] } ] }""")),
+            Cards = TestCards.Database.With(("coin.json", """
+                { "set": "TEST", "cards": [
+                  { "id": "GAME_005", "name": "Coin", "type": "spell", "cost": 0, "collectible": false, "effects": [ { "do": "gainMana", "amount": 1 } ] },
+                  { "id": "N_ECHO_RUNNER", "name": "Echo runner", "type": "minion", "cost": 1, "attack": 2, "health": 4,
+                    "collectible": false, "keywords": ["rush", "echo"] }
+                ] }
+                """)),
             Port = 0,
             AllowCheats = true,
             Log = line => { lock (_log) _log.Add(line); },
@@ -105,6 +111,37 @@ public sealed class NetworkTests : IDisposable
                     client.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 99 });
             }
         }
+    }
+
+    [Fact]
+    public void Rush_targets_and_echo_expiration_survive_the_network_round_trip()
+    {
+        var (alice, bob) = StartMatch();
+        FinishMulligans(alice, bob);
+        var first = alice.Match!.You == 0 ? alice : bob;
+        var second = first == alice ? bob : alice;
+        NextUpdate<EventsUpdate>(first, u => u.Events.OfType<TurnStarted>().Any());
+        first.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        NextUpdate<EventsUpdate>(first);
+        first.Send(new DebugCommand(DebugAction.Summon, "T_BRUTE", TargetPlayer: 1) { Player = 0 });
+        var target = NextUpdate<EventsUpdate>(first).Views.Single().Opponent.Board.Single();
+        first.Send(new DebugCommand(DebugAction.AddToHand, "N_ECHO_RUNNER") { Player = 0 });
+        var card = NextUpdate<EventsUpdate>(first).Views.Single().Me.Hand.Single(c => c.Card?.Id == "N_ECHO_RUNNER");
+        first.Send(new PlayCardCommand(card.Id) { Player = 0 });
+        var played = NextUpdate<EventsUpdate>(first, u => u.Events.OfType<CardPlayed>().Any());
+        var minion = played.Views.Single().Me.Board.Single();
+        Assert.True(minion.CanAttack);
+        Assert.False(minion.Sleeping);
+        Assert.Equal(Keyword.Rush | Keyword.Echo, minion.Keywords);
+        Assert.Equal(new[] { target.Id }, minion.AttackTargets);
+        var echo = played.Views.Single().Me.Hand.Single(c => c.Card?.Id == "N_ECHO_RUNNER");
+        Assert.NotEqual(card.Id, echo.Id);
+
+        var hidden = NextUpdate<EventsUpdate>(second, u => u.Events.OfType<CardPlayed>().Any());
+        Assert.All(hidden.Views.Single().Opponent.Hand, c => Assert.Null(c.Card));
+        first.Send(new EndTurnCommand { Player = 0 });
+        var ended = NextUpdate<EventsUpdate>(first, u => u.Events.OfType<CardExpired>().Any());
+        Assert.DoesNotContain(ended.Views.Single().Me.Hand, c => c.Card?.Id == "N_ECHO_RUNNER");
     }
 
     [Fact]

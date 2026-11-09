@@ -391,9 +391,9 @@ public sealed partial class Game
     }
 
     /// <summary>Creates a new card in hand (The Coin, generated cards). Lost if the hand is full.</summary>
-    public Card? AddToHand(Player player, CardDefinition definition)
+    public Card? AddToHand(Player player, CardDefinition definition, string? createdBy = null)
     {
-        var card = Register(new Card(NextId(), definition, player) { CreatedBy = CurrentEffectCardId() });
+        var card = Register(new Card(NextId(), definition, player) { CreatedBy = createdBy ?? CurrentEffectCardId() });
 
         if (player.IsHandFull)
         {

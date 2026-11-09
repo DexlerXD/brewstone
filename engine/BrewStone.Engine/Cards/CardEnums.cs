@@ -73,6 +73,12 @@ public enum Keyword
 
     /// <summary>The spell is a Secret: playing it puts it into the secret zone instead of resolving.</summary>
     Secret = 1 << 10,
+
+    /// <summary>May attack minions while summoning sick (Charge still permits heroes).</summary>
+    Rush = 1 << 11,
+
+    /// <summary>Playing this card creates a fresh copy that expires at turn end.</summary>
+    Echo = 1 << 12,
 }
 
 /// <summary>

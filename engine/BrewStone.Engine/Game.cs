@@ -333,6 +333,8 @@ public sealed partial class Game
         var enemies = attacker.Controller.Opponent.Characters
             .Where(c => !c.IsMortallyWounded && !c.HasStealth && !c.IsImmune && c is not Minion { IsDormant: true })
             .Where(c => c is not Hero || attacker is not Minion { CantAttackHeroesThisTurn: true })
+            .Where(c => c is not Hero || attacker is not Minion { IsSummoningSick: true } m
+                || !m.HasKeyword(Keyword.Rush) || m.HasKeyword(Keyword.Charge))
             .Where(c => c is not Hero || attacker is not Hero { Controller.Weapon.Definition.CantAttackHeroes: true })
             .ToList();
 

@@ -265,7 +265,7 @@ public sealed class Minion : Character
         base.CanAttack
         && !IsDormant
         && !HasKeyword(Keyword.CantAttack)
-        && (!IsSummoningSick || HasKeyword(Keyword.Charge))
+        && (!IsSummoningSick || HasKeyword(Keyword.Charge) || HasKeyword(Keyword.Rush))
         && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0);
 
     /// <summary>Lightspawn: attack always equals health.</summary>

@@ -87,7 +87,7 @@ public class WitchwoodFormatTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Import_preserves_missing_sets_and_does_not_make_unsupported_mechanics_playable(bool localized)
+    public void Import_preserves_missing_sets_and_distinguishes_supported_and_unsupported_mechanics(bool localized)
     {
         var raw = localized ? Raw.Replace("Taunt", "Провокация").Replace("Echo", "Эхо").Replace("Rush", "Натиск") : Raw;
         var converted = HearthstoneJsonConverter.Convert(raw, localized ? Raw : null, build: "23966");
@@ -100,7 +100,11 @@ public class WitchwoodFormatTests
         }
         Assert.True(cards.Get("GIL_809").IsImplemented);
         Assert.True(cards.Get("GIL_809").HasKeyword(Keyword.Taunt));
-        foreach (var id in new[] { "GIL_207", "W_RUSH", "W_START" })
+        Assert.True(cards.Get("GIL_207").IsImplemented);
+        Assert.True(cards.Get("GIL_207").HasKeyword(Keyword.Echo));
+        Assert.True(cards.Get("W_RUSH").IsImplemented);
+        Assert.True(cards.Get("W_RUSH").HasKeyword(Keyword.Rush));
+        foreach (var id in new[] { "W_START" })
         {
             Assert.False(cards.Get(id).IsImplemented);
             Assert.False(cards.Get(id).IsVanilla);

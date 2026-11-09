@@ -63,7 +63,7 @@ public sealed class CardDatabase
     private const Keyword DataKeywords =
         Keyword.Taunt | Keyword.Charge | Keyword.DivineShield | Keyword.Windfury
         | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal | Keyword.CantAttack | Keyword.Elusive
-        | Keyword.Secret;
+        | Keyword.Secret | Keyword.Rush | Keyword.Echo;
 
     private readonly Dictionary<string, CardDefinition> _cards;
     private readonly Dictionary<int, CardDefinition> _byDbfId;
