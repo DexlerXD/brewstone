@@ -62,7 +62,7 @@ internal sealed class CardLoader
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
           "combo", "hasSecret", "overloaded", "enemyFrozen", "defenderDied", "attackedMinion", "attackedHero",
-          "selfAlive", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck" };
+          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck" };
 
     private readonly List<string> _errors;
     private readonly Version? _patch;
@@ -807,6 +807,7 @@ internal sealed class CardLoader
             },
             "shuffleIntoDeck" => new ShuffleIntoDeckEffect
             {
+                To = f.Has("to") ? To(f) : null,
                 CardId = f.String("card"),
                 Count = f.Int("count", 1),
                 Player = PlayerOf(f),
@@ -1134,6 +1135,8 @@ internal sealed class CardLoader
                 "attackedHero" => new AttackedCondition { Hero = true },
                 "selfAlive" => new SelfAliveCondition(),
                 "heroHealedThisTurn" => new HeroHealedThisTurnCondition(),
+                "heroDamagedThisTurn" => new HeroDamagedThisTurnCondition(),
+                "minionDiedThisTurn" => new MinionDiedThisTurnCondition(),
                 "hasSpellDamage" => new HasSpellDamageCondition(),
                 "eventStartedInDeck" => new EventStartedInDeckCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "

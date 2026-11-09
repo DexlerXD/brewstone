@@ -170,7 +170,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `addToHand` | `card`, `count`, `player`, `thisTurnOnly` | `thisTurnOnly` — карта исчезает из руки в конце хода |
 | `addRandomToHand` | `where`, `count`, `player` | случайная коллекционная карта по фильтру |
 | `copyToHand` | `to`, `player`, `count`, `cost`, `costChange`, `attack`, `health` | копия карты существа в руку (или заклинания из события — Mana Bind); `cost` — стоит ровно столько, `attack`/`health` — такого размера (Sonya Shadowdancer: 1/1 за 1) |
-| `shuffleIntoDeck` | `card`, `count`, `player` | без `card` — сама карта-источник |
+| `shuffleIntoDeck` | `card`, `to`, `count`, `player` | `to` — копия напечатанного определения выбранного существа без баффов; без `to` и `card` — сама карта-источник |
 | `transform` | `card`, `to` | превращение (Polymorph, Hex) |
 | `returnToHand` | `to`, `costChange`, `cost` | вернуть существо в руку владельца; `costChange` — дешевле/дороже (Shadowstep, Freezing Trap), `cost` — ровно (Grumble) |
 | `destroy` | `to`, `remember` | с `remember: true` существо запоминает, кого уничтожило |
@@ -286,6 +286,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 разыграна другая), `hasSecret`, `overloaded`, `enemyFrozen`,
 `defenderDied`, `attackedMinion`, `attackedHero` (в триггерах `afterAttack`: «атакует и убивает существо»),
 `selfAlive` (источник жив — «...и выживает»), `heroHealedThisTurn` (Happy Ghoul),
+`heroDamagedThisTurn` (герой получил урон за текущий ход, включая броню; предотвращённый урон не считается),
+`minionDiedThisTurn` (за текущий ход погибло любое существо),
 `hasSpellDamage` (Spirit Claws), `eventStartedInDeck` (карта события была в колоде с начала партии).
 
 Объектом с одним ключом:
@@ -522,7 +524,7 @@ rulebook, Rule 4): в конце внешней фазы (до и после ш�
 "costModifiers": [ { "setTo": 0, "if": "hasWeapon" } ]                           // «стоит (0), если...»
 ```
 
-`per` (за каждый): `otherCardsInHand`, `minions` (все на столе), `heroDamage`
+`per` (за каждый): `otherCardsInHand`, `enemyCardsInHand` (карты в руке противника), `minions` (все на столе), `heroDamage`
 (урон вашего героя), `spellsCastThisGame`, `weaponAttack`, `weaponDurability`,
 `enemyMinions`, `friendlyMinions` и `otherFriendlyMinions` (с `where`: Crystal Lion
 считает Silver Hand Recruits), `secretsPlayedThisGame`, `selfAttack` (Rat Pack),

@@ -530,6 +530,9 @@ public sealed class ShuffleIntoDeckEffect : EffectSpec
 {
     public string? CardId { get; init; }
 
+    /// <summary>Copy the selected minion's printed definition instead of the source.</summary>
+    public SelectorSpec? To { get; init; }
+
     public int Count { get; init; } = 1;
 
     public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
@@ -545,15 +548,18 @@ public sealed class ShuffleIntoDeckEffect : EffectSpec
                 Weapon weapon => weapon.Definition,
                 _ => null,
             };
-        if (card is null)
-            return;
-
+        var definitions = To is not null
+            ? Selectors.Resolve(To, ctx).OfType<Minion>().Select(m => m.Definition).ToList()
+            : card is not null ? new List<CardDefinition> { card } : new List<CardDefinition>();
         foreach (var player in ctx.Players(Player))
+        foreach (var definition in definitions)
         {
             for (var i = 0; i < Count; i++)
-                ctx.Game.ShuffleIntoDeck(player, card);
+                ctx.Game.ShuffleIntoDeck(player, definition);
         }
     }
+
+    internal override IEnumerable<Selector> UsedSelectors => To is not null ? new[] { To.From } : Array.Empty<Selector>();
 
     internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
     {
