@@ -39,7 +39,8 @@ internal static class ImportCommand
             Console.WriteLine($"Skipped: {skipped}.");
         }
 
-        var formats = GameFormat.BuiltIn.Where(f => f.Build == build).Select(f => f.Id).ToList();
+        var formats = GameFormat.BuiltIn.Concat(GameFormat.InDevelopment)
+            .Where(f => f.Build == build).Select(f => f.Id).ToList();
         Console.WriteLine(formats.Count > 0
             ? $"Next: report --data {path} --format {formats[0]}"
             : $"No built-in format uses build {build}; formats: {string.Join(", ", GameFormat.BuiltIn.Select(f => $"{f.Id} ({f.Build})"))}.");
