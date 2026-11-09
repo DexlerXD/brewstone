@@ -1,0 +1,24 @@
+// Justicar/Baku's nine upgraded basic powers. Printed data comes from the selected build.
+{
+  "behaviourOnly": true,
+  "cards": [
+    { "id": "AT_132_WARRIOR", "name": "Tank Up!", "type": "heroPower",
+      "effects": [ { "do": "gainArmor", "amount": 4 } ] },
+    { "id": "AT_132_HUNTER", "name": "Ballista Shot", "type": "heroPower",
+      "effects": [ { "do": "damage", "amount": 3, "to": "enemyHero" } ] },
+    { "id": "AT_132_MAGE", "name": "Fireblast Rank 2", "type": "heroPower", "target": "anyCharacter",
+      "effects": [ { "do": "damage", "amount": 2, "to": "target" } ] },
+    { "id": "AT_132_PRIEST", "name": "Heal", "type": "heroPower", "target": "anyCharacter",
+      "effects": [ { "do": "heal", "amount": 4, "to": "target" } ] },
+    { "id": "AT_132_PALADIN", "name": "The Silver Hand", "type": "heroPower",
+      "effects": [ { "do": "summon", "card": "CS2_101t", "count": 2 } ] },
+    { "id": "AT_132_DRUID", "name": "Dire Shapeshift", "type": "heroPower",
+      "effects": [ { "do": "gainArmor", "amount": 2 }, { "do": "buff", "attack": 2, "thisTurn": true, "to": "friendlyHero" } ] },
+    { "id": "AT_132_WARLOCK", "name": "Soul Tap", "type": "heroPower",
+      "effects": [ { "do": "draw" } ] },
+    { "id": "AT_132_ROGUE", "name": "Poisoned Daggers", "type": "heroPower",
+      "effects": [ { "do": "equipWeapon", "card": "AT_132_ROGUEt" } ] },
+    { "id": "AT_132_SHAMAN", "name": "Totemic Slam", "type": "heroPower",
+      "effects": [ { "do": "script", "name": "koboldHermit", "cards": ["CS2_050", "CS2_051", "NEW1_009", "CS2_052"] } ] }
+  ]
+}

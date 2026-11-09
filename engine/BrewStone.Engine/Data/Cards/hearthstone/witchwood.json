@@ -2,6 +2,23 @@
   "behaviourOnly": true,
   "set": "GILNEAS",
   "cards": [
+    { "id": "GIL_692", "name": "Genn Greymane", "type": "minion",
+      "startOfGame": [ { "do": "setHeroPowerCost", "cost": 1, "thisPowerOnly": true,
+        "if": { "deckCostParity": { "parity": "even", "starting": true } } } ] },
+    { "id": "GIL_826", "name": "Baku the Mooneater", "type": "minion",
+      "startOfGame": [ { "do": "upgradeHeroPower",
+        "if": { "deckCostParity": { "parity": "odd", "starting": true } },
+        "upgrades": [
+          { "from": "CS2_102", "to": "AT_132_WARRIOR" },
+          { "from": "CS2_049", "to": "AT_132_SHAMAN" },
+          { "from": "CS2_083b", "to": "AT_132_ROGUE" },
+          { "from": "CS2_101", "to": "AT_132_PALADIN" },
+          { "from": "DS1h_292", "to": "AT_132_HUNTER" },
+          { "from": "CS2_017", "to": "AT_132_DRUID" },
+          { "from": "CS2_056", "to": "AT_132_WARLOCK" },
+          { "from": "CS2_034", "to": "AT_132_MAGE" },
+          { "from": "CS1h_001", "to": "AT_132_PRIEST" }
+        ] } ] },
     { "id": "GIL_803", "name": "Militia Commander", "type": "minion",
       "battlecry": [ { "do": "buff", "attack": 3, "thisTurn": true, "to": "self" } ] },
     { "id": "GIL_654", "name": "Warpath", "type": "spell",

@@ -128,6 +128,9 @@ public sealed class Player
     /// <summary>The Hero Power costs this much for the rest of the game (Raza the Chained).</summary>
     public int? HeroPowerCost { get; internal set; }
 
+    /// <summary>Cost of this instance of the Hero Power (Genn); lost when it is replaced.</summary>
+    public int? CurrentHeroPowerCost { get; internal set; }
+
     /// <summary>"The next spell you cast this turn costs Health instead of Mana" (Cho'gall, Bloodbloom).</summary>
     public List<(Cards.Effects.Filter? Where, int Turn)> CostsHealth { get; } = new();
 

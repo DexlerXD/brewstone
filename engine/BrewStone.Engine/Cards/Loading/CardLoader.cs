@@ -55,7 +55,7 @@ internal sealed class CardLoader
         "transformRandom", "changeCostInHand", "cantAttackHeroes",
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
         "extraAttack", "buffCthun", "questProgress", "goDormant", "awaken", "thisTurn", "giveTrigger",
-        "giveSpellDamage", "castRandomSpell", "extraTurn", "setHeroPowerCost", "nextCostsHealth", "thisTurnRule",
+        "giveSpellDamage", "castRandomSpell", "extraTurn", "setHeroPowerCost", "upgradeHeroPower", "nextCostsHealth", "thisTurnRule",
         "buffThisCard", "doubleNextBattlecry", "redirectSpell", "heroStealth", "stealAtTurnStart", "minionsAreFiveFive",
     };
 
@@ -1009,7 +1009,17 @@ internal sealed class CardLoader
                 If = condition,
             },
             "extraTurn" => new ExtraTurnEffect { Player = PlayerOf(f), AfterNextTurn = f.Bool("afterNextTurn"), If = condition },
-            "setHeroPowerCost" => new SetHeroPowerCostEffect { Cost = f.Int("cost", required: true), If = condition },
+            "setHeroPowerCost" => new SetHeroPowerCostEffect { Cost = f.Int("cost", required: true), ThisPowerOnly = f.Bool("thisPowerOnly"), If = condition },
+            "upgradeHeroPower" => new UpgradeHeroPowerEffect
+            {
+                Upgrades = f.Objects("upgrades").Select(u =>
+                {
+                    var result = new HeroPowerUpgrade(u.String("from", required: true) ?? "", u.String("to", required: true) ?? "");
+                    u.CheckUnknownFields();
+                    return result;
+                }).ToList(),
+                If = condition,
+            },
             "nextCostsHealth" => new NextCostsHealthEffect { Where = Where(f), If = condition },
             "thisTurnRule" => new ThisTurnRuleEffect { Rule = f.Enum("rule", PlayerFlag.MinionsSurvive), If = condition },
             "buffThisCard" => new BuffThisCardEffect { Attack = f.Int("attack"), Health = f.Int("health"), If = condition },
@@ -1146,6 +1156,7 @@ internal sealed class CardLoader
             "heroHealth" => ParseHeroHealth(f.Child(key)),
             "self" => new SelfMatchesCondition { Filter = ParseFilter(f.Child(key)) },
             "deckHasNo" => new DeckHasNoCondition { Filter = ParseFilter(f.Child(key)) },
+            "deckCostParity" => ParseDeckCostParity(f.Child(key)),
             "playedThisTurn" => ParsePlayedThisTurn(f.Child(key)),
             "chance" => new ChanceCondition { Percent = f.Int(key) },
             "armor" => ParseRange(f.Child(key), (min, max) => new ArmorCondition { Min = min, Max = max }),
@@ -1180,6 +1191,14 @@ internal sealed class CardLoader
             Other = other,
             Player = enemy ? PlayerSelector.Enemy : PlayerSelector.Friendly,
         };
+    }
+
+    private static Condition ParseDeckCostParity(JsonFields f)
+    {
+        var parity = f.EnumOrNull<CostParity>("parity", required: true) ?? CostParity.Even;
+        var starting = f.Bool("starting");
+        f.CheckUnknownFields();
+        return new DeckCostParityCondition { Parity = parity, Starting = starting };
     }
 
     private static Condition ParseHandSize(JsonFields f, bool enemy)

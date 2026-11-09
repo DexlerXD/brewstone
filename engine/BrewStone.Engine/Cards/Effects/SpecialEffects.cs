@@ -192,7 +192,46 @@ public sealed class SetHeroPowerCostEffect : EffectSpec
 {
     public int Cost { get; init; }
 
-    protected override void Run(EffectContext ctx) => ctx.Controller.HeroPowerCost = Cost;
+    public bool ThisPowerOnly { get; init; }
+
+    protected override void Run(EffectContext ctx)
+    {
+        if (ThisPowerOnly) ctx.Controller.CurrentHeroPowerCost = Cost;
+        else ctx.Controller.HeroPowerCost = Cost;
+    }
+}
+
+public sealed record HeroPowerUpgrade(string From, string To);
+
+/// <summary>Upgrade only a matching basic Hero Power. Ids and mappings belong in card data.</summary>
+public sealed class UpgradeHeroPowerEffect : EffectSpec
+{
+    public IReadOnlyList<HeroPowerUpgrade> Upgrades { get; init; } = Array.Empty<HeroPowerUpgrade>();
+
+    protected override void Run(EffectContext ctx)
+    {
+        var upgrade = Upgrades.FirstOrDefault(u => u.From == ctx.Controller.HeroPower.Id);
+        if (upgrade is not null)
+            ctx.Game.ReplaceHeroPower(ctx.Controller, ctx.Game.Cards.Get(upgrade.To));
+    }
+
+    internal override IEnumerable<string> Link(CardDatabase database, bool allowMissingCards)
+    {
+        if (Upgrades.Count == 0) yield return "upgradeHeroPower needs at least one upgrade";
+        if (Upgrades.Select(u => u.From).Distinct().Count() != Upgrades.Count)
+            yield return "upgradeHeroPower has duplicate 'from' ids";
+        foreach (var id in Upgrades.SelectMany(u => new[] { u.From, u.To }).Distinct())
+        {
+            if (!database.TryGet(id, out var card))
+            {
+                if (!allowMissingCards) yield return $"unknown card '{id}'";
+            }
+            else if (card.Type != CardType.HeroPower)
+                yield return $"card '{id}' must be a HeroPower";
+            else if (!allowMissingCards && card.IsAwaitingData)
+                yield return $"Hero Power '{id}' has no card data";
+        }
+    }
 }
 
 /// <summary>

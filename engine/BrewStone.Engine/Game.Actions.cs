@@ -566,7 +566,7 @@ public sealed partial class Game
             SummonRandomEffect s => s.Player == PlayerSelector.Friendly,
             SummonJadeEffect s => s.Player == PlayerSelector.Friendly,
             SummonOneOfEffect => true,
-            ScriptEffect { Name: "totemicCall" } => true,
+            ScriptEffect { Name: "totemicCall" or "koboldHermit" } => true,
             _ => false,
         });
 
@@ -574,7 +574,7 @@ public sealed partial class Game
         heroPower.OnPlay.Count == 0 && heroPower.ChooseOne.Count == 0 && heroPower.Target == TargetType.None;
 
     /// <summary>What the player's Hero Power costs right now (Raza the Chained changes it).</summary>
-    public int GetHeroPowerCost(Player player) => player.HeroPowerCost ?? player.HeroPower.Cost;
+    public int GetHeroPowerCost(Player player) => player.HeroPowerCost ?? player.CurrentHeroPowerCost ?? player.HeroPower.Cost;
 
     /// <summary>Mayor Noggenfogger: a chosen target is replaced by a random valid one.</summary>
     private Character? RandomizeTarget(CardDefinition played, Player player, Character? target)
