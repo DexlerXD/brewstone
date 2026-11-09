@@ -37,6 +37,18 @@ dotnet run --project engine/BrewStone.Cli -- import --build 22611 --lang ruRU
 сконвертировать: `import --file cards.ruRU.json --english cards.enUS.json --build 22611 --lang ruRU`
 (подробнее в `docs/cards.md`).
 
+Исторические исходники шести срезов года Ворона можно скачать и сверить с
+сохранёнными SHA-256 без .NET и без импорта в движок:
+
+```bash
+python3 tools/verify_raven_snapshots.py --download
+python3 tools/verify_raven_snapshots.py  # проверить кеш без сети
+```
+
+Нужен только Python 3. Исходники сохраняются в `cards-cache/raven-sources/`;
+`--cache PATH` меняет каталог. Источники, границы срезов и ограничения проверки —
+в [`docs/year-of-raven-formats.md`](../docs/year-of-raven-formats.md).
+
 ## Партии ботов: `BotFuzz/`
 
 Играет много партий бот против бота случайными колодами на реальных картах и сообщает о падениях,

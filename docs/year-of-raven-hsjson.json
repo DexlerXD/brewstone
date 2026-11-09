@@ -1,0 +1,90 @@
+{
+  "verified_on": "2026-11-09",
+  "url_template": "https://api.hearthstonejson.com/v1/{build}/{locale}/cards.json",
+  "sources": [
+    {
+      "build": 23966,
+      "locale": "enUS",
+      "bytes": 1279461,
+      "cards": 4677,
+      "sha256": "a18373df287010b0fd7a33182a99acf6a78910ed10ef5f3b9ae34f5e5a9a154e"
+    },
+    {
+      "build": 23966,
+      "locale": "ruRU",
+      "bytes": 1674450,
+      "cards": 4677,
+      "sha256": "569d28d9ef09fd06e7a7679cae76f8d1ec694ac611cea36d6ccff1f75fbd2d68"
+    },
+    {
+      "build": 24589,
+      "locale": "enUS",
+      "bytes": 1279498,
+      "cards": 4677,
+      "sha256": "aaf23cf1588dde3645f5c991f5e9e0cea6893a3bfcc04eccb85d033b0fc4f8bb"
+    },
+    {
+      "build": 24589,
+      "locale": "ruRU",
+      "bytes": 1674472,
+      "cards": 4677,
+      "sha256": "3a66ca5ede12615503e5fbf02fb81010cf0a4e6944902dbfdf92308eb7b06c08"
+    },
+    {
+      "build": 25770,
+      "locale": "enUS",
+      "bytes": 1405584,
+      "cards": 5217,
+      "sha256": "7f31417067c8eebc179b1cffc253053777a321dc2e0629902c22ac0434ca15b8"
+    },
+    {
+      "build": 25770,
+      "locale": "ruRU",
+      "bytes": 1833958,
+      "cards": 5217,
+      "sha256": "8881b51b7092a2cb5a2bbb1fc252d94cdc21e91f887ded8ab487966e0b8bc1a3"
+    },
+    {
+      "build": 27358,
+      "locale": "enUS",
+      "bytes": 1416154,
+      "cards": 5270,
+      "sha256": "fe3a825a6f0e6a6010371249b47f98ec7fcc204b0f89bb2536d6986985b7f620"
+    },
+    {
+      "build": 27358,
+      "locale": "ruRU",
+      "bytes": 1846532,
+      "cards": 5270,
+      "sha256": "59728ac888cf1af7580c3bee7d87eee073141120ccf6b4e0f67a583ffbcc7faa"
+    },
+    {
+      "build": 27845,
+      "locale": "enUS",
+      "bytes": 1565316,
+      "cards": 5820,
+      "sha256": "86f928bcb91044fddc874e4d3e983718a8603e067dfde1ce4d47c74ae00ce370"
+    },
+    {
+      "build": 27845,
+      "locale": "ruRU",
+      "bytes": 2029078,
+      "cards": 5820,
+      "sha256": "50264db2c2970ec71c3c73dd21ac04ee4366a1ef2a0362b33774d7f5ab25f2fe"
+    },
+    {
+      "build": 28855,
+      "locale": "enUS",
+      "bytes": 1565534,
+      "cards": 5820,
+      "sha256": "cfcebee4c9754dfe8b5e09f49a705e08462e9edbb95c55e4c8aa17d753609106"
+    },
+    {
+      "build": 28855,
+      "locale": "ruRU",
+      "bytes": 2029301,
+      "cards": 5820,
+      "sha256": "4197cf658e202cf7986a6426f59fc0021c70e6ffb14cd74eec430e5c9d135881"
+    }
+  ]
+}
