@@ -104,6 +104,9 @@ public sealed class Player
     /// <summary>The active Quest, if any; its progress is <see cref="Card.Progress"/>.</summary>
     public Card? Quest { get; internal set; }
 
+    /// <summary>The hero took actual damage this turn, including damage to Armor.</summary>
+    public bool HeroDamagedThisTurn { get; internal set; }
+
     /// <summary>The hero was healed this turn (Happy Ghoul).</summary>
     public bool HeroHealedThisTurn { get; internal set; }
 

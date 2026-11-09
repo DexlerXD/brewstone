@@ -59,6 +59,8 @@ public sealed partial class Game
             toHealth -= absorbed;
         }
 
+        if (target is Hero damagedHero)
+            damagedHero.Controller.HeroDamagedThisTurn = true;
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 

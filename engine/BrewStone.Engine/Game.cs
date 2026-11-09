@@ -350,6 +350,8 @@ public sealed partial class Game
     {
         CurrentPlayer = player;
         Turn++;
+        foreach (var each in Players)
+            each.HeroDamagedThisTurn = false;
 
         player.MaxMana = Math.Min(player.MaxMana + 1, Player.MaxManaCrystals);
         player.LockedMana = Math.Min(player.Overload, player.MaxMana);

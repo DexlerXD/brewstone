@@ -370,3 +370,15 @@ public sealed class EventStartedInDeckCondition : Condition
 {
     public override bool IsMet(EffectContext context) => context.EventSubject is Card { StartedInDeck: true };
 }
+
+/// <summary>The owner's hero took damage during the current turn, including damage absorbed by Armor.</summary>
+public sealed class HeroDamagedThisTurnCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Controller.HeroDamagedThisTurn;
+}
+
+/// <summary>At least one minion on either side died during the current turn.</summary>
+public sealed class MinionDiedThisTurnCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.Game.MinionsDiedThisTurn > 0;
+}

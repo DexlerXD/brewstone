@@ -5,12 +5,12 @@
 Анимации остаются обязательными до объявления формата готовым. Три проверочные
 колоды не заменяют полное покрытие сета.
 
-Состояние на 2026-11-09, билд **23966**: отчёт помечает реализованными **69/135**
-карт GILNEAS, весь Standard — **842/909**. `isInDevelopment` сохраняется.
+Состояние на 2026-11-09, билд **23966**: отчёт помечает реализованными **95/135**
+карт GILNEAS, весь Standard — **868/909**. `isInDevelopment` сохраняется.
 Число отражает наличие поведения и данных, а не доказательство всех исторических
 взаимодействий. Полнота случайных пулов пока ограничена реализованными картами.
 
-## Текущий карточный этап
+## Первый карточный этап (PR №39)
 
 Добавлены 43 определения через существующий язык эффектов:
 
@@ -75,32 +75,76 @@
 карты были разыграны. Матрица трёх приёмочных колод: ещё 18 завершённых партий.
 Графический клиент и TCP-матчи новых карт на реальных данных здесь не проверялись.
 
-## Оставшиеся 66 карт
+## Второй карточный этап
 
-Список получен из `report --list`, сопоставлен с enUS 23966.
-Следующие PR должны закрывать этот список и необходимые зависимости, прежде чем
-переходить к анимациям. В числе общих задач — превращения в руке, аура Эха,
-история боевых кличей/розыгрышей, эффекты по факту гибели цели и героя Хагаты.
+Добавлены ещё 26 коллекционных карт:
+
+- `GIL_188` — Druid of the Scythe.
+- `GIL_507` — Bewitched Guardian.
+- `GIL_553` — Wispering Woods.
+- `GIL_571` — Witching Hour.
+- `GIL_637` — Ferocious Howl.
+- `GIL_658` — Splintergraft.
+- `GIL_518` — Wing Blast.
+- `GIL_905` — Carrion Drake.
+- `GIL_801` — Snap Freeze.
+- `GIL_534` — Hench-Clan Thug.
+- `GIL_578` — Countess Ashmore.
+- `GIL_616` — Splitting Festeroot.
+- `GIL_623` — Witchwood Grizzly.
+- `GIL_624` — Night Prowler.
+- `GIL_681` — Nightmare Amalgam.
+- `GIL_815` — Baleful Banker.
+- `GIL_819` — Witch's Cauldron.
+- `GIL_134` — Holy Water.
+- `GIL_156` — Quartz Elemental.
+- `GIL_805` — Coffin Crasher.
+- `GIL_687` — WANTED!.
+- `GIL_508` — Duskbat.
+- `GIL_543` — Dark Possession.
+- `GIL_565` — Deathweb Spider.
+- `GIL_152` — Blackhowl Gunspire.
+- `GIL_685` — Paragon of Light.
+
+Добавлены варианты выбора `GIL_188a`/`GIL_188b`, поведение `GIL_616t` и
+использованы импортированные формы `GIL_188t`/`GIL_188t2`/`GIL_188t3`,
+`GIL_616t2`, `GIL_508t`, `CS2_231`, `GAME_005`. Nightmare Amalgam использует
+`race: all` из импортированных данных; существующие фильтры уже учитывают эту расу.
+
+Новые общие возможности:
+
+- `heroDamagedThisTurn`: факт урона герою, включая броню, исключая предотвращённый
+  и нулевой урон. Флаг сбрасывается у обоих игроков при начале каждого хода,
+  до стартовых эффектов и добора. Он не зависит от текущего недостающего здоровья.
+- `minionDiedThisTurn`: использует существующий общий счётчик смертей; условие
+  скидки Wing Blast пересчитывается и не переносится в следующий ход.
+- `enemyCardsInHand`: множитель эффекта для Witchwood Grizzly.
+- `shuffleIntoDeck` с `to`: замешивает напечатанную копию выбранного существа,
+  без его текущих баффов; прежние режимы с id/источником сохранены.
+
+29 новых тестовых случаев: условия и границы ходов, выбор обеих форм и Fandral,
+смерти/токены/немота, добор по нескольким фильтрам, копии и точечные заклинания.
+Полные тесты: **602 движка и 19 сетевых**, сборка решения успешна.
+60 BotFuzz-партий с фокусом на эти 26 карт: все завершены, без ошибок, все карты
+разыграны. Ещё 18 партий матрицы колод завершены. Это не визуальная/TCP-приёмка.
+
+## Оставшиеся 40 карт
+
+Список получен из `report --list`, сопоставлен с enUS 23966. Следующие PR должны
+закрывать его и зависимости до перехода к анимациям. Остаются превращения в руке,
+аура Эха, история боевых кличей/розыгрышей, сложные копии и герой Хагата.
 
 ### DRUID
 
-- [ ] `GIL_188` — Druid of the Scythe.
-- [ ] `GIL_507` — Bewitched Guardian.
-- [ ] `GIL_553` — Wispering Woods.
-- [ ] `GIL_571` — Witching Hour.
-- [ ] `GIL_637` — Ferocious Howl.
-- [ ] `GIL_658` — Splintergraft.
 - [ ] `GIL_800` — Duskfallen Aviana.
 
 ### HUNTER
 
 - [ ] `GIL_128` — Emeriss.
 - [ ] `GIL_200` — Duskhaven Hunter.
-- [ ] `GIL_518` — Wing Blast.
 - [ ] `GIL_577` — Rat Trap.
 - [ ] `GIL_607` — Toxmonger.
 - [ ] `GIL_828` — Dire Frenzy.
-- [ ] `GIL_905` — Carrion Drake.
 
 ### MAGE
 
@@ -108,7 +152,6 @@
 - [ ] `GIL_548` — Book of Specters.
 - [ ] `GIL_549` — Toki, Time-Tinker.
 - [ ] `GIL_691` — Archmage Arugal.
-- [ ] `GIL_801` — Snap Freeze.
 
 ### NEUTRAL
 
@@ -118,34 +161,22 @@
 - [ ] `GIL_202` — Gilnean Royal Guard.
 - [ ] `GIL_528` — Swift Messenger.
 - [ ] `GIL_529` — Spellshifter.
-- [ ] `GIL_534` — Hench-Clan Thug.
-- [ ] `GIL_578` — Countess Ashmore.
 - [ ] `GIL_584` — Witchwood Piper.
 - [ ] `GIL_614` — Voodoo Doll.
-- [ ] `GIL_616` — Splitting Festeroot.
 - [ ] `GIL_620` — Dollmaster Dorian.
-- [ ] `GIL_623` — Witchwood Grizzly.
-- [ ] `GIL_624` — Night Prowler.
 - [ ] `GIL_646` — Clockwork Automaton.
-- [ ] `GIL_681` — Nightmare Amalgam.
-- [ ] `GIL_815` — Baleful Banker.
-- [ ] `GIL_819` — Witch's Cauldron.
 
 ### PALADIN
 
 - [ ] `GIL_203` — Rebuke.
 - [ ] `GIL_634` — Bellringer Sentry.
-- [ ] `GIL_685` — Paragon of Light.
 - [ ] `GIL_694` — Prince Liam.
 - [ ] `GIL_817` — The Glass Knight.
 - [ ] `GIL_903` — Hidden Wisdom.
 
 ### PRIEST
 
-- [ ] `GIL_134` — Holy Water.
 - [ ] `GIL_142` — Chameleos.
-- [ ] `GIL_156` — Quartz Elemental.
-- [ ] `GIL_805` — Coffin Crasher.
 - [ ] `GIL_813` — Vivid Nightmare.
 - [ ] `GIL_840` — Lady in White.
 
@@ -155,7 +186,6 @@
 - [ ] `GIL_557` — Cursed Castaway.
 - [ ] `GIL_598` — Tess Greymane.
 - [ ] `GIL_672` — Spectral Cutlass.
-- [ ] `GIL_687` — WANTED!.
 
 ### SHAMAN
 
@@ -165,17 +195,13 @@
 
 ### WARLOCK
 
-- [ ] `GIL_508` — Duskbat.
 - [ ] `GIL_515` — Ratcatcher.
-- [ ] `GIL_543` — Dark Possession.
-- [ ] `GIL_565` — Deathweb Spider.
 - [ ] `GIL_618` — Glinda Crowskin.
 - [ ] `GIL_665` — Curse of Weakness.
 - [ ] `GIL_825` — Lord Godfrey.
 
 ### WARRIOR
 
-- [ ] `GIL_152` — Blackhowl Gunspire.
 - [ ] `GIL_537` — Deadly Arsenal.
 
 Повторная проверка из корня репозитория после импорта данных:

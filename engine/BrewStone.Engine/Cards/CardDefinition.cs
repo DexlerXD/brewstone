@@ -367,6 +367,9 @@ public enum CostCounter
     /// <summary>Other cards in your hand (Mountain Giant).</summary>
     OtherCardsInHand,
 
+    /// <summary>Cards in the opposing hand (Witchwood Grizzly).</summary>
+    EnemyCardsInHand,
+
     /// <summary>Minions in play on both sides (Sea Giant).</summary>
     Minions,
 
