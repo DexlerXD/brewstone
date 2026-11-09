@@ -1,0 +1,80 @@
+{
+  "format": "standard-witchwood-release",
+  "decks": [
+    {
+      "id": "odd-paladin",
+      "name": "Witchwood: Odd Paladin",
+      "hero": "HERO_04",
+      "parity": "odd",
+      "cards": [
+        {"id": "UNG_960", "count": 2},
+        {"id": "ICC_038", "count": 2},
+        {"id": "UNG_809", "count": 2},
+        {"id": "EX1_008", "count": 2},
+        {"id": "CS2_146", "count": 2},
+        {"id": "LOOT_258", "count": 2},
+        {"id": "ICC_092", "count": 2},
+        {"id": "EX1_349", "count": 2},
+        {"id": "CS2_122", "count": 2},
+        {"id": "UNG_072", "count": 2},
+        {"id": "LOOT_286", "count": 2},
+        {"id": "LOOT_167", "count": 2},
+        {"id": "LOOT_333", "count": 2},
+        {"id": "UNG_950", "count": 2},
+        {"id": "GIL_826", "count": 1},
+        {"id": "LOOT_149", "count": 1}
+      ],
+      "required": ["AT_132_PALADIN", "CS2_101t", "UNG_809t1", "LOOT_286t1", "LOOT_286t2", "LOOT_286t3", "LOOT_286t4"]
+    },
+    {
+      "id": "even-shaman",
+      "name": "Witchwood: Even Shaman",
+      "hero": "HERO_02",
+      "parity": "even",
+      "cards": [
+        {"id": "GIL_600", "count": 2},
+        {"id": "GIL_530", "count": 2},
+        {"id": "GIL_586", "count": 2},
+        {"id": "EX1_162", "count": 2},
+        {"id": "EX1_565", "count": 2},
+        {"id": "UNG_201", "count": 2},
+        {"id": "NEW1_019", "count": 2},
+        {"id": "ICC_466", "count": 2},
+        {"id": "ICC_912", "count": 2},
+        {"id": "GIL_622", "count": 2},
+        {"id": "CS2_042", "count": 2},
+        {"id": "EX1_586", "count": 2},
+        {"id": "EX1_246", "count": 2},
+        {"id": "EX1_048", "count": 1},
+        {"id": "GIL_692", "count": 1},
+        {"id": "NEW1_010", "count": 1},
+        {"id": "ICC_314", "count": 1}
+      ],
+      "required": ["CS2_050", "CS2_051", "CS2_052", "NEW1_009", "UNG_201t", "hexfrog", "ICC_314t1", "ICC_314t2", "ICC_314t3", "ICC_314t4", "ICC_314t5", "ICC_314t6", "ICC_314t7", "ICC_314t8"]
+    },
+    {
+      "id": "tempo-mage",
+      "name": "Witchwood: Tempo Mage",
+      "hero": "HERO_08",
+      "cards": [
+        {"id": "NEW1_012", "count": 2},
+        {"id": "UNG_020", "count": 2},
+        {"id": "EX1_608", "count": 2},
+        {"id": "UNG_941", "count": 2},
+        {"id": "CS2_024", "count": 2},
+        {"id": "CS2_023", "count": 2},
+        {"id": "GIL_147", "count": 2},
+        {"id": "EX1_287", "count": 2},
+        {"id": "LOOT_101", "count": 2},
+        {"id": "EX1_612", "count": 2},
+        {"id": "CS2_029", "count": 2},
+        {"id": "EX1_277", "count": 2},
+        {"id": "CS2_027", "count": 2},
+        {"id": "GIL_664", "count": 2},
+        {"id": "LOOT_108", "count": 1},
+        {"id": "EX1_279", "count": 1}
+      ],
+      "required": ["CS2_mirror"]
+    }
+  ]
+}

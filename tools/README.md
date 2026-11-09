@@ -69,6 +69,18 @@ dotnet run --project tools/BotFuzz -- <данные> 100 --format standard-2017-
 `--from N` starts at game N, so `<games> = N + 1` replays a single game. A stuck game is printed
 with its turn and last events.
 
+## Проверочные колоды Ведьминого леса
+
+```bash
+dotnet run --project tools/WitchwoodDecks -- cards-cache/hsjson-23966-ruRU.json
+dotnet run --project tools/WitchwoodDecks -- cards-cache/hsjson-23966-ruRU.json 2
+```
+
+Первая команда проверяет три 30-карточных списка, обязательные токены и коды колод.
+Вторая дополнительно играет 18 партий: по две для каждой пары с учётом порядка и зеркал.
+Описание, состав и ограничения — в [`docs/witchwood-decks.md`](../docs/witchwood-decks.md).
+Срез остаётся в разработке; эта проверка не включает графический клиент.
+
 ## Клиент без экрана: `shot.sh` и DevDriver
 
 Клиент понимает аргументы после `--` (`client/src/Dev/DevDriver.cs`). С `xvfb-run` его можно
