@@ -757,7 +757,10 @@ public sealed partial class Game
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
-        return Identify(card);
+        card = Identify(card);
+        if (Phase == GamePhase.Playing && Turn > 0)
+            Step(() => Fire(TriggerEvent.CardDrawn, card));
+        return card;
     }
 
     /// <summary>Summons a random minion matching the filter from the player's deck (Recruit).</summary>
