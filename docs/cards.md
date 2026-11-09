@@ -292,7 +292,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `selfAlive` (источник жив — «...и выживает»), `heroHealedThisTurn` (Happy Ghoul),
 `heroDamagedThisTurn` (герой получил урон за текущий ход, включая броню; предотвращённый урон не считается),
 `minionDiedThisTurn` (за текущий ход погибло любое существо),
-`hasSpellDamage` (Spirit Claws), `eventStartedInDeck` (карта события была в колоде с начала партии).
+`hasSpellDamage` (Spirit Claws), `eventStartedInDeck` (карта события была в колоде с начала партии),
+`eventOtherClass` (карта события другого ненейтрального класса относительно текущего героя).
 
 Объектом с одним ключом:
 
@@ -713,3 +714,16 @@ dotnet run --project engine/BrewStone.Cli -- report --data cards-cache/hsjson-22
 ```bash
 dotnet run --project engine/BrewStone.Cli -- play --data cards-cache/hsjson-22611-ruRU.json --format standard-2017-12 --p1 <код колоды>
 ```
+
+### Дополнения Ведьминого леса: ауры и завершение розыгрыша
+
+`playerAuras: ["handMinionsHaveEcho"]` даёт Эхо своим существам в руке;
+`doubleHeroPower` удваивает только урон/лечение силы (ауры складываются).
+`HandCardView.Keywords` передаёт действующие ключевые слова руки её владельцу.
+Ауры руки также входят в отображаемые чары и не изменяют печатное определение.
+
+`afterCardPlayed` — событие после полного разрешения карты/смертей и записи в
+историю хода. `playedThisTurn` допускает `player` (по умолчанию `friendly`);
+на `cardPlayed` текущая карта ещё не записана, на `afterCardPlayed` уже записана.
+Фильтр `keywords` для `cardPlayed` проверяет ключевые слова при начале розыгрыша,
+включая временную ауру Эха, а не только печатное определение.

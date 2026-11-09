@@ -248,13 +248,15 @@ public sealed class PlayedThisTurnCondition : Condition
 {
     public required Filter Filter { get; init; }
 
+    public PlayerSelector Player { get; init; } = PlayerSelector.Friendly;
+
     public int Min { get; init; } = 1;
 
     public int? Max { get; init; }
 
     public override bool IsMet(EffectContext context)
     {
-        var count = context.Controller.CardsPlayedThisTurn.Count(Filter.Matches);
+        var count = context.Players(Player).Sum(p => p.CardsPlayedThisTurn.Count(Filter.Matches));
         return count >= Min && (Max is null || count <= Max);
     }
 }
@@ -381,4 +383,11 @@ public sealed class HeroDamagedThisTurnCondition : Condition
 public sealed class MinionDiedThisTurnCondition : Condition
 {
     public override bool IsMet(EffectContext context) => context.Game.MinionsDiedThisTurn > 0;
+}
+
+/// <summary>A played card belongs to another non-neutral class than the controller's current hero.</summary>
+public sealed class EventOtherClassCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.EventSubject is Entities.Card card
+        && card.Definition.Class != CardClass.Neutral && card.Definition.Class != context.Controller.Hero.Definition.Class;
 }

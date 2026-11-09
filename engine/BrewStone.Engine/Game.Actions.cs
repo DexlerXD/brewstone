@@ -60,6 +60,7 @@ public sealed partial class Game
         // Everything is valid: commit. The card leaves the hand and is paid for; its target is
         // remembered and not checked again (Advanced rulebook, Player Action Sequences).
         StartSequence();
+        card.KeywordsWhenPlayed = GetCardKeywords(card);
         var cost = GetCost(card);
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
@@ -234,7 +235,14 @@ public sealed partial class Game
         // repeat, nor does a spell merely cast by another effect. Echo copies are
         // fresh printed cards, not copies of hand buffs or one-card cost changes.
         // In the modelled 2018 rules their cost may reach zero (no 16.0 floor).
-        if (Phase == GamePhase.Playing && !card.IsCountered && definition.HasKeyword(Keyword.Echo))
+        if (Phase == GamePhase.Playing)
+            Step(() => FireAfter(TriggerEvent.AfterCardPlayed, card));
+
+        var innateEcho = (definition.Keywords | card.ExtraKeywords).HasFlag(Keyword.Echo);
+        // Before patch 12.2, Glinda did not correctly echo Choose One minions that transformed.
+        var auraEcho = card.KeywordsWhenPlayed!.Value.HasFlag(Keyword.Echo) && EchoAuraSources(player).Any()
+            && (definition.ChooseOne.Count == 0 || placed is null || LastSummonedFrom(placed) == placed);
+        if (Phase == GamePhase.Playing && !card.IsCountered && (innateEcho || auraEcho))
         {
             var original = Cards.TryGet(definition.Id, out var printedCard) ? printedCard : definition;
             if (AddToHand(player, original, createdBy: definition.Id) is { } echo)

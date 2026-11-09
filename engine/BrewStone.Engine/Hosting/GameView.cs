@@ -299,6 +299,9 @@ public sealed record HandCardView
 
     public int Health { get; init; }
 
+    /// <summary>Current hand keywords, including transient auras.</summary>
+    public Keyword Keywords { get; init; }
+
     public bool Playable { get; init; }
 
     /// <summary>Choose One options; empty for normal cards.</summary>
@@ -342,13 +345,14 @@ public sealed record HandCardView
         {
             Id = card.Id,
             Card = CardInfo.From(definition),
+            Keywords = game.GetCardKeywords(card),
             Cost = game.GetCost(card),
             Attack = definition.Attack + card.BuffAttack,
             Health = (definition.Type == CardType.Weapon ? definition.Durability : definition.Health) + card.BuffHealth,
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
-            Enchantments = EnchantmentView.From(game, card.Enchantments),
+            Enchantments = EnchantmentView.From(game, card.Enchantments.Concat(game.HandAuraEnchantments(card))),
             CreatedBy = card.CreatedBy is { } maker && game.Cards.TryGet(maker, out var makerCard) ? CardInfo.From(makerCard) : null,
             UpgradeProgress = upgrade is null ? null : card.Progress,
             UpgradeGoal = upgrade?.After,

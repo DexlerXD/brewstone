@@ -330,6 +330,12 @@ public enum PlayerFlag
 
     /// <summary>Your minions can't go below 1 Health (Commanding Shout, this turn).</summary>
     MinionsSurvive,
+
+    /// <summary>Glinda Crowskin: minions in your hand have Echo.</summary>
+    HandMinionsHaveEcho,
+
+    /// <summary>Clockwork Automaton: double only Hero Power damage and healing; stacks.</summary>
+    DoubleHeroPower,
 }
 
 /// <summary>

@@ -19,6 +19,7 @@
     <EmbeddedResource Include="WitchwoodBatchData.json" />
     <EmbeddedResource Include="WitchwoodConditionalData.json" />
     <EmbeddedResource Include="WitchwoodCopyData.json" />
+    <EmbeddedResource Include="WitchwoodAuraData.json" />
   </ItemGroup>
 
   <ItemGroup>
