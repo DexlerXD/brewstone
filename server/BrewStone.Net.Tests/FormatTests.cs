@@ -102,8 +102,29 @@ public sealed class FormatTests : IDisposable
         Assert.NotEmpty(bob.Lobby!.Seats[1].DeckProblems);
         WaitUntil(() => Notices(alice).Any(n => n.Contains("Bob выбрал формат: Closed")), "notice");
 
+        // Revalidation must actually prevent starting, not just display a warning.
+        alice.SetReady(true);
+        bob.SetReady(true);
+        var aliceRefused = false;
+        var bobRefused = false;
+        WaitUntil(() =>
+        {
+            aliceRefused |= Notices(alice).Any(n => n.Contains("Сначала выберите колоду"));
+            bobRefused |= Notices(bob).Any(n => n.Contains("Сначала выберите колоду"));
+            return aliceRefused && bobRefused;
+        }, "illegal decks refused");
+        Assert.All(alice.Lobby.Seats, s => Assert.False(s.Ready));
+        Assert.Null(alice.Match);
+        Assert.Null(bob.Match);
+
         alice.ChooseFormat("open");
-        WaitUntil(() => alice.Lobby!.FormatId == "open" && alice.Lobby.Seats[0].DeckProblems.Count == 0, "back to open");
+        WaitUntil(() => alice.Lobby!.FormatId == "open" && bob.Lobby!.FormatId == "open"
+            && alice.Lobby.Seats[0].DeckProblems.Count == 0 && bob.Lobby.Seats[1].DeckProblems.Count == 0, "back to open");
+        alice.SetReady(true);
+        bob.SetReady(true);
+        WaitUntil(() => alice.Match is not null && bob.Match is not null, "match after restoring legal format");
+        Assert.Equal("open", alice.Match!.FormatId);
+        Assert.Equal("open", bob.Match!.FormatId);
     }
 
     [Fact]

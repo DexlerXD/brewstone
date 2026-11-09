@@ -1,5 +1,6 @@
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Cards.Import;
+using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Decks;
 
 namespace BrewStone.Engine.Tests;
@@ -10,6 +11,75 @@ namespace BrewStone.Engine.Tests;
 /// </summary>
 public class CardVersionTests
 {
+    [Fact]
+    public void Standard_and_wild_generation_use_separate_pools_even_with_one_database()
+    {
+        var standard = GameFormat.Get("standard-2017-12");
+        var wild = GameFormat.Get("wild-2017-12");
+        // Artificial cost/race fixtures isolate the query from other cards. Use a
+        // real banned id, but do not attempt to model Azure Drake's printed stats.
+        var cards = FormatTestCards.Load(standard).With(("pool.json", """
+            { "cards": [
+              { "id": "EX1_284", "name": "Banned dragon fixture", "set": "EXPERT1", "type": "minion", "cost": 19, "attack": 4, "health": 4, "race": "dragon" },
+              { "id": "T_POOL_LEGAL", "name": "Legal", "set": "CORE", "type": "minion", "cost": 19, "attack": 1, "health": 1, "race": "dragon" },
+              { "id": "T_POOL_FUTURE", "name": "Future set", "set": "GILNEAS", "type": "minion", "cost": 19, "attack": 1, "health": 1, "race": "dragon" },
+              { "id": "T_POOL_TOKEN", "name": "Token", "set": "CORE", "type": "minion", "cost": 19, "attack": 1, "health": 1, "race": "dragon", "collectible": false },
+              { "id": "T_GENERATE", "name": "Generate", "type": "spell", "cost": 0, "collectible": false,
+                "effects": [ { "do": "addRandomToHand", "where": { "race": "dragon", "cost": 19 } } ] }
+            ] }
+            """)).WithCardData(("drake.json", """
+            { "build": "22611", "cards": [
+              { "id": "EX1_284", "name": "Banned Classic dragon", "set": "EXPERT1", "type": "minion", "cost": 19,
+                "attack": 4, "health": 4, "race": "dragon" }
+            ] }
+            """)).Database;
+        var filter = new Filter { Race = Race.Dragon, Cost = 19 };
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            var a = TestGame.Start(cards: cards, format: standard, seed: seed, firstDeck: Array.Empty<CardDefinition>());
+            var b = TestGame.Start(cards: cards, format: wild, seed: seed, firstDeck: Array.Empty<CardDefinition>());
+            Assert.Equal(new[] { "T_POOL_LEGAL" }, a.RandomCardPool(filter).Select(c => c.Id));
+            Assert.Equal(new[] { "EX1_284", "T_POOL_FUTURE", "T_POOL_LEGAL" }, b.RandomCardPool(filter).Select(c => c.Id));
+            b.Play(cards.Get("T_GENERATE")).AssertOk();
+            a.Play(cards.Get("T_GENERATE")).AssertOk();
+            Assert.Equal("T_POOL_LEGAL", Assert.Single(a.P1().Hand).Definition.Id);
+            Assert.Contains(Assert.Single(b.P1().Hand).Definition.Id, new[] { "EX1_284", "T_POOL_FUTURE", "T_POOL_LEGAL" });
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Loading_snapshots_in_either_order_preserves_stats_and_behaviour(bool laterFirst)
+    {
+        var early = GameFormat.Get("standard-2017-12");
+        var late = GameFormat.Get("standard-2018-03");
+        var firstFormat = laterFirst ? late : early;
+        var secondFormat = laterFirst ? early : late;
+        var source = CardDatabase.ForFormat(firstFormat);
+        var first = FormatTestCards.Load(firstFormat);
+        var firstCreeper = first.Get("LOOT_149");
+        var second = FormatTestCards.Load(secondFormat);
+
+        // Keep both games alive and alternate actions after both databases were loaded.
+        var a = TestGame.Start(cards: first, format: firstFormat, firstDeck: Array.Empty<CardDefinition>());
+        var b = TestGame.Start(cards: second, format: secondFormat, firstDeck: Array.Empty<CardDefinition>());
+        a.Play(first.Get("CFM_020")).AssertOk();
+        b.Play(second.Get("CFM_020")).AssertOk();
+        Assert.Equal(laterFirst ? 1 : 0, a.GetHeroPowerCost(a.P1()));
+        Assert.Equal(laterFirst ? 0 : 1, b.GetHeroPowerCost(b.P1()));
+        a.Play(firstCreeper).AssertOk();
+        b.Play(second.Get("LOOT_149")).AssertOk();
+        Assert.Equal(laterFirst ? 2 : 5, a.P1().Board.Last().Attack);
+        Assert.Equal(laterFirst ? 5 : 2, b.P1().Board.Last().Attack);
+        Assert.Same(firstCreeper, first.Get("LOOT_149"));
+        Assert.Equal(laterFirst ? 2 : 5, firstCreeper.Attack);
+        Assert.True(source.Get("LOOT_149").IsAwaitingData);
+        Assert.Null(source.DataBuild);
+        Assert.Equal(firstFormat.Build, first.DataBuild);
+        Assert.Equal(secondFormat.Build, second.DataBuild);
+    }
+
     private const string Nerfed = """
         { "set": "TEST", "cards": [
           { "id": "TV_1", "name": "Nerfed", "type": "minion", "cost": 2, "attack": 3, "health": 2, "text": "base",

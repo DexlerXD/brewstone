@@ -8,6 +8,46 @@ namespace BrewStone.Engine.Tests;
 /// <summary>The threaded game session the client (and later the server) runs games with.</summary>
 public class SessionTests
 {
+    [Fact]
+    public void Concurrent_sessions_keep_their_snapshot_stats_and_effects()
+    {
+        GameSession Create(string id)
+        {
+            var format = GameFormat.Get(id);
+            var cards = FormatTestCards.Load(format);
+            return new GameSession(new GameSetup
+            {
+                First = new PlayerSetup { Name = "A", Hero = cards.Get("T_HERO_MAGE"), Deck = Array.Empty<CardDefinition>() },
+                Second = new PlayerSetup { Name = "B", Hero = cards.Get("T_HERO_WARLOCK"), Deck = Array.Empty<CardDefinition>() },
+                Cards = cards, Format = format, CoinId = TestCards.CoinId,
+            }, new SessionOptions { AllowCheats = true });
+        }
+
+        using var early = Create("standard-2017-12");
+        StartGame(early);
+        using var late = Create("standard-2018-03");
+        StartGame(late);
+
+        foreach (var session in new[] { early, late })
+        {
+            session.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+            Next<EventsUpdate>(session);
+            session.Send(new DebugCommand(DebugAction.AddToHand, "CFM_020") { Player = 0 });
+            var raza = Next<EventsUpdate>(session).Views[0].Me.Hand.Last();
+            session.Send(new PlayCardCommand(raza.Id) { Player = 0 });
+            Assert.Equal(session == early ? 0 : 1, Next<EventsUpdate>(session).Views[0].Me.HeroPower.Cost);
+        }
+
+        // Return to the first session after the second has resolved its nerfed effect.
+        foreach (var session in new[] { late, early })
+        {
+            session.Send(new DebugCommand(DebugAction.AddToHand, "LOOT_149") { Player = 0 });
+            var view = Next<EventsUpdate>(session).Views[0];
+            Assert.Equal(session == early ? 5 : 2, view.Me.Hand.Last().Card!.Attack);
+            Assert.Equal(session == early ? 0 : 1, view.Me.HeroPower.Cost);
+        }
+    }
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private const string ExtraCards = """
