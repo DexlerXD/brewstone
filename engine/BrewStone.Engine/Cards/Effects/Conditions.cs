@@ -161,6 +161,22 @@ public sealed class NoDuplicatesCondition : Condition
     }
 }
 
+public enum CostParity { Even = 0, Odd = 1 }
+
+/// <summary>Printed costs in the remaining deck, or the original deck before start effects/draws.</summary>
+public sealed class DeckCostParityCondition : Condition
+{
+    public CostParity Parity { get; init; }
+    public bool Starting { get; init; }
+
+    public override bool IsMet(EffectContext context)
+    {
+        var cards = Starting ? context.Controller.StartingDeck
+            : context.Controller.Deck.Select(c => c.Definition);
+        return cards.All(c => c.Cost % 2 == (int)Parity);
+    }
+}
+
 /// <summary>"combo": you played another card earlier this turn.</summary>
 public sealed class ComboCondition : Condition
 {

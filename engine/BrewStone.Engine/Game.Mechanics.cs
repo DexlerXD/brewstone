@@ -274,6 +274,7 @@ public sealed partial class Game
     public void ReplaceHeroPower(Player player, CardDefinition heroPower)
     {
         player.HeroPower = heroPower;
+        player.CurrentHeroPowerCost = null;
         player.HeroPowerOrder = NextOrder();
         player.HeroPowerUsedThisTurn = false;
         Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
@@ -826,6 +827,7 @@ public sealed partial class Game
         if (replaceHeroPower && heroCard.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
         {
             player.HeroPower = heroPower;
+            player.CurrentHeroPowerCost = null;
             player.HeroPowerOrder = NextOrder();
             player.HeroPowerUsedThisTurn = false;
         }

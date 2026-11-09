@@ -231,7 +231,8 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `giveSpellDamage` | `amount`, `to` | +N к урону заклинаний существу (Tuskarr Fisherman, Ancient Mage) |
 | `castRandomSpell` | `where`, `count`, `per` | разыграть случайные заклинания со случайными целями (Servant of Yogg-Saron) |
 | `extraTurn` | `player`, `afterNextTurn` | дополнительный ход (Time Warp); `afterNextTurn` — после следующего своего хода (Temporus) |
-| `setHeroPowerCost` | `cost` | сила героя стоит столько до конца игры (Raza the Chained) |
+| `setHeroPowerCost` | `cost`, `thisPowerOnly` | сила героя стоит столько до конца игры (Raza); с `thisPowerOnly: true` стоимость теряется при замене силы (Genn) |
+| `upgradeHeroPower` | `upgrades`: список `{ "from": id, "to": id }` | заменить совпавшую базовую силу улучшенной; обе ссылки должны вести к силам героя, данные которых загружены (Baku) |
 | `nextCostsHealth` | `where` | следующая подходящая карта на этом ходу стоит здоровья вместо маны (Cho'gall, Seadevil Stinger) |
 | `thisTurnRule` | `rule` | правило игрока до конца хода: `healingDamages` (Embrace the Shadow), `minionsSurvive` (Commanding Shout) |
 | `buffThisCard` | `attack`, `health` | в `handTriggers`: карта растёт в руке (Blubber Baron) |
@@ -292,6 +293,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | Условие | Смысл |
 |---|---|
 | `{ "holding": { "race": "dragon" } }` | в руке есть подходящая карта |
+| `{ "deckCostParity": { "parity": "odd", "starting": true } }` | все напечатанные стоимости нечётные (`even` — чётные, включая 0); `starting: true` проверяет исходную колоду до стартовых эффектов и добора, без него — оставшуюся колоду |
 | `{ "control": { "min": 2, "other": true } }` | под вашим контролем не меньше N подходящих существ (`other` — не считая себя); остальные поля — фильтр |
 | `{ "enemyControls": { "keywords": ["taunt"] } }` | то же у противника |
 | `{ "playedLastTurn": { "race": "elemental" } }` | на прошлом ходу вы разыграли подходящую карту |
