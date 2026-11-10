@@ -324,6 +324,8 @@ public sealed partial class Game
 
         minion.Keywords = Keyword.None;
         minion.Enchantments.Clear();
+        minion.DollCurses.Clear();
+        minion.ChosenMinionId = null; minion.ChosenCurseId = null;
         minion.IsFrozen = false;
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
@@ -509,6 +511,14 @@ public sealed partial class Game
     {
         var copy = Transform(minion, original.Definition);
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+        copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
+        copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
+        copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
+        copy.BonusSpellDamage = original.BonusSpellDamage;
+        copy.TemporaryAttack = original.TemporaryAttack;
+        copy.Remembered.AddRange(original.Remembered);
+        copy.RememberedOwners.AddRange(original.RememberedOwners);
+        foreach (var (trigger, owner, _) in original.ExtraTriggers) copy.ExtraTriggers.Add((trigger, owner, NextOrder()));
         copy.BuffAttack = original.BuffAttack;
         copy.BuffHealth = original.BuffHealth;
         copy.Damage = original.Damage;
@@ -657,7 +667,7 @@ public sealed partial class Game
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
-    public Card? TransformInHand(Card card, CardDefinition into)
+    public Card? TransformInHand(Card card, CardDefinition into, Card? copyFrom = null)
     {
         var player = card.Owner;
         var index = player.Hand.IndexOf(card);
@@ -665,6 +675,11 @@ public sealed partial class Game
             return null;
 
         var replacement = Register(new Card(NextId(), into, player) { CreatedBy = card.CreatedBy });
+        if (copyFrom is not null)
+        {
+            CopyCardProperties(copyFrom, replacement);
+            replacement.StartedInDeck = card.StartedInDeck;
+        }
         player.Hand[index] = replacement;
         _handTransformedInto[card] = replacement;
         Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
@@ -718,6 +733,14 @@ public sealed partial class Game
             return null;
 
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+        copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
+        copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
+        copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
+        copy.BonusSpellDamage = original.BonusSpellDamage;
+        copy.TemporaryAttack = original.TemporaryAttack;
+        copy.Remembered.AddRange(original.Remembered);
+        copy.RememberedOwners.AddRange(original.RememberedOwners);
+        foreach (var (trigger, owner, _) in original.ExtraTriggers) copy.ExtraTriggers.Add((trigger, owner, NextOrder()));
         copy.BuffAttack = original.BuffAttack;
         copy.BuffHealth = original.BuffHealth;
         copy.Damage = original.Damage;

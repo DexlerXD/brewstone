@@ -184,6 +184,8 @@ public sealed record CardDefinition
     public bool AttackFromArmor { get; init; }
 
     /// <summary>While in hand, turns into a random matching card every turn (Shifter Zerus, Molten Blade).</summary>
+    public bool MimicsEnemyHand { get; init; }
+
     public Effects.Filter? ShiftsInHand { get; init; }
 
     /// <summary>On entering the hand, becomes one of these cards (Unidentified Maul).</summary>

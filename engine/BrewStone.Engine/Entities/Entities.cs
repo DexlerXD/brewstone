@@ -74,6 +74,7 @@ public sealed class Card : Entity
 
     /// <summary>Shadow Reflection: becomes a copy of each card its owner plays (and keeps doing so).</summary>
     public bool ReflectsPlays { get; internal set; }
+    public bool MimicsEnemyHand { get; internal set; }
 
     /// <summary>Counters for scripts (The Caverns Below: minions played per name).</summary>
     internal Dictionary<string, int> Counts { get; } = new();
@@ -251,6 +252,10 @@ public sealed class Minion : Character
     public Player? DestroyAtTurnStartOf { get; internal set; }
 
     /// <summary>Cards this minion "remembers" (Carnivorous Cube: the minion it destroyed).</summary>
+    public int? ChosenMinionId { get; internal set; }
+    public int? ChosenCurseId { get; internal set; }
+    internal HashSet<int> DollCurses { get; } = new();
+
     public List<CardDefinition> Remembered { get; } = new();
 
     /// <summary>Whose minions the remembered ones were (Moat Lurker resummons them for their owner).</summary>

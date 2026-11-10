@@ -20,6 +20,13 @@ try
     var format = GameFormat.Get(recipes.Format);
     var cards = CardDatabase.ForFormat(format).WithCardData(("data.json", File.ReadAllText(args[0]))).Database;
     if (cards.DataBuild != format.Build) throw new ArgumentException($"Expected build {format.Build}, got {cards.DataBuild ?? "unknown"}.");
+    var witchwood = cards.All.Where(c => c.Set == "GILNEAS" && c.Collectible && format.Allows(c)).ToList();
+    if (witchwood.Count != 135 || witchwood.Any(c => !c.IsImplemented || c.IsAwaitingData))
+        throw new InvalidDataException("Expected all 135 collectible Witchwood cards with behavior and printed data.");
+    foreach (var id in new[] { "GIL_200t", "GIL_201t", "GIL_202t", "GIL_528t", "GIL_529t", "GIL_504h" })
+        if (!cards.TryGet(id, out var dependency) || !dependency.IsImplemented || dependency.IsAwaitingData)
+            throw new InvalidDataException($"Missing Witchwood variant/power: {id}");
+    Console.WriteLine("OK Witchwood: all 135 collectible cards have behavior and data.");
     var decks = new List<PlayerSetup>();
     foreach (var recipe in recipes.Decks)
     {

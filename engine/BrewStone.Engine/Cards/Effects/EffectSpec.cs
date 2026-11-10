@@ -191,7 +191,7 @@ public static class CardScripts
 
     static CardScripts()
     {
-        foreach (var (name, script) in BuiltInScripts.Rare.Concat(BuiltInScripts.Witchwood))
+        foreach (var (name, script) in BuiltInScripts.Rare.Concat(BuiltInScripts.Witchwood).Concat(BuiltInScripts.WitchwoodFinal))
             Scripts[name] = script;
     }
 
@@ -207,6 +207,7 @@ public static class CardScripts
     private static readonly Dictionary<string, (int Cards, int Groups)> ScriptNeeds =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["worgenFlip"] = (1, 0),
             ["totemicCall"] = (4, 0),
             ["koboldHermit"] = (4, 0),
             ["forbiddenRitual"] = (1, 0),

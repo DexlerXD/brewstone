@@ -14,6 +14,7 @@ public sealed partial class Game
         copy.BuffHealth = original.BuffHealth;
         copy.ExtraKeywords = original.ExtraKeywords;
         copy.Progress = original.Progress;
+        copy.MimicsEnemyHand = original.MimicsEnemyHand;
         copy.ReflectsPlays = original.ReflectsPlays;
         copy.ExpiresAtTurnEnd = original.ExpiresAtTurnEnd;
         copy.ShiftsInto = original.ShiftsInto;
