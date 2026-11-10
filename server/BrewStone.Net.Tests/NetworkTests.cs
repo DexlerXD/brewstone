@@ -368,6 +368,15 @@ public sealed class NetworkTests : IDisposable
     }
 
     [Fact]
+    public void Repeated_battlecry_presentation_survives_json()
+    {
+        var repeat = new BattlecryRepeated(1, 42, "GIL_622", 17);
+        var update = new EventsUpdate(new GameEvent[] { repeat }, new Dictionary<int, string>()) { Views = Array.Empty<GameView>() };
+        var back = Assert.IsType<MatchUpdate>(NetJson.Deserialize(NetJson.Serialize(new MatchUpdate(update, new Dictionary<string, string>()))));
+        Assert.Equal(repeat, Assert.IsType<BattlecryRepeated>(Assert.IsType<EventsUpdate>(back.Update).Events.Single()));
+    }
+
+    [Fact]
     public void Hand_aura_keywords_survive_json_only_in_the_owners_view()
     {
         var game = new Game(new GameSetup

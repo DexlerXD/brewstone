@@ -34,6 +34,7 @@ public sealed partial class Game
             var candidates = GetValidTargets(definition, player).Where(c => c != source).ToList();
             if (candidates.Count > 0) target = Rng.Pick(candidates);
         }
+        Raise(new BattlecryRepeated(player.Index, source.Id, definition.Id, target?.Id));
         _randomChoices++;
         try { RunEffects(definition.OnPlay, new EffectContext(this, player, source, target)); }
         finally { _randomChoices--; }
