@@ -78,7 +78,8 @@ public partial class LobbyScreen : Control
         left.AddThemeConstantOverride("separation", 10);
         columns.AddChild(left);
         left.AddChild(Section("Ваша колода"));
-        _deck = new DeckPicker { Cards = LoadCards };
+        _deck = new DeckPicker { Cards = LoadCards, Format = () =>
+            GameFormat.BuiltIn.FirstOrDefault(f => f.Id == (Net?.Client.Lobby?.FormatId ?? HostFormat?.Id)) };
         _deck.Changed += () =>
         {
             _deckDirty = true;
@@ -175,6 +176,7 @@ public partial class LobbyScreen : Control
         };
         column.AddChild(back);
 
+        _format.ItemSelected += _ => _deck.ReloadSavedDecks();
         LoadSettings();
         ApplyCommandLine();
         UpdateControls();
@@ -432,7 +434,7 @@ public partial class LobbyScreen : Control
 
     /// <summary>The format chosen for hosting (null: no deck checks).</summary>
     private GameFormat? HostFormat =>
-        _format.Selected >= 0 && _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
+        _format is not null && _format.Selected >= 0 && _format.Selected < GameFormat.BuiltIn.Count ? GameFormat.BuiltIn[_format.Selected] : null;
 
     /// <summary>The build of the lobby's format, as the server says.</summary>
     private static string? LobbyBuild(LobbyState lobby) =>
@@ -505,6 +507,7 @@ public partial class LobbyScreen : Control
             if (formatChanged)
             {
                 _cardsForNames = null;
+                _deck.ReloadSavedDecks();
                 _deck.Revalidate();
             }
         }
@@ -533,6 +536,7 @@ public partial class LobbyScreen : Control
             var (result, _) = await CardDataStore.DownloadAsync(build);
             _error.Text = $"Готово: {result.Converted} карт билда {build}.";
             _cardsForNames = null;
+            _deck.ReloadSavedDecks();
             _deck.Revalidate();
         }
         catch (Exception e)

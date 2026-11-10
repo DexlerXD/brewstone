@@ -292,7 +292,7 @@ public sealed partial class Game
 
         StartSequence();
         attacker.AttacksThisTurn++;
-        if (attacker is Minion { HasStealth: true } sneaky)
+        if (attacker is { HasStealth: true } sneaky)
             RemoveStealth(sneaky);
         Raise(new AttackDeclared(attacker.Id, defender.Id));
 

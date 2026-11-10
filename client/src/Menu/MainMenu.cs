@@ -180,6 +180,7 @@ public partial class MainMenu : Control
         _fileDialog.FileSelected += path =>
         {
             _dataPath.Text = path;
+            foreach (var player in _players) player.Deck.ReloadSavedDecks();
             UpdateDataStatus();
         };
         AddChild(_fileDialog);
@@ -191,6 +192,7 @@ public partial class MainMenu : Control
                 return;
             if (build == CardDataStore.BuildOf(SelectedFormat))
                 _dataPath.Text = CardDataStore.PathFor(build);
+            foreach (var player in _players) player.Deck.ReloadSavedDecks();
             UpdateDataStatus();
         };
         AddChild(_formatsDialog);
@@ -202,6 +204,7 @@ public partial class MainMenu : Control
             UseFormatData();
         ApplyCommandLine();
         UpdateModeLabels();
+        foreach (var player in _players) player.Deck.ReloadSavedDecks();
         UpdateDataStatus();
 
         DevDriver.Install(this);
@@ -256,7 +259,7 @@ public partial class MainMenu : Control
         var name = new LineEdit { Text = defaultName, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         nameRow.AddChild(name);
 
-        var deck = new DeckPicker { Cards = LoadCardsQuietly };
+        var deck = new DeckPicker { Cards = LoadCardsQuietly, Format = () => SelectedFormat };
         box.AddChild(deck);
 
         var panel = new PlayerPanel { Name = name, Deck = deck, Title = titleLabel };
@@ -282,6 +285,7 @@ public partial class MainMenu : Control
             _dataPath.Text = CardDataStore.PathFor(build);
         _download.Text = $"Скачать ({build}, {CardDataStore.DefaultLocale})";
         UpdateDataStatus();
+        foreach (var player in _players) player.Deck.ReloadSavedDecks();
     }
 
     /// <summary>The chosen card data for checking deck codes, or null if it isn't there yet.</summary>
