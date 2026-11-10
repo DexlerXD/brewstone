@@ -350,6 +350,14 @@ public sealed partial class Game
     {
         CurrentPlayer = player;
         Turn++;
+        foreach (var minion in AllMinions.ToList())
+        foreach (var expired in minion.Enchantments.Where(e => e.ExpiresAtStartOf == player.Index).ToList())
+        {
+            var attack = expired.Attack * expired.Count;
+            minion.BuffAttack -= attack;
+            minion.Enchantments.Remove(expired);
+            Raise(new CharacterBuffed(minion.Id, -attack, 0, false));
+        }
         foreach (var each in Players)
             each.HeroDamagedThisTurn = false;
 

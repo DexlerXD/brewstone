@@ -32,6 +32,8 @@ public sealed class Enchantment
 
     /// <summary>Wears off at the end of the turn.</summary>
     public bool ThisTurn { get; init; }
+    /// <summary>Delayed expiration at this player's next turn (Curse of Weakness).</summary>
+    public int? ExpiresAtStartOf { get; init; }
 
     /// <summary>From an aura: lasts while its source is there.</summary>
     public bool FromAura { get; init; }
@@ -45,7 +47,7 @@ public sealed class Enchantment
     internal bool IsSameAs(Enchantment other) =>
         SourceCardId == other.SourceCardId && Attack == other.Attack && Health == other.Health && Keywords == other.Keywords
         && SetAttack == other.SetAttack && SetHealth == other.SetHealth && ThisTurn == other.ThisTurn && FromAura == other.FromAura
-        && Deathrattle == other.Deathrattle && DeathrattleCardId == other.DeathrattleCardId;
+        && ExpiresAtStartOf == other.ExpiresAtStartOf && Deathrattle == other.Deathrattle && DeathrattleCardId == other.DeathrattleCardId;
 
     internal Enchantment Copy() => new()
     {
@@ -56,6 +58,7 @@ public sealed class Enchantment
         SetAttack = SetAttack,
         SetHealth = SetHealth,
         ThisTurn = ThisTurn,
+        ExpiresAtStartOf = ExpiresAtStartOf,
         FromAura = FromAura,
         Deathrattle = Deathrattle,
         DeathrattleCardId = DeathrattleCardId,

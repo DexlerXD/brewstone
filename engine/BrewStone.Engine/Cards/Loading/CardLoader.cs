@@ -35,7 +35,7 @@ internal sealed class CardLoader
         { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
-          "identifyInHand", "startOfGame", "requires", "unplayable" };
+          "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -424,6 +424,7 @@ internal sealed class CardLoader
             KeepsEnchantments = f.Bool("keepsEnchantments"),
             RemembersKills = f.Bool("remembersKills"),
             AttackFromArmor = f.Bool("attackFromArmor"),
+            MimicsEnemyHand = f.Bool("mimicsEnemyHand"),
             ShiftsInHand = f.Has("shiftsInHand") ? ParseFilter(f.Child("shiftsInHand")) : null,
             IdentifyInHand = f.StringList("identifyInHand"),
             StartOfGame = startOfGame,

@@ -357,6 +357,15 @@ public sealed partial class Game
     {
         foreach (var card in player.Hand.ToList())
         {
+            if (card.MimicsEnemyHand || card.Definition.MimicsEnemyHand)
+            {
+                if (player.Opponent.Hand.Count > 0)
+                {
+                    var original = Rng.Pick(player.Opponent.Hand);
+                    if (TransformInHand(card, original.Definition, original) is { } mimic) mimic.MimicsEnemyHand = true;
+                }
+                continue;
+            }
             var filter = card.ShiftsInto ?? card.Definition.ShiftsInHand;
             if (filter is null)
                 continue;
