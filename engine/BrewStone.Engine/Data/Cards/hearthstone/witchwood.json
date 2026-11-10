@@ -2,6 +2,15 @@
   "behaviourOnly": true,
   "set": "GILNEAS",
   "cards": [
+    {"id": "GIL_618", "name": "Glinda Crowskin", "type": "minion", "playerAuras": ["handMinionsHaveEcho"]},
+    {"id": "GIL_800", "name": "Duskfallen Aviana", "type": "minion", "costAuras": [{"setTo": 0, "player": "both", "firstEachTurn": true}]},
+    {"id": "GIL_203", "name": "Rebuke", "type": "spell", "effects": [{"do": "nextCost", "where": {"type": "spell"}, "amount": 5, "player": "enemy", "nextTurn": true, "allCards": true}]},
+    {"id": "GIL_646", "name": "Clockwork Automaton", "type": "minion", "playerAuras": ["doubleHeroPower"]},
+    {"id": "GIL_510", "name": "Mistwraith", "type": "minion", "triggers": [{"on": "cardPlayed", "where": {"keywords": ["echo"]}, "effects": [{"do": "buff", "attack": 1, "health": 1, "to": "self"}]}]},
+    {"id": "GIL_672", "name": "Spectral Cutlass", "type": "weapon", "triggers": [{"on": "cardPlayed", "if": "eventOtherClass", "effects": [{"do": "buffWeapon", "durability": 1}]}]},
+    {"id": "GIL_577", "name": "Rat Trap", "type": "spell", "triggers": [{"on": "afterCardPlayed", "scope": "enemy", "if": {"playedThisTurn": {"player": "enemy", "min": 3}}, "effects": [{"do": "summon", "card": "GIL_577t"}]}]},
+    {"id": "GIL_903", "name": "Hidden Wisdom", "type": "spell", "triggers": [{"on": "afterCardPlayed", "scope": "enemy", "if": {"playedThisTurn": {"player": "enemy", "min": 3}}, "effects": [{"do": "draw", "count": 2}]}]},
+
     {"id": "GIL_607", "name": "Toxmonger", "type": "minion", "triggers": [{"on": "cardPlayed", "where": {"type": "minion", "cost": 1}, "effects": [{"do": "script", "name": "toxmonger"}]}]},
     {"id": "GIL_128", "name": "Emeriss", "type": "minion", "battlecry": [{"do": "script", "name": "emeriss"}]},
     {"id": "GIL_198", "name": "Azalina Soulthief", "type": "minion", "battlecry": [{"do": "script", "name": "azalina"}]},

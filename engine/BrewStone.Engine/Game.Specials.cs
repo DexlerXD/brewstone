@@ -34,7 +34,10 @@ public sealed partial class Game
 
     /// <summary>Prophet Velen: spells and the Hero Power deal and restore double (per Velen).</summary>
     internal int SpellMultiplier(EffectContext ctx) =>
-        ctx.IsSpell || ctx.IsHeroPower ? 1 << Math.Min(4, CountFlag(ctx.Controller, PlayerFlag.DoubleSpellAndPower)) : 1;
+        ctx.IsSpell || ctx.IsHeroPower
+            ? 1 << Math.Min(7, CountFlag(ctx.Controller, PlayerFlag.DoubleSpellAndPower)
+                + (ctx.IsHeroPower ? CountFlag(ctx.Controller, PlayerFlag.DoubleHeroPower) : 0))
+            : 1;
 
     /// <summary>Whether "Choose One" cards of this player play every option (Fandral Staghelm).</summary>
     public bool ChoosesBoth(Player player) => HasFlag(player, PlayerFlag.ChooseBoth);

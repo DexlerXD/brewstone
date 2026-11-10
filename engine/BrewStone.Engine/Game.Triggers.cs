@@ -288,6 +288,8 @@ public sealed partial class Game
                  && (Rules.SummonTriggersSeeStatsBeforeAuras || minion.AlwaysSeenAsSummoned)
             => filter.Matches(minion, stats.Attack, stats.Health),
         Character character => filter.Matches(character),
+        Card { KeywordsWhenPlayed: { } keywords } card when triggerEvent == TriggerEvent.CardPlayed
+            => filter.Matches(card.Definition with { Keywords = keywords }),
         Card card => filter.Matches(card.Definition),
         _ => false,
     };

@@ -368,6 +368,25 @@ public sealed class NetworkTests : IDisposable
     }
 
     [Fact]
+    public void Hand_aura_keywords_survive_json_only_in_the_owners_view()
+    {
+        var game = new Game(new GameSetup
+        {
+            First = new PlayerSetup { Name = "A", Hero = TestCards.MageHero, Deck = Enumerable.Repeat(TestCards.Mote, 20).ToList() },
+            Second = new PlayerSetup { Name = "B", Hero = TestCards.WarlockHero, Deck = Enumerable.Repeat(TestCards.Mote, 20).ToList() },
+            Cards = TestCards.Database, CoinId = TestCards.CoinId,
+        });
+        game.Start();
+        game.Summon(game.Players[0], TestCards.Mote with { PlayerAuras = new[] { PlayerFlag.HandMinionsHaveEcho } });
+        var update = new EventsUpdate(Array.Empty<GameEvent>(), new Dictionary<int, string>())
+            { Views = new[] { GameView.Build(game, 0), GameView.Build(game, 1) } };
+        var message = new MatchUpdate(update, new Dictionary<string, string>());
+        var back = Assert.IsType<MatchUpdate>(NetJson.Deserialize(NetJson.Serialize(message)));
+        Assert.All(back.Update.Views[0].Me.Hand, c => Assert.True(c.Keywords.HasFlag(Keyword.Echo)));
+        Assert.All(back.Update.Views[1].Opponent.Hand, c => { Assert.Null(c.Card); Assert.Equal(Keyword.None, c.Keywords); });
+    }
+
+    [Fact]
     public void Messages_survive_the_trip_through_json()
     {
         var session = new GameSession(new GameSetup

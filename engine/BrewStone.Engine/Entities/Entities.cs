@@ -60,6 +60,9 @@ public sealed class Card : Entity
     /// <summary>Set by Counterspell: the spell is cast but does nothing.</summary>
     public bool IsCountered { get; internal set; }
 
+    /// <summary>Keywords at commitment to a hand play, including transient hand auras.</summary>
+    internal Keyword? KeywordsWhenPlayed { get; set; }
+
     /// <summary>For a spell: the character it was cast on (Voraxx, The Last Kaleidosaur, Spellbender).</summary>
     public Character? CastOn { get; internal set; }
 

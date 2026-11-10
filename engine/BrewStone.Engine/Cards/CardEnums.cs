@@ -259,6 +259,9 @@ public enum TriggerEvent
 
     /// <summary>A hero gained armor (subject: the hero; amount: the armor). Lesser Jasper Spellstone.</summary>
     ArmorGained,
+
+    /// <summary>After a hand play has resolved, including its deaths, and has entered turn history.</summary>
+    AfterCardPlayed,
 }
 
 /// <summary>

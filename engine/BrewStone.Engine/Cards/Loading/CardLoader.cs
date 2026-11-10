@@ -62,7 +62,7 @@ internal sealed class CardLoader
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
           "combo", "hasSecret", "overloaded", "enemyFrozen", "defenderDied", "attackedMinion", "attackedHero",
-          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck" };
+          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass" };
 
     private readonly List<string> _errors;
     private readonly Version? _patch;
@@ -1140,6 +1140,7 @@ internal sealed class CardLoader
                 "minionDiedThisTurn" => new MinionDiedThisTurnCondition(),
                 "hasSpellDamage" => new HasSpellDamageCondition(),
                 "eventStartedInDeck" => new EventStartedInDeckCondition(),
+                "eventOtherClass" => new EventOtherClassCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
                                             + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, "
                                             + "heroHealth, discardedThisGame, target, cthun, died, castOn, not"),
@@ -1242,11 +1243,12 @@ internal sealed class CardLoader
 
     private static Condition ParsePlayedThisTurn(JsonFields f)
     {
+        var player = PlayerOf(f);
         var min = f.Int("min", 1);
         int? max = f.Has("max") ? f.Int("max") : null;
         var filter = ReadFilter(f);
         f.CheckUnknownFields();
-        return new PlayedThisTurnCondition { Filter = filter, Min = min, Max = max };
+        return new PlayedThisTurnCondition { Filter = filter, Min = min, Max = max, Player = player };
     }
 
     private static Condition ParseRange(JsonFields f, Func<int?, int?, Condition> create)
