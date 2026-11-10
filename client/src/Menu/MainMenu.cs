@@ -277,10 +277,6 @@ public partial class MainMenu : Control
     /// <summary>Points the data field at the chosen format's build (where «Скачать» puts it).</summary>
     private void UseFormatData()
     {
-        if (SelectedFormat?.Id == "standard-witchwood-release")
-            for (var i = 0; i < _players.Length; i++)
-                if (_players[i].Deck.Value.Key is "mage" or "warlock" or "warrior")
-                    _players[i].Deck.Value = new DeckSource(i == 0 ? "witchwood-odd-paladin" : "witchwood-even-shaman");
         var build = CardDataStore.BuildOf(SelectedFormat);
         if (SelectedFormat is not null || _dataPath.Text.Trim().Length == 0)
             _dataPath.Text = CardDataStore.PathFor(build);

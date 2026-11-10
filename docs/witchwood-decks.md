@@ -35,7 +35,7 @@ dotnet run --project tools/WitchwoodDecks -- cards-cache/hsjson-23966-ruRU.json 
 
 Код можно передать CLI в `--p1`/`--p2` вместе с явным
 `--format standard-witchwood-release --data cards-cache/hsjson-23966-ruRU.json`.
-В обычном меню срез доступен вместе с тремя готовыми колодами.
+В обычном меню срез доступен; проверочные колоды можно загрузить по коду.
 [Инструкция запуска](witchwood-playing.md).
 
 ## Карточное покрытие и проверка
