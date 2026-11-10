@@ -14,6 +14,8 @@ public sealed class Player
 
     public string Name { get; }
 
+    internal List<Events.StartingHeroPowerChanged> StartingPowerChanges { get; } = new();
+
     public Hero Hero { get; internal set; } = null!;
 
     public Player Opponent { get; internal set; } = null!;

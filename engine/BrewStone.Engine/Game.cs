@@ -172,6 +172,9 @@ public sealed partial class Game
         return player;
     }
 
+    /// <summary>Whether starting power changes are still hidden for the mulligan presentation.</summary>
+    public bool StartingPowerChangesPending { get; private set; }
+
     /// <summary>
     /// Draws starting hands, lets both players mulligan (through <see cref="Choices"/>),
     /// gives The Coin to the second player and starts turn 1.
@@ -186,11 +189,19 @@ public sealed partial class Game
 
         var (first, second) = (Players[0], Players[1]);
 
+        StartingPowerChangesPending = true;
         // "When the game starts" (Prince Malchezaar).
         foreach (var player in Players)
         {
             foreach (var card in player.Deck.Where(c => c.Definition.StartOfGame.Count > 0).ToList())
+            {
+                var before = player.HeroPower.Id;
+                var cost = GetHeroPowerCost(player);
                 RunEffects(card.Definition.StartOfGame, new EffectContext(this, player, card, Target: null));
+                if (before != player.HeroPower.Id || cost != GetHeroPowerCost(player))
+                    player.StartingPowerChanges.Add(new StartingHeroPowerChanged(player.Index, card.Definition.Id,
+                        before, cost, player.HeroPower.Id, GetHeroPowerCost(player)));
+            }
         }
 
         // Quests always start in the opening hand (they can still be mulliganed away).
@@ -223,6 +234,10 @@ public sealed partial class Game
         }
 
         AddToHand(second, _coin);
+        StartingPowerChangesPending = false;
+        foreach (var player in Players)
+        foreach (var change in player.StartingPowerChanges)
+            Raise(change);
 
         StartTurn(first);
     }

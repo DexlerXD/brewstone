@@ -13,13 +13,20 @@ namespace BrewStone.Engine.Decks;
 /// <param name="Code">The deck code (or a whole pasted deck list) when <paramref name="Key"/> is "code".</param>
 public sealed record DeckSource(string Key, string Code = "")
 {
+    public static IReadOnlyDictionary<string, string> WitchwoodRecipes { get; } = new Dictionary<string, string>
+    {
+        ["witchwood-odd-paladin"] = "AAECAZ8FAvvTAp74Ag6nBdQF9QX5CpvCAuvCAoPHArjHAuPLApXOAtHhAovlAtblArXmAgA=",
+        ["witchwood-even-shaman"] = "AAECAaoIBCDyBcLOAs30Ag29AdMB/gXZB/AHsQiRwQKbywKW6AKU7wKw8AL28ALv8QIA",
+        ["witchwood-tempo-mage"] = "AAECAf0EAr8IotMCDnG7ApUDqwS0BOYElgXsBbwIwcECmMQCj9MC++wCwvMCAA==",
+    };
+
     public const string CodeKey = "code";
 
     /// <summary>Every key, in menu order: a deck code, random decks of each class, starter decks.</summary>
     public static IReadOnlyList<string> Keys { get; } =
         new[] { CodeKey }
             .Concat(Enum.GetValues<CardClass>().Where(c => c != CardClass.Neutral).Select(c => $"random-{c}"))
-            .Concat(new[] { "mage", "warlock", "warrior" })
+            .Concat(new[] { "mage", "warlock", "warrior" }).Concat(WitchwoodRecipes.Keys)
             .ToList();
 
     /// <summary>For a random deck, its class.</summary>
@@ -33,6 +40,11 @@ public sealed record DeckSource(string Key, string Code = "")
     /// <summary>Builds the deck. Throws <see cref="ArgumentException"/> (or FormatException) with a readable message.</summary>
     public PlayerSetup Build(CardDatabase cards, string playerName, GameFormat? format, int seed)
     {
+        if (WitchwoodRecipes.TryGetValue(Key, out var recipe))
+        {
+            if (format?.Id != "standard-witchwood-release") throw new ArgumentException("Choose the Witchwood release format for this deck.");
+            return DeckCode.ToPlayerSetup(recipe, cards, playerName);
+        }
         if (IsRandom)
         {
             if (RandomClass is not { } heroClass || heroClass == CardClass.Neutral)

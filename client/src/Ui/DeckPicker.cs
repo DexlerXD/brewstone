@@ -128,6 +128,9 @@ public partial class DeckPicker : VBoxContainer
         {
             DeckSource.CodeKey => "Код колоды",
             "mage" => "Стартовая: Маг",
+            "witchwood-odd-paladin" => "Ведьмин лес: Нечётный паладин",
+            "witchwood-even-shaman" => "Ведьмин лес: Чётный шаман",
+            "witchwood-tempo-mage" => "Ведьмин лес: Темпо-маг",
             "warlock" => "Стартовая: Чернокнижник",
             "warrior" => "Стартовая: Воин",
             _ => key,
@@ -166,6 +169,7 @@ public partial class DeckPicker : VBoxContainer
         {
             _ when saved => "Колода из редактора колод.",
             DeckSource.CodeKey => "",
+            _ when key.StartsWith("witchwood-") => "Готовая колода Ведьминого леса.",
             _ => "Простая колода из базовых карт.",
         };
         if (_code.Visible)

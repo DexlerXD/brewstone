@@ -41,6 +41,7 @@ public class EvenOddTests
         if (id == "GIL_692") Assert.Equal(enabled ? 1 : 2, game.GetHeroPowerCost(game.P1()));
         else Assert.Equal(enabled ? "AT_132_WARRIOR" : "CS2_102", game.P1().HeroPower.Id);
         Assert.Equal(2, game.GetHeroPowerCost(game.P2()));
+        Assert.Equal(enabled ? 1 : 0, game.Log.OfType<StartingHeroPowerChanged>().Count());
     }
 
     [Theory]
@@ -245,7 +246,7 @@ public class EvenOddTests
     }
 
     [Fact]
-    public void Both_starting_effects_are_visible_while_the_session_waits_for_mulligans()
+    public void Power_changes_are_presented_only_after_both_mulligans()
     {
         using var session = new GameSession(new GameSetup
         {
@@ -261,10 +262,29 @@ public class EvenOddTests
             var update = session.WaitForUpdate(TimeSpan.FromSeconds(10)) ?? throw new TimeoutException();
             Assert.IsNotType<SessionCrashed>(update);
             if (update is not PromptUpdate prompt) continue;
-            Assert.Equal("AT_132_MAGE", prompt.Views[0].Me.HeroPower.Card.Id);
+            Assert.Equal("CS2_034", prompt.Views[0].Me.HeroPower.Card.Id);
             Assert.Equal(2, prompt.Views[0].Me.HeroPower.Cost);
             Assert.Equal("CS2_102", prompt.Views[1].Me.HeroPower.Card.Id);
-            Assert.Equal(1, prompt.Views[1].Me.HeroPower.Cost);
+            Assert.Equal(2, prompt.Views[1].Me.HeroPower.Cost);
+            session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 0 });
+            session.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 1 });
+            break;
+        }
+        while (true)
+        {
+            var update = session.WaitForUpdate(TimeSpan.FromSeconds(10)) ?? throw new TimeoutException();
+            Assert.IsNotType<SessionCrashed>(update);
+            if (update is not EventsUpdate events || !events.Events.OfType<StartingHeroPowerChanged>().Any()) continue;
+            var changes = events.Events.OfType<StartingHeroPowerChanged>().ToList();
+            Assert.Equal(2, changes.Count);
+            Assert.Equal("GIL_826", changes[0].SourceCardId); Assert.Equal("GIL_692", changes[1].SourceCardId);
+            var list = events.Events.ToList();
+            Assert.True(list.FindLastIndex(e => e is MulliganDone) < list.FindIndex(e => e is StartingHeroPowerChanged));
+            Assert.True(list.FindLastIndex(e => e is StartingHeroPowerChanged) < list.FindIndex(e => e is TurnStarted));
+            Assert.Equal("AT_132_MAGE", events.Views[0].Me.HeroPower.Card.Id); Assert.Equal(1, events.Views[1].Me.HeroPower.Cost);
+            session.Send(new RefreshCommand { Player = 0 });
+            var refresh = session.WaitForUpdate(TimeSpan.FromSeconds(10));
+            Assert.IsType<EventsUpdate>(refresh); Assert.Empty(((EventsUpdate)refresh!).Events.OfType<StartingHeroPowerChanged>());
             break;
         }
     }

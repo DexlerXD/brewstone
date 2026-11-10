@@ -10,7 +10,7 @@ public class WitchwoodFormatTests
     private static GameFormat Format => GameFormat.Get("standard-witchwood-release");
 
     [Fact]
-    public void Development_snapshot_has_its_own_patch_and_is_not_offered_as_ready()
+    public void Release_is_available_in_the_catalog_without_changing_the_default()
     {
         Assert.Equal("11.0.0.23966", Format.Patch);
         Assert.Equal("23966", Format.Build);
@@ -18,10 +18,10 @@ public class WitchwoodFormatTests
         Assert.Equal(new Version(11, 0, 0, 23966), Format.Rules.Patch);
         Assert.False(Format.Rules.AbilityDamageBreaksStealth);
         Assert.True(Format.Rules.AfterSpellTriggersOnCounteredSpell); // Before 11.2.
-        Assert.True(Format.IsInDevelopment);
-        Assert.Contains(GameFormat.InDevelopment, f => f.Id == Format.Id);
-        Assert.DoesNotContain(GameFormat.BuiltIn, f => f.Id == Format.Id);
-        Assert.Equal(new[] { "standard-2017-12", "standard-2018-03", "wild-2017-12" },
+        Assert.False(Format.IsInDevelopment);
+        Assert.DoesNotContain(GameFormat.InDevelopment, f => f.Id == Format.Id);
+        Assert.Contains(GameFormat.BuiltIn, f => f.Id == Format.Id);
+        Assert.Equal(new[] { "standard-2017-12", "standard-2018-03", "standard-witchwood-release", "wild-2017-12" },
             GameFormat.BuiltIn.Select(f => f.Id));
         Assert.Equal("standard-2017-12", GameFormat.Default.Id);
     }
@@ -129,7 +129,7 @@ public class WitchwoodFormatTests
         {
             var cards = TestCards.On(CardDatabase.ForFormat(format)).With(("pool.json", fixture));
             var game = TestGame.Start(cards: cards, format: format, firstDeck: Array.Empty<CardDefinition>());
-            var expected = format.IsInDevelopment ? "W_NEW" : "W_OLD";
+            var expected = format.Id == Format.Id ? "W_NEW" : "W_OLD";
             Assert.Equal(expected, Assert.Single(game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = 19 })).Id);
             game.Play(cards.Get("W_CALL")).AssertOk();
             Assert.Equal(expected, Assert.Single(game.P1().Hand).Definition.Id);

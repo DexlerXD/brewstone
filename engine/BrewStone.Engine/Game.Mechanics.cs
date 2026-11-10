@@ -279,7 +279,7 @@ public sealed partial class Game
         player.CurrentHeroPowerCost = null;
         player.HeroPowerOrder = NextOrder();
         player.HeroPowerUsedThisTurn = false;
-        Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
+        if (!StartingPowerChangesPending) Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
     }
 
     public void GiveKeywords(Minion minion, Keyword keywords)

@@ -90,6 +90,12 @@ public static class CardDataStore
                 $"Данные карт из билда {dataBuild}, а формату «{format.Name}» нужен билд {build}. Скачайте его в главном меню.");
         }
 
+        if (format?.Id == "standard-witchwood-release")
+        {
+            var set = cached.Cards.All.Where(c => c.Set == "GILNEAS" && c.Collectible).ToList();
+            if (set.Count != 135 || set.Any(c => !c.IsImplemented || c.IsAwaitingData))
+                throw new InvalidDataException("Данные Ведьминого леса неполные или устарели. Скачайте билд 23966 заново в главном меню.");
+        }
         return (cached.Cards, cached.Report);
     }
 

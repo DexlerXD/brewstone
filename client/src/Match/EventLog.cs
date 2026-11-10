@@ -68,6 +68,7 @@ public sealed class EventLog
             CardShuffledIntoDeck s => $"В колоду {P(s.PlayerIndex)} замешана карта.",
             CardTransformedInHand t when Sees(t.PlayerIndex) && t.CardDefinitionId.Length > 0 => $"Карта в руке становится {C(t.CardDefinitionId)}.",
             HeroReplaced h => $"{P(h.PlayerIndex)} становится {C(h.CardDefinitionId)}!",
+            StartingHeroPowerChanged h => $"{P(h.PlayerIndex)}: {C(h.SourceCardId)} — сила героя {C(h.AfterPowerId)}, стоимость {h.AfterCost}.",
             HeroPowerReplaced h => $"{P(h.PlayerIndex)}: новая сила героя {C(h.HeroPowerId)}.",
             ManaCrystalsGained m => $"{P(m.PlayerIndex)} получает {m.Amount} кристалл(а) маны.",
             ManaCrystalsDestroyed m => $"{P(m.PlayerIndex)} теряет {m.Amount} кристалл(а) маны.",

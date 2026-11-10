@@ -185,3 +185,7 @@ public sealed record CheatUsed(int PlayerIndex, string What) : GameEvent;
 
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;
+
+/// <summary>Public presentation of a successful starting-deck power change, after both mulligans.</summary>
+public sealed record StartingHeroPowerChanged(int PlayerIndex, string SourceCardId, string BeforePowerId,
+    int BeforeCost, string AfterPowerId, int AfterCost) : GameEvent;

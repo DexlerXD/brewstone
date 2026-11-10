@@ -425,8 +425,9 @@ public sealed record HeroPowerView
 
     internal static HeroPowerView Build(Game game, Player player, bool isCurrent)
     {
-        var power = player.HeroPower;
-        var cost = game.GetHeroPowerCost(player);
+        var pending = game.StartingPowerChangesPending ? player.StartingPowerChanges.FirstOrDefault() : null;
+        var power = pending is null ? player.HeroPower : game.Cards.Get(pending.BeforePowerId);
+        var cost = pending?.BeforeCost ?? game.GetHeroPowerCost(player);
         var canUse = isCurrent && !player.HeroPowerUsedThisTurn && cost <= player.Mana
                      && !Game.IsPassive(power) && !game.HasFlag(player, PlayerFlag.HeroPowersDisabled)
                      && !(Game.NeedsBoardSpace(power) && player.IsBoardFull);
