@@ -68,6 +68,7 @@ public sealed class EventLog
             CardShuffledIntoDeck s => $"В колоду {P(s.PlayerIndex)} замешана карта.",
             CardTransformedInHand t when Sees(t.PlayerIndex) && t.CardDefinitionId.Length > 0 => $"Карта в руке становится {C(t.CardDefinitionId)}.",
             HeroReplaced h => $"{P(h.PlayerIndex)} становится {C(h.CardDefinitionId)}!",
+            StartingHeroPowerChanged h => $"{P(h.PlayerIndex)}: {C(h.SourceCardId)} — сила героя {C(h.AfterPowerId)}, стоимость {h.AfterCost}.",
             HeroPowerReplaced h => $"{P(h.PlayerIndex)}: новая сила героя {C(h.HeroPowerId)}.",
             ManaCrystalsGained m => $"{P(m.PlayerIndex)} получает {m.Amount} кристалл(а) маны.",
             ManaCrystalsDestroyed m => $"{P(m.PlayerIndex)} теряет {m.Amount} кристалл(а) маны.",
@@ -84,6 +85,7 @@ public sealed class EventLog
             QuestCompleted q => $"[color=#ffe14d]{P(q.PlayerIndex)} выполняет задание! Награда: {C(q.RewardId)}.[/color]",
             SpellCastByEffect s when s.CardDefinitionId.Length == 0 => $"{P(s.PlayerIndex)}: срабатывает секрет.",
             SpellCastByEffect s => $"{P(s.PlayerIndex)}: срабатывает {C(s.CardDefinitionId)}" + (s.TargetId is { } t ? $" → {N(t)}." : "."),
+            BattlecryRepeated b => $"{P(b.PlayerIndex)}: повторяется боевой клич {C(b.CardDefinitionId)}" + (b.TargetId is { } t ? $" → {N(t)}." : "."),
             CthunBuffed c => $"К'Тун {P(c.PlayerIndex)}: " + string.Join(", ",
                 new[] { c.Attack != 0 || c.Health != 0 ? $"{Signed(c.Attack)}/{Signed(c.Health)}" : null, c.Taunt ? "провокация" : null }
                     .Where(x => x is not null)) + ".",

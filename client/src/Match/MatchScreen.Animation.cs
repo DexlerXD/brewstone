@@ -143,8 +143,11 @@ public partial class MatchScreen
             if (!_introDone && _queue.Peek() is PromptUpdate { Prompt: MulliganPrompt } first)
             {
                 _introDone = true;
-                _ = IntroAsync(first.Views.Count == 1 ? new[] { first.Views[0], first.Views[0] } : first.Views);
-                return changed;
+                if (Speed != AnimationSpeed.Off)
+                {
+                    _ = IntroAsync(first.Views.Count == 1 ? new[] { first.Views[0], first.Views[0] } : first.Views);
+                    return changed;
+                }
             }
 
             var update = _queue.Dequeue();
@@ -164,7 +167,7 @@ public partial class MatchScreen
     private static bool HasAnimations(EventsUpdate update) =>
         update.Events.Any(e => e is CardPlayed or WeaponDestroyed or CharacterFrozen or CharacterThawed or MinionSilenced
             or StealthLost or FatigueDamage or GameOver or DivineShieldLost or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
-            or SecretRevealed or SpellCastByEffect or ArmorGained or CharacterBuffed or SpellCountered);
+            or StartingHeroPowerChanged or SecretRevealed or SpellCastByEffect or BattlecryRepeated or ArmorGained or CharacterBuffed or SpellCountered);
 
     /// <summary>Forgets the queue and whatever is playing (new game, back to the menu).</summary>
     private void ResetAnimations()
@@ -196,6 +199,7 @@ public partial class MatchScreen
     {
         var epoch = _animationEpoch;
         CancelAction();
+        if (update.Events.Any(e => e is MulliganDone)) _prompts = Array.Empty<Prompt>();
         _queueBusy = true; // CanAct is false from here: the table is drawn without highlights
         Render();
         _animating = true;
@@ -244,9 +248,18 @@ public partial class MatchScreen
                         if (cast.TargetId is { } castAt && HeroCenter(cast.PlayerIndex) is { } caster)
                             await Projectile(caster, castAt, _config.Cards?.TryGet(cast.CardDefinitionId, out var cast2) == true ? cast2 : null);
                         break;
+                    case BattlecryRepeated cry:
+                        _origin = BigCardCenter;
+                        await ShowCardStep(cry.CardDefinitionId, cry.TargetId is null ? 0.7 : 0.4, owner: cry.PlayerIndex);
+                        if (cry.TargetId is { } cryTarget && (CenterOf(cry.SourceId) ?? HeroCenter(cry.PlayerIndex)) is { } crySource)
+                            await Projectile(crySource, cryTarget, _config.Cards?.TryGet(cry.CardDefinitionId, out var cryCard) == true ? cryCard : null);
+                        break;
                     case AttackDeclared attack:
                         _origin = CenterOf(attack.AttackerId) ?? _origin;
                         await AttackStep(attack);
+                        break;
+                    case StartingHeroPowerChanged change:
+                        await StartingPowerStep(change, views);
                         break;
                     case HeroPowerUsed power:
                         if (_powerWidgets.TryGetValue(power.PlayerIndex, out var powerWidget))

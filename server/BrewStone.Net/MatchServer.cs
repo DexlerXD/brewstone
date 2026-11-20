@@ -536,7 +536,7 @@ public sealed class MatchServer : IDisposable
                 if (!CardIdProperties.TryGetValue(e.GetType(), out properties!))
                 {
                     properties = e.GetType().GetProperties()
-                        .Where(p => p.PropertyType == typeof(string) && p.Name is "CardDefinitionId" or "HeroPowerId")
+                        .Where(p => p.PropertyType == typeof(string) && p.Name is "CardDefinitionId" or "HeroPowerId" or "SourceCardId" or "BeforePowerId" or "AfterPowerId")
                         .ToArray();
                     CardIdProperties[e.GetType()] = properties;
                 }

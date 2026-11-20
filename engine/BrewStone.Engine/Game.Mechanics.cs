@@ -279,7 +279,7 @@ public sealed partial class Game
         player.CurrentHeroPowerCost = null;
         player.HeroPowerOrder = NextOrder();
         player.HeroPowerUsedThisTurn = false;
-        Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
+        if (!StartingPowerChangesPending) Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
     }
 
     public void GiveKeywords(Minion minion, Keyword keywords)
@@ -337,10 +337,11 @@ public sealed partial class Game
         RefreshAuras();
     }
 
-    private void RemoveStealth(Minion minion)
+    private void RemoveStealth(Character character)
     {
-        minion.Keywords &= ~Keyword.Stealth;
-        Raise(new StealthLost(minion.Id));
+        if (character is Minion minion) minion.Keywords &= ~Keyword.Stealth;
+        else if (character is Hero hero) hero.IsStealthed = false;
+        Raise(new StealthLost(character.Id));
     }
 
     #endregion
@@ -495,7 +496,7 @@ public sealed partial class Game
         var position = player.Board.IndexOf(minion);
         var card = Register(new Card(NextId(), into, player));
         var replacement = Register(new Minion(card.Id, player, into, NextOrder()));
-        replacement.IsSummoningSick = minion.IsSummoningSick;
+        replacement.IsSummoningSick = true;
 
         player.Board[position] = replacement;
         _transformedInto[minion] = replacement;
@@ -505,7 +506,7 @@ public sealed partial class Game
 
     /// <summary>
     /// The minion becomes an exact copy of another one: card, buffs, damage and keywords
-    /// (Faceless Manipulator). It stays where it is and keeps its summoning sickness.
+    /// (Faceless Manipulator). It stays where it is and the new form has summoning sickness.
     /// </summary>
     public Minion BecomeCopy(Minion minion, Minion original)
     {
@@ -943,6 +944,7 @@ public sealed partial class Game
 
         oldController.Board.Remove(minion);
         minion.Controller = newController;
+        minion.Order = NextOrder();
         newController.Board.Add(minion);
         minion.IsSummoningSick = !untilEndOfTurn;
         minion.AttacksThisTurn = 0;

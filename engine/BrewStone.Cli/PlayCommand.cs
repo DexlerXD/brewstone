@@ -134,6 +134,7 @@ internal static class PlayCommand
     private static PlayerSetup Deck(string name, string playerName, CardDatabase cards, GameFormat? format, ulong seed) =>
         name.ToLowerInvariant() switch
         {
+            var key when DeckSource.WitchwoodRecipes.ContainsKey(key) => new DeckSource(key).Build(cards, playerName, format, (int)(seed % int.MaxValue)),
             "mage" => StarterDecks.Mage(playerName, cards),
             "warlock" => StarterDecks.Warlock(playerName, cards),
             "warrior" => StarterDecks.Warrior(playerName, cards),
@@ -156,7 +157,7 @@ internal static class PlayCommand
             Console.WriteLine($"  Enemy secrets: {enemy.Secrets.Count}");
         if (me.Secrets.Count > 0)
             Console.WriteLine($"  Your secrets: {string.Join(", ", me.Secrets.Select(s => s.Definition.Name))}");
-        var power = me.HeroPowerUsedThisTurn ? "used" : $"{me.HeroPower.Cost} mana";
+        var power = me.HeroPowerUsedThisTurn ? "used" : $"{game.GetHeroPowerCost(me)} mana";
         var heroReady = me.Hero.CanAttack ? " | hero can attack*" : "";
         Console.WriteLine($"You:   {HeroLine(me)} | Deck {me.Deck.Count} | Hero Power: {me.HeroPower.Name} ({power}){heroReady}");
         Console.WriteLine("  Hand:");
@@ -235,6 +236,7 @@ internal static class PlayCommand
                             + (c.TargetId is { } t ? $" targeting {Name(game, t)}." : "."),
             HeroPowerUsed h => $"{P(h.PlayerIndex)} uses {C(h.CardDefinitionId)}"
                                + (h.TargetId is { } t ? $" on {Name(game, t)}." : "."),
+            StartingHeroPowerChanged h => $"{P(h.PlayerIndex)}: {C(h.SourceCardId)} changes the hero power to {C(h.AfterPowerId)} ({h.AfterCost} mana).",
             MinionSummoned s => $"{C(s.CardDefinitionId)} is summoned for {P(s.PlayerIndex)}.",
             AttackDeclared a => $"{Name(game, a.AttackerId)} attacks {Name(game, a.DefenderId)}.",
             DamageDealt d => $"{Name(game, d.TargetId)} takes {d.Amount} damage.",

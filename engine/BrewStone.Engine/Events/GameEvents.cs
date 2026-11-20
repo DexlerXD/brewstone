@@ -161,6 +161,9 @@ public sealed record QuestCompleted(int PlayerIndex, int CardId, string CardDefi
 /// <summary>A spell was cast by an effect rather than played from hand (Yogg-Saron, Grand Archivist).</summary>
 public sealed record SpellCastByEffect(int PlayerIndex, int CardId, string CardDefinitionId, int? TargetId) : GameEvent;
 
+/// <summary>A past battlecry is about to resolve again, with its newly chosen target (Shudderwock).</summary>
+public sealed record BattlecryRepeated(int PlayerIndex, int SourceId, string CardDefinitionId, int? TargetId) : GameEvent;
+
 /// <summary>Bonuses for C'Thun "wherever it is".</summary>
 public sealed record CthunBuffed(int PlayerIndex, int Attack, int Health, bool Taunt) : GameEvent;
 
@@ -185,3 +188,7 @@ public sealed record CheatUsed(int PlayerIndex, string What) : GameEvent;
 
 /// <summary>WinnerIndex is null when the game is a draw.</summary>
 public sealed record GameOver(int? WinnerIndex) : GameEvent;
+
+/// <summary>Public presentation of a successful starting-deck power change, after both mulligans.</summary>
+public sealed record StartingHeroPowerChanged(int PlayerIndex, string SourceCardId, string BeforePowerId,
+    int BeforeCost, string AfterPowerId, int AfterCost) : GameEvent;

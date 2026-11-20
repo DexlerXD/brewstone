@@ -12,6 +12,7 @@ namespace BrewStone.Client.Dev;
 ///   --format ID             format in the menu, or the format to host in (standard-2018-03, none)
 ///   --p1 KEY / --p2 KEY     decks: mage, warlock, warrior or a deck code
 ///   --mode bot|hotseat|bots bots = both players are bots
+///   --animations normal|fast|off
 ///   --seed N
 ///   --click "T:X,Y;..."     left clicks at seconds T on window position X,Y ("rT:X,Y" = right click)
 ///   --move "T:X,Y;..."      moves the mouse at seconds T (hover, aiming arrows)

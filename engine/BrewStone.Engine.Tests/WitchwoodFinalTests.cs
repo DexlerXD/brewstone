@@ -139,6 +139,27 @@ public class WitchwoodFinalTests
         game.Play(C("GIL_820")).AssertOk();Assert.Equal(27,game.P2().Hero.Health);
     }
     [Fact]
+    public void Shudder_emits_a_presentation_boundary_before_each_repeated_battlecry()
+    {
+        var game = Start();
+        var targeted = C("F_CRY") with { Target = TargetType.EnemyCharacter };
+        game.P1().CardsPlayedThisGame.AddRange(new[] { targeted, targeted });
+        var from = game.Log.Count;
+        game.Play(C("GIL_820")).AssertOk();
+        var steps = game.Log.Skip(from).Where(e => e is BattlecryRepeated or DamageDealt).ToList();
+        Assert.Equal(4, steps.Count);
+        for (var i = 0; i < 4; i += 2)
+        {
+            var repeat = Assert.IsType<BattlecryRepeated>(steps[i]);
+            Assert.Equal("F_CRY", repeat.CardDefinitionId);
+            Assert.Equal(game.P1().Board.Single().Id, repeat.SourceId);
+            Assert.Equal(0, repeat.PlayerIndex);
+            Assert.Equal(game.P2().Hero.Id, repeat.TargetId);
+            Assert.IsType<DamageDealt>(steps[i + 1]);
+        }
+    }
+
+    [Fact]
     public void Tess_replays_other_class_spells_and_summons_minions_without_their_battlecries()
     {
         var game=TestGame.Start(cards:Cards,format:Format,firstHero:TestCards.RogueHero);game.Play(C("F_CRY")).AssertOk();game.Play(C("F_SPELL")).AssertOk();Assert.Equal(27,game.P2().Hero.Health);

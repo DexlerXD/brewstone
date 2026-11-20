@@ -4,7 +4,7 @@ using BrewStone.Engine.Cards;
 using BrewStone.Engine.Decks;
 using BrewStone.Engine.Hosting;
 
-// Offline acceptance recipes, not a promise that the in-development format is ready.
+// Offline acceptance recipes and card-data validation.
 // WitchwoodDecks <converted 23966 data.json> [games per ordered pair, including mirrors]
 if (args.Length is < 1 or > 2)
 {
@@ -77,7 +77,7 @@ try
         completed++;
         Console.WriteLine($"OK game {seed}: {first.Name} vs {second.Name}");
     }
-    Console.WriteLine($"Verified {decks.Count} recipes; completed {completed} bot games. Format remains in development.");
+    Console.WriteLine($"Verified {decks.Count} recipes; completed {completed} bot games. Format: {format.Id}.");
     return 0;
 }
 catch (Exception error) when (error is IOException or InvalidDataException or CardDataException or ArgumentException or InvalidOperationException or FormatException or JsonException or KeyNotFoundException or TimeoutException)

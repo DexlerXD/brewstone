@@ -23,6 +23,8 @@ public partial class DeckEditor : Control
     private CardDatabase? _cards;
     private List<SavedDeck> _saved = new();
     private int _selected = -1;
+    private List<int> _visibleSaved = new();
+    private int _loadedFormatIndex;
 
     private string _name = "";
     private CardDefinition? _hero;
@@ -99,7 +101,7 @@ public partial class DeckEditor : Control
 
         _deckList = new ItemList { SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 300) };
         _deckList.AddThemeFontSizeOverride("font_size", 17);
-        _deckList.ItemSelected += index => AskToDiscard(() => OpenSaved((int)index), () => SelectInList());
+        _deckList.ItemSelected += index => AskToDiscard(() => OpenSaved(_visibleSaved[(int)index]), () => SelectInList());
         column.AddChild(_deckList);
 
         var newDeck = Palette.MakeButton("Новая колода…", 18);
@@ -145,8 +147,9 @@ public partial class DeckEditor : Control
         foreach (var format in GameFormat.BuiltIn)
             _format.AddItem(format.Name);
         _format.AddItem("Без ограничений");
-        _format.ItemSelected += _ =>
+        _format.ItemSelected += _ => AskToDiscard(() =>
         {
+            _loadedFormatIndex = _format.Selected;
             Settings.Update(c => c.SetValue("decks", "format", _format.Selected));
             // Each format has the cards of its own build and patch.
             if (_cards is null)
@@ -156,10 +159,19 @@ public partial class DeckEditor : Control
             }
 
             if (!ReloadCards())
+            {
+                _cards = null;
+                ClearUnavailableFormat();
+                RefreshDeckList();
                 return;
+            }
+            _selected = -1;
+            RefreshDeckList();
+            if (_visibleSaved.Count > 0) OpenSaved(_visibleSaved[0]);
+            else NewDeck(CardClass.Mage);
             RefreshPool();
             RefreshDeck();
-        };
+        }, () => _format.Select(_loadedFormatIndex));
         top.AddChild(_format);
 
         var filters = new HBoxContainer();
@@ -334,20 +346,33 @@ public partial class DeckEditor : Control
     {
         _format.Select(Math.Clamp(Settings.Load().GetValue("decks", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
 
+        _loadedFormatIndex = _format.Selected;
         _cards = CardDataStore.TryLoad(Format, out var error);
+        _saved = DeckStore.Load();
+        RefreshDeckList();
         if (_cards is null)
         {
+            ClearUnavailableFormat();
             _status.Text = error ?? "Нет данных карт. Выберите или скачайте их в главном меню.";
             return;
         }
 
         _status.Text = "";
-        _saved = DeckStore.Load();
-        RefreshDeckList();
-        if (_saved.Count > 0)
-            OpenSaved(0);
+        if (_visibleSaved.Count > 0)
+            OpenSaved(_visibleSaved[0]);
         else
             NewDeck(CardClass.Mage);
+    }
+
+    private void ClearUnavailableFormat()
+    {
+        _selected = -1;
+        _hero = null;
+        _deck.Clear();
+        _pool.Clear();
+        _dirty = false;
+        RefreshDeck();
+        RenderPage();
     }
 
     /// <summary>
@@ -377,15 +402,17 @@ public partial class DeckEditor : Control
     private void RefreshDeckList()
     {
         _deckList.Clear();
-        foreach (var deck in _saved)
-            _deckList.AddItem(deck.Name);
+        _visibleSaved = Enumerable.Range(0, _saved.Count)
+            .Where(i => DeckStore.MatchesFormat(_saved[i], Format, _cards)).ToList();
+        foreach (var index in _visibleSaved)
+            _deckList.AddItem(_saved[index].Name);
         SelectInList();
     }
 
     private void SelectInList()
     {
-        if (_selected >= 0 && _selected < _deckList.ItemCount)
-            _deckList.Select(_selected);
+        if (_visibleSaved.IndexOf(_selected) is var index && index >= 0)
+            _deckList.Select(index);
         else
             _deckList.DeselectAll();
     }
@@ -478,7 +505,7 @@ public partial class DeckEditor : Control
 
         var name = _name.Trim().Length > 0 ? _name.Trim() : "Без названия";
         var code = DeckCode.FromSetup(new PlayerSetup { Name = "", Hero = _hero, Deck = _deck.ToList() });
-        var deck = new SavedDeck(name, code);
+        var deck = new SavedDeck(name, code, Format?.Id ?? "none");
         if (_selected >= 0 && _selected < _saved.Count)
             _saved[_selected] = deck;
         else
@@ -504,8 +531,8 @@ public partial class DeckEditor : Control
         _selected = -1;
         RefreshDeckList();
         _status.Text = $"Колода «{name}» удалена.";
-        if (_saved.Count > 0)
-            OpenSaved(0);
+        if (_visibleSaved.Count > 0)
+            OpenSaved(_visibleSaved[0]);
         else if (_hero is not null)
             NewDeck(_hero.Class);
     }
@@ -654,7 +681,11 @@ public partial class DeckEditor : Control
         HidePreview();
 
         if (_hero is null)
+        {
+            _heroLabel.Text = "Герой не выбран";
+            _count.Text = "0 / 30";
             return;
+        }
 
         _heroLabel.Text = $"Герой: {_hero.Name} ({Texts.ClassName(_hero.Class)})";
         foreach (var group in _deck.GroupBy(c => c.Id).Select(g => (Card: g.First(), Count: g.Count()))

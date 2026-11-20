@@ -23,7 +23,7 @@ public partial class DeckPicker : VBoxContainer
     private readonly Label _about = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
 
     /// <summary>The fixed menu entries, before the saved decks.</summary>
-    private static readonly IReadOnlyList<string> MenuKeys = DeckSource.Keys.Where(k => !new DeckSource(k).IsRandom).ToList();
+    private static readonly IReadOnlyList<string> MenuKeys = DeckSource.Keys.Where(k => !new DeckSource(k).IsRandom && !DeckSource.WitchwoodRecipes.ContainsKey(k)).ToList();
 
     /// <summary>Menu entries after <see cref="MenuKeys"/>.</summary>
     private List<SavedDeck> _saved = new();
@@ -35,6 +35,7 @@ public partial class DeckPicker : VBoxContainer
 
     /// <summary>The card data to check pasted codes against (null: no check).</summary>
     public Func<CardDatabase?>? Cards { get; set; }
+    public Func<GameFormat?>? Format { get; set; }
 
     public DeckPicker()
     {
@@ -60,18 +61,24 @@ public partial class DeckPicker : VBoxContainer
         ReloadSavedDecks();
     }
 
+    public override void _Ready() => Callable.From(ReloadSavedDecks).CallDeferred();
+
     /// <summary>Reads the saved decks again (after the deck editor), keeping the current choice.</summary>
     public void ReloadSavedDecks()
     {
+        var wasSaved = _choice.ItemCount > 0 && IsSavedSelected;
         var current = _choice.ItemCount > 0 ? Value : null;
-        _saved = DeckStore.Load();
+        var cards = IsInsideTree() ? Cards?.Invoke() : null;
+        var format = IsInsideTree() ? Format?.Invoke() : null;
+        _saved = DeckStore.Load().Where(d => !IsInsideTree() || DeckStore.MatchesFormat(d, format, cards)).ToList();
         _choice.Clear();
         foreach (var key in MenuKeys)
             _choice.AddItem(Label(key));
         foreach (var deck in _saved)
             _choice.AddItem($"Моя колода: {deck.Name}");
         if (current is not null)
-            Value = current;
+            Value = wasSaved && !_saved.Any(d => d.Code.Trim() == current.Code.Trim())
+                ? new DeckSource(DeckSource.CodeKey) : current;
         else
             UpdateControls();
     }
@@ -88,6 +95,8 @@ public partial class DeckPicker : VBoxContainer
         }
         set
         {
+            if (DeckSource.WitchwoodRecipes.TryGetValue(value.Key, out var recipe))
+                value = new DeckSource(DeckSource.CodeKey, recipe);
             var saved = value.Key == DeckSource.CodeKey
                 ? _saved.FindIndex(d => d.Code.Trim() == value.Code.Trim())
                 : -1;
