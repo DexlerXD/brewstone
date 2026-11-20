@@ -327,3 +327,19 @@ public sealed class MinionsAreFiveFiveEffect : EffectSpec
         }
     }
 }
+
+/// <summary>{"do": "minionsAreFourFour"} — Crystal Core (nerfed): your minions are 4/4 for the rest of the game.</summary>
+public sealed class MinionsAreFourFourEffect : EffectSpec
+{
+    protected override void Run(EffectContext ctx)
+    {
+        ctx.Controller.MinionsAreFourFour = true;
+        foreach (var minion in ctx.Controller.Board.ToList())
+            ctx.Game.SetStats(minion, 4, 4);
+        foreach (var card in ctx.Controller.Hand.Concat(ctx.Controller.Deck).Where(c => c.Definition.Type == CardType.Minion))
+        {
+            card.BuffAttack = 4 - card.Definition.Attack;
+            card.BuffHealth = 4 - card.Definition.Health;
+        }
+    }
+}

@@ -187,7 +187,11 @@
     // ---------- Quest, C'Thun and the rest ----------
     { "id": "UNG_067", "name": "The Caverns Below", "type": "spell", "quest": { "goal": 5, "reward": "UNG_067t1" },
       "triggers": [ { "on": "minionPlayed", "scope": "friendlyMinion", "effects": [ { "do": "script", "name": "cavernsBelow" } ] } ] },
-    { "id": "UNG_067t1", "name": "Crystal Core", "type": "spell", "effects": [ { "do": "minionsAreFiveFive" } ] },
+    { "id": "UNG_067t1", "name": "Crystal Core", "type": "spell",
+      "effects": [ { "do": "minionsAreFiveFive" } ],
+      "versions": [
+        { "patch": "11.1.1", "effects": [ { "do": "minionsAreFourFour" } ] }
+      ] },
     { "id": "ICC_811", "name": "Lilian Voss", "type": "minion", "battlecry": [ { "do": "script", "name": "lilianVoss" } ] },
     { "id": "ICC_240", "name": "Runeforge Haunter", "type": "minion", "playerAuras": ["weaponKeepsDurability"] },
     { "id": "UNG_065", "name": "Sherazin, Corpse Flower", "type": "minion", "deathrattle": [ { "do": "summon", "card": "UNG_065t" } ] },

@@ -27,7 +27,10 @@
     { "id": "CS2_063", "name": "Corruption", "type": "spell", "target": "enemyMinion",
       "effects": [ { "do": "destroyAtTurnStart", "to": "target" } ] },
     { "id": "LOOT_017", "name": "Dark Pact", "type": "spell", "target": "friendlyMinion",
-      "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 8, "to": "friendlyHero" } ] },
+      "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 8, "to": "friendlyHero" } ],
+      "versions": [
+        { "patch": "11.1.1", "effects": [ { "do": "destroy", "to": "target" }, { "do": "heal", "amount": 4, "to": "friendlyHero" } ] }
+      ] },
 
     // ---------- 2 mana ----------
     { "id": "OG_109", "name": "Darkshire Librarian", "type": "minion",

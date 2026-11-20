@@ -1,0 +1,16 @@
+// Final balance snapshot before The Boomsday Project; includes May 22, 2018 nerfs.
+{
+  "id": "standard-witchwood-final",
+  "name": "Standard: The Witchwood final",
+  "patch": "11.1.1.24589",
+  "date": "2018-05-22",
+  "build": "24589",
+  "isInDevelopment": true,
+  // Same sets as the release, but with nerfed card versions.
+  "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS"],
+  "banned": [
+    "EX1_284", "EX1_016", "EX1_298", "EX1_316", "CS2_031", "EX1_128",
+    // 2018 Hall of Fame
+    "EX1_050", "EX1_295", "EX1_620"
+  ]
+}
