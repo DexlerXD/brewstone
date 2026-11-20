@@ -1,0 +1,44 @@
+// The Boomsday Project — Priest cards
+[
+  {
+    "id": "BOT_509",
+    "behavior": {
+      // Omega Medic - 3/4
+      // Battlecry: If you have 10 Mana Crystals, restore 10 Health to your hero.
+      "onPlay": [
+        {"heal": {"selector": "friendlyHero", "amount": 10, "condition": [{"special": "has10Mana"}]}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_558",
+    "behavior": {
+      // Zerek, Master Cloner - 5/5 Legendary
+      // Deathrattle: If you've cast any spells this turn, resurrect this minion.
+      "deathrattle": [
+        {"special": "zerekResurrect"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_219",
+    "behavior": {
+      // Extra Arms - 2 mana spell
+      // Give a minion +2/+2. Add 'Extra Arms' to your hand.
+      "onPlay": [
+        {"buff": {"selector": "target", "attack": 2, "health": 2}},
+        {"addToHand": {"card": "BOT_219"}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_435",
+    "behavior": {
+      // Cloning Device - 1 mana spell
+      // Discover a copy of a minion in your opponent's deck.
+      "onPlay": [
+        {"special": "cloningDevice"}
+      ]
+    }
+  }
+]

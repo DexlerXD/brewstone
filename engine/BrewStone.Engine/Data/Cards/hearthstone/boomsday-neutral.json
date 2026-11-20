@@ -108,11 +108,61 @@
     }
   },
   {
-    "id": "BOT_601",
+    "id": "BOT_907",
     "behavior": {
-      // Sacrificial Pact - 0 mana spell
-      // Destroy a friendly Demon. Restore 5 Health to your hero.
-      // (Will be in warlock file)
+      // Microtech Controller - 2/1 Mech
+      // Battlecry: Summon two 1/1 Microbots.
+      "onPlay": [
+        {"summon": {"card": "GVG_111t", "count": 2}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_312",
+    "behavior": {
+      // Omega Defender - 2/6 Mech
+      // Battlecry: If you have 10 Mana Crystals, gain +10 Attack.
+      "onPlay": [
+        {"buff": {"selector": "self", "attack": 10, "condition": [{"special": "has10Mana"}]}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_511",
+    "behavior": {
+      // Seaforium Bomber - 5/5
+      // Battlecry: Shuffle a Bomb into your opponent's deck. When drawn, it explodes for 5 damage.
+      "onPlay": [
+        {"special": "seaforiumBomber"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_535",
+    "behavior": {
+      // Mechano-Egg - 0/5 Mech
+      // Deathrattle: Summon an 8/8 Robosaur.
+      "deathrattle": [
+        {"summon": {"card": "BOT_535t"}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_103t",
+    "behavior": {
+      // Spark - 1/1 Elemental token with Rush
+    }
+  },
+  {
+    "id": "BOT_102t",
+    "behavior": {
+      // Spark - 1/1 Elemental with Rush (Shaman token)
+    }
+  },
+  {
+    "id": "BOT_535t",
+    "behavior": {
+      // Robosaur - 8/8 Mech token
     }
   }
 ]

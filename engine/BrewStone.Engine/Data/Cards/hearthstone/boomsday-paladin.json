@@ -1,0 +1,46 @@
+// The Boomsday Project — Paladin cards
+[
+  {
+    "id": "BOT_910",
+    "behavior": {
+      // Glowstone Technician - 3/4 Mech
+      // Battlecry: Give all minions in your hand +2/+2.
+      "onPlay": [
+        {"buff": {"selector": "hand", "filter": {"type": "minion"}, "attack": 2, "health": 2}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_537",
+    "behavior": {
+      // Crystology - 1 mana spell
+      // Draw two 1-Attack minions from your deck.
+      "onPlay": [
+        {"draw": {"count": 2, "filter": {"attack": 1}}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_906",
+    "behavior": {
+      // Glow-Tron - 1/3 Mech with Magnetic
+      // Divine Shield
+    }
+  },
+  {
+    "id": "BOT_908",
+    "behavior": {
+      // Autodefense Matrix - 1 mana secret
+      // When one of your minions is attacked, give it Divine Shield.
+      "secret": [
+        {
+          "on": "proposedAttacked",
+          "scope": "friendlyMinion",
+          "effect": [
+            {"giveKeyword": {"selector": "eventSubject", "keyword": "divineShield"}}
+          ]
+        }
+      ]
+    }
+  }
+]

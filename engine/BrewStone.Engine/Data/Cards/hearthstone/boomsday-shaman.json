@@ -1,0 +1,50 @@
+// The Boomsday Project — Shaman cards
+[
+  {
+    "id": "BOT_411",
+    "behavior": {
+      // Electra Stormsurge - 3/3 Legendary
+      // Battlecry: Your next spell this turn casts twice.
+      "onPlay": [
+        {"giveFlag": {"player": "friendly", "flag": "nextSpellCastTwice"}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_533",
+    "behavior": {
+      // Menacing Nimbus - 2/2 Elemental
+      // Battlecry: Add a random Elemental to your hand.
+      "onPlay": [
+        {"addRandomToHand": {"filter": {"race": "elemental"}}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_407",
+    "behavior": {
+      // Thunderhead - 3/6 Elemental
+      // After you play a card with Overload, summon two 1/1 Sparks with Rush.
+      "triggers": [
+        {
+          "event": "cardPlayed",
+          "scope": "friendly",
+          "condition": [{"hasOverload": true}],
+          "effect": [
+            {"summon": {"card": "BOT_102t", "count": 2}}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "BOT_451",
+    "behavior": {
+      // Voltaic Burst - 1 mana spell
+      // Summon two 1/1 Sparks with Rush. Overload: (1)
+      "onPlay": [
+        {"summon": {"card": "BOT_102t", "count": 2}}
+      ]
+    }
+  }
+]
