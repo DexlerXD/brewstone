@@ -469,6 +469,14 @@ public sealed partial class Game
             minion.BuffAttack = 0;
             minion.BuffHealth = 0;
         }
+        else if (player.MinionsAreFourFour)
+        {
+            // Crystal Core (nerfed).
+            minion.BaseAttack = 4;
+            minion.BaseMaxHealth = 4;
+            minion.BuffAttack = 0;
+            minion.BuffHealth = 0;
+        }
 
         player.Board.Insert(position, minion);
         minion.SummonStats = (minion.Attack, minion.Health); // before board auras (V15)

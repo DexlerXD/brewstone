@@ -151,6 +151,9 @@ public sealed class Player
     /// <summary>Crystal Core: for the rest of the game this player's minions are 5/5.</summary>
     public bool MinionsAreFiveFive { get; internal set; }
 
+    /// <summary>Crystal Core (nerfed): for the rest of the game this player's minions are 4/4.</summary>
+    public bool MinionsAreFourFour { get; internal set; }
+
     /// <summary>The cards this player's deck started with (Curious Glimmerroot).</summary>
     public List<CardDefinition> StartingDeck { get; } = new();
 

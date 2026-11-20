@@ -56,7 +56,7 @@ internal sealed class CardLoader
         "equipWeapon", "destroyWeapon", "buffWeapon", "script",
         "extraAttack", "buffCthun", "questProgress", "goDormant", "awaken", "thisTurn", "giveTrigger",
         "giveSpellDamage", "castRandomSpell", "extraTurn", "setHeroPowerCost", "upgradeHeroPower", "nextCostsHealth", "thisTurnRule",
-        "buffThisCard", "doubleNextBattlecry", "redirectSpell", "heroStealth", "stealAtTurnStart", "minionsAreFiveFive",
+        "buffThisCard", "doubleNextBattlecry", "redirectSpell", "heroStealth", "stealAtTurnStart", "minionsAreFiveFive", "minionsAreFourFour",
     };
 
     private static readonly string[] SimpleConditions =
@@ -1031,6 +1031,7 @@ internal sealed class CardLoader
             "heroStealth" => new HeroStealthEffect { If = condition },
             "stealAtTurnStart" => new StealAtTurnStartEffect { To = To(f), If = condition },
             "minionsAreFiveFive" => new MinionsAreFiveFiveEffect { If = condition },
+            "minionsAreFourFour" => new MinionsAreFourFourEffect { If = condition },
             _ => UnknownAction(f, action),
         };
 
