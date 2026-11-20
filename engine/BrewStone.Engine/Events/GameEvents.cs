@@ -151,6 +151,9 @@ public sealed record CardExpired(int PlayerIndex, int CardId, string CardDefinit
 /// <summary>A minion went dormant (The Darkness, Sherazin) or woke up.</summary>
 public sealed record DormancyChanged(int MinionId, bool Dormant) : GameEvent;
 
+/// <summary>A Magnetic minion was fused to a friendly Mech, transferring stats and abilities.</summary>
+public sealed record MinionMagnetized(int PlayerIndex, int MagneticCardId, int TargetMinionId, string CardDefinitionId) : GameEvent;
+
 /// <summary>A Quest was started; its progress is shown with <see cref="QuestProgress"/>.</summary>
 public sealed record QuestStarted(int PlayerIndex, int CardId, string CardDefinitionId, int Goal) : GameEvent;
 

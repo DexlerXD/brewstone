@@ -7,7 +7,8 @@ namespace BrewStone.Engine;
 public sealed partial class Game
 {
     /// <summary>Copies mutable card properties, without copying identity, ownership or starting-deck provenance.</summary>
-    private static void CopyCardProperties(Card original, Card copy)
+    /// <param name="copyEnchantments">Whether to copy enchantments (depends on V18 rules and copy direction).</param>
+    private static void CopyCardProperties(Card original, Card copy, bool copyEnchantments = true)
     {
         copy.CostChange = original.CostChange;
         copy.BuffAttack = original.BuffAttack;
@@ -18,7 +19,8 @@ public sealed partial class Game
         copy.ReflectsPlays = original.ReflectsPlays;
         copy.ExpiresAtTurnEnd = original.ExpiresAtTurnEnd;
         copy.ShiftsInto = original.ShiftsInto;
-        copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+        if (copyEnchantments)
+            copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
         foreach (var (key, value) in original.Counts)
             copy.Counts[key] = value;
@@ -33,10 +35,32 @@ public sealed partial class Game
             Raise(new CardBurned(player.Index, copy.Id, copy.Definition.Id));
             return null;
         }
-        CopyCardProperties(original, copy);
+        // V18: determine if this is "backward" copying (from play/hand to earlier zones) which loses enchantments in 12.0+
+        var copyEnchantments = !Rules.TransformedCardsLoseEnchantments || !IsCopyingBackward(original, copy);
+        CopyCardProperties(original, copy, copyEnchantments);
         player.Hand.Add(copy);
         Raise(new CardAddedToHand(player.Index, copy.Id, copy.Definition.Id));
         return copy;
+    }
+
+    /// <summary>
+    /// Determines if copying from original to copy is "backward" (from later zone to earlier zone).
+    /// V18: backward copies (play→hand, play→deck, hand→deck) don't preserve enchantments in patch 12.0+.
+    /// </summary>
+    private bool IsCopyingBackward(Card original, Card copy)
+    {
+        // Zone order: Deck (0) → Hand (1) → Play (2) → Graveyard (3)
+        var fromZone = GetCardZone(original);
+        var toZone = GetCardZone(copy);
+        return toZone < fromZone;
+    }
+
+    private int GetCardZone(Card card)
+    {
+        if (card.Owner.Deck.Contains(card)) return 0;
+        if (card.Owner.Hand.Contains(card)) return 1;
+        if (card.Owner.Board.Any(m => m.Id == card.Id)) return 2;
+        return 3; // Graveyard or not yet placed
     }
 
     /// <summary>Summons a copy of a card with fixed stats before summon triggers, without removing the original.</summary>
@@ -45,7 +69,8 @@ public sealed partial class Game
         if (player.IsBoardFull || original.Definition.Type != CardType.Minion)
             return null;
         var copy = Register(new Card(NextId(), original.Definition, player) { CreatedBy = CurrentEffectCardId() });
-        CopyCardProperties(original, copy);
+        // V18: copying from hand/deck to play is forward, so enchantments are kept in all patches
+        CopyCardProperties(original, copy, copyEnchantments: true);
         copy.BuffAttack = attack - copy.Definition.Attack;
         copy.BuffHealth = health - copy.Definition.Health;
         // Fixed stats replace earlier stat enchantments while preserving keywords/deathrattles.

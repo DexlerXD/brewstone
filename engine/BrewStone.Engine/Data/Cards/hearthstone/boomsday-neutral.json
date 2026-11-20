@@ -1,0 +1,73 @@
+// The Boomsday Project — Neutral minions
+// Build 25770 (patch 12.0.0, 2018-08-02) and 27358 (patch 12.2.0, 2018-10-18)
+// Data (names, costs, stats, text) comes from HearthstoneJSON; this file defines behaviors.
+[
+  {
+    "id": "BOT_104",
+    "behavior": {
+      // Unpowered Steambot - 0/9 Mech with no abilities
+    }
+  },
+  {
+    "id": "BOT_218",
+    "behavior": {
+      // Security Rover - 2/6 Mech
+      // Whenever this minion takes damage, summon a 2/3 Mech with Taunt.
+      "triggers": [
+        {
+          "event": "damageTaken",
+          "scope": "self",
+          "effect": [
+            {"summon": {"card": "BOT_218t"}}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "BOT_270",
+    "behavior": {
+      // Giggling Inventor - 5 mana 2/1 (release) / 7 mana 2/1 (final)
+      // Battlecry: Summon two 1/2 Mechs with Taunt and Divine Shield.
+      "onPlay": [
+        {"summon": {"card": "BOT_270t", "count": 2}}
+      ]
+    },
+    "versions": {
+      "12.0": {
+        "behavior": {
+          "onPlay": [
+            {"summon": {"card": "BOT_270t", "count": 2}}
+          ]
+        }
+      },
+      "12.2": {
+        "behavior": {
+          "onPlay": [
+            {"summon": {"card": "BOT_270t", "count": 2}}
+          ]
+        }
+      }
+    }
+  },
+  {
+    "id": "BOT_532",
+    "behavior": {
+      // Replicating Menace - 4/3 Mech with Magnetic
+      // Deathrattle: Summon three 1/1 Microbots.
+      "deathrattle": [
+        {"summon": {"card": "GVG_111t", "count": 3}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_606",
+    "behavior": {
+      // Kaboom Bot - 2/2 Mech
+      // Deathrattle: Deal 4 damage to a random enemy minion.
+      "deathrattle": [
+        {"damage": {"selector": "randomEnemyMinion", "amount": 4}}
+      ]
+    }
+  }
+]

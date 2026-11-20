@@ -79,6 +79,9 @@ public enum Keyword
 
     /// <summary>Playing this card creates a fresh copy that expires at turn end.</summary>
     Echo = 1 << 12,
+
+    /// <summary>Can be played as a normal minion or merged with a friendly Mech to its left (Boomsday).</summary>
+    Magnetic = 1 << 13,
 }
 
 /// <summary>

@@ -686,8 +686,14 @@ public sealed partial class Game
         var replacement = Register(new Card(NextId(), into, player) { CreatedBy = card.CreatedBy });
         if (copyFrom is not null)
         {
-            CopyCardProperties(copyFrom, replacement);
+            // V18: when copying properties from another card, hand-to-hand is same-zone (forward), keeps enchantments
+            CopyCardProperties(copyFrom, replacement, copyEnchantments: true);
             replacement.StartedInDeck = card.StartedInDeck;
+        }
+        // V18: Transform-in-hand mechanics (Spellstone, Infuse, Corrupt, Forge) keep enchantments
+        else
+        {
+            CopyCardProperties(card, replacement, copyEnchantments: true);
         }
         player.Hand[index] = replacement;
         _handTransformedInto[card] = replacement;
