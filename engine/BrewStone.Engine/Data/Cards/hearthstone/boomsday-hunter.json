@@ -1,0 +1,31 @@
+// The Boomsday Project — Hunter cards
+[
+  {
+    "id": "BOT_034",
+    "behavior": {
+      // Venomizer - 2/2 Mech with Magnetic
+      // Poisonous
+    }
+  },
+  {
+    "id": "BOT_038",
+    "behavior": {
+      // Fireworks Tech - 2/1
+      // Battlecry: Give a friendly Mech +1/+1. If it has Deathrattle, trigger it.
+      "onPlay": [
+        {"buff": {"selector": "target", "filter": {"race": "mechanical"}, "attack": 1, "health": 1}},
+        {"triggerDeathrattle": {"selector": "target", "condition": [{"hasDeathrattle": true}]}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_429",
+    "behavior": {
+      // Flark's Boom-Zooka - 7 mana spell
+      // Summon 3 random minions from your hand. They attack enemy minions, then die.
+      "onPlay": [
+        {"special": "boomZooka"}
+      ]
+    }
+  }
+]

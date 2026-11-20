@@ -1,0 +1,49 @@
+// Classic (EXPERT1) cards with balance changes across Boomsday/Rastakhan patches
+[
+  {
+    "id": "NEW1_012",
+    "behavior": {
+      // Mana Wyrm - 1/3
+      // Whenever you cast a spell, gain +1 Attack.
+      // Nerfed in patch 12.2.0 (October 18, 2018): cost increased from 1 to 2
+      "triggers": [
+        {
+          "event": "spellCast",
+          "scope": "friendly",
+          "effect": [
+            {"buff": {"selector": "self", "attack": 1}}
+          ]
+        }
+      ]
+    },
+    "versions": {
+      "10.0": {
+        "behavior": {
+          "triggers": [
+            {
+              "event": "spellCast",
+              "scope": "friendly",
+              "effect": [
+                {"buff": {"selector": "self", "attack": 1}}
+              ]
+            }
+          ]
+        }
+      },
+      "12.2": {
+        "behavior": {
+          // Cost change only (from HearthstoneJSON), behavior unchanged
+          "triggers": [
+            {
+              "event": "spellCast",
+              "scope": "friendly",
+              "effect": [
+                {"buff": {"selector": "self", "attack": 1}}
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
+]

@@ -33,7 +33,8 @@ public sealed partial class Game
     /// <param name="targetId">Target for a spell or battlecry, if it needs one.</param>
     /// <param name="position">Board position for a minion (0 = leftmost). Defaults to rightmost.</param>
     /// <param name="option">For Choose One cards: index of the chosen option in <see cref="CardDefinition.ChooseOne"/>.</param>
-    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null)
+    /// <param name="magnetize">For Magnetic minions: if true, magnetize to the Mech at the given position instead of summoning.</param>
+    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null, bool magnetize = false)
     {
         if (!IsPlaying(out var notPlaying))
             return notPlaying;
@@ -78,8 +79,37 @@ public sealed partial class Game
         // A minion enters play right away, so "whenever you play a card" summons can't take its spot;
         // its aura works from now on. Other cards enter play too (for the order of play).
         Minion? placed = null;
+        Minion? magnetizeTarget = null;
         if (definition.Type == CardType.Minion)
-            placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
+        {
+            // Check if this is a Magnetic minion being magnetized
+            if (magnetize && card.KeywordsWhenPlayed.HasValue && card.KeywordsWhenPlayed.Value.HasFlag(Keyword.Magnetic))
+            {
+                var targetPosition = position ?? player.Board.Count;
+                if (targetPosition > 0 && targetPosition <= player.Board.Count)
+                {
+                    var potentialTarget = player.Board[targetPosition - 1];
+                    if (potentialTarget.Definition.Race == Race.Mechanical || potentialTarget.Definition.Race == Race.All)
+                    {
+                        magnetizeTarget = potentialTarget;
+                    }
+                }
+
+                if (magnetizeTarget == null)
+                    return ActionResult.Fail("Cannot magnetize: no valid Mech target at that position.");
+            }
+
+            if (magnetizeTarget != null)
+            {
+                // Magnetize instead of summoning
+                Magnetize(card, magnetizeTarget);
+            }
+            else
+            {
+                // Normal summon
+                placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
+            }
+        }
         else
             card.Order = NextOrder();
 
@@ -123,6 +153,13 @@ public sealed partial class Game
         {
             case CardType.Minion:
             {
+                // If magnetized, skip battlecry and triggers (the card merged with an existing minion)
+                if (magnetizeTarget != null)
+                {
+                    // Magnetized minions don't trigger "after play" or "after summon" events
+                    break;
+                }
+
                 // Battlecry phase. It happens even if the minion already left play (Rule 6 exception).
                 Step(() =>
                 {

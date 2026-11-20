@@ -1,0 +1,36 @@
+// The Boomsday Project — Warrior cards
+[
+  {
+    "id": "BOT_067",
+    "behavior": {
+      // Boom Bot - 1/1 Mech
+      // Deathrattle: Deal 1-4 damage to a random enemy.
+      "deathrattle": [
+        {"damage": {"selector": "randomEnemyCharacter", "amount": {"random": [1, 4]}}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_069",
+    "behavior": {
+      // The Boomship - 9 mana spell
+      // Summon 3 random minions from your hand. Give them Rush.
+      "onPlay": [
+        {"special": "boomship"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_104",
+    "behavior": {
+      // Unpowered Mauler - 2/4 Mech
+    }
+  },
+  {
+    "id": "BOT_237",
+    "behavior": {
+      // Beryllium Nullifier - 3/8 Mech with Magnetic
+      // Can't be targeted by spells or Hero Powers.
+    }
+  }
+]

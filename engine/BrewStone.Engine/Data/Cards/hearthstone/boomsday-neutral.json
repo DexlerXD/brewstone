@@ -51,6 +51,16 @@
     }
   },
   {
+    "id": "BOT_445",
+    "behavior": {
+      // Mecharoo - 1/1 Mech
+      // Deathrattle: Summon a 1/1 Jo-E Bot.
+      "deathrattle": [
+        {"summon": {"card": "BOT_445t"}}
+      ]
+    }
+  },
+  {
     "id": "BOT_532",
     "behavior": {
       // Replicating Menace - 4/3 Mech with Magnetic
@@ -68,6 +78,41 @@
       "deathrattle": [
         {"damage": {"selector": "randomEnemyMinion", "amount": 4}}
       ]
+    }
+  },
+  {
+    "id": "BOT_424",
+    "behavior": {
+      // Mecha'thun - 10 mana 10/10 Mech
+      // Deathrattle: If you have no cards in your deck, hand, and battlefield, destroy the enemy hero.
+      "deathrattle": [
+        {"special": "mechaThunWin"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_447",
+    "behavior": {
+      // Crystallizer - 1/3
+      // Battlecry: Deal 5 damage to your hero. Gain 5 Armor.
+      "onPlay": [
+        {"damage": {"selector": "friendlyHero", "amount": 5}},
+        {"armor": {"player": "friendly", "amount": 5}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_573",
+    "behavior": {
+      // Upgradeable Framebot - 1/5 Mech
+    }
+  },
+  {
+    "id": "BOT_601",
+    "behavior": {
+      // Sacrificial Pact - 0 mana spell
+      // Destroy a friendly Demon. Restore 5 Health to your hero.
+      // (Will be in warlock file)
     }
   }
 ]

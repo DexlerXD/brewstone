@@ -1,0 +1,50 @@
+// The Boomsday Project — Mage cards
+[
+  {
+    "id": "BOT_103",
+    "behavior": {
+      // Stargazer Luna - 2/4
+      // After you play the rightmost card in your hand, draw a card.
+      "triggers": [
+        {
+          "event": "afterCardPlayed",
+          "scope": "friendly",
+          "condition": [{"special": "isRightmostCard"}],
+          "effect": [
+            {"draw": {"player": "friendly", "count": 1}}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "BOT_101",
+    "behavior": {
+      // Astromancer - 5/5
+      // Battlecry: Summon a random minion with Cost equal to your hand size.
+      "onPlay": [
+        {"special": "astromancerSummon"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_254",
+    "behavior": {
+      // Unexpected Results - 3 mana spell
+      // Summon two random 2-Cost minions (improved by Spell Damage).
+      "onPlay": [
+        {"special": "unexpectedResults"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_531",
+    "behavior": {
+      // Celestial Emissary - 2/1
+      // Battlecry: Your next spell this turn has Spell Damage +2.
+      "onPlay": [
+        {"giveFlag": {"player": "friendly", "flag": "nextSpellBonusDamage", "amount": 2}}
+      ]
+    }
+  }
+]

@@ -1,0 +1,33 @@
+// The Boomsday Project — Warlock cards
+[
+  {
+    "id": "BOT_226",
+    "behavior": {
+      // Doubling Imp - 3/2 Demon
+      // Battlecry: Summon a copy of this minion.
+      "onPlay": [
+        {"summonCopy": {"selector": "self"}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_224",
+    "behavior": {
+      // Omega Agent - 4/5
+      // Battlecry: If you have 10 Mana Crystals, deal 10 damage.
+      "onPlay": [
+        {"damage": {"selector": "target", "amount": 10, "condition": [{"special": "has10Mana"}]}}
+      ]
+    }
+  },
+  {
+    "id": "BOT_443",
+    "behavior": {
+      // Void Analyst - 2/2 Demon
+      // Deathrattle: Give all Demons in your hand +1/+1.
+      "deathrattle": [
+        {"buff": {"selector": "hand", "filter": {"race": "demon"}, "attack": 1, "health": 1}}
+      ]
+    }
+  }
+]
