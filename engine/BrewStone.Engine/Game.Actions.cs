@@ -33,7 +33,7 @@ public sealed partial class Game
     /// <param name="targetId">Target for a spell or battlecry, if it needs one.</param>
     /// <param name="position">Board position for a minion (0 = leftmost). Defaults to rightmost.</param>
     /// <param name="option">For Choose One cards: index of the chosen option in <see cref="CardDefinition.ChooseOne"/>.</param>
-    /// <param name="magnetize">For Magnetic minions: if true, magnetize to the Mech at the given position instead of summoning.</param>
+    /// <param name="magnetize">Fuse with the Mech at the specified index instead of summoning into that gap.</param>
     public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null, bool magnetize = false)
     {
         if (!IsPlaying(out var notPlaying))
@@ -48,15 +48,31 @@ public sealed partial class Game
         if (!check.Success)
             return check;
 
-        var definition = card.Definition;
-        var optionCheck = ResolveOption(definition, ChoosesBoth(player) ? null : option, out var played, player);
-        if (!optionCheck.Success)
-            return optionCheck;
+        Minion? magnetizeTarget = null;
+        if (magnetize)
+        {
+            var targetPosition = position ?? player.Board.Count - 1;
+            if (!CanMagnetize(card) || targetPosition < 0 || targetPosition >= player.Board.Count
+                || !IsMagneticTarget(player.Board[targetPosition]))
+                return ActionResult.Fail("Cannot magnetize: no valid Mech target at that position.");
 
-        var targetCheck = ResolveTarget(played, player, targetId, out var target);
-        if (!targetCheck.Success)
-            return targetCheck;
-        target = RandomizeTarget(played, player, target);
+            magnetizeTarget = player.Board[targetPosition];
+        }
+
+        var definition = card.Definition;
+        var played = definition;
+        Character? target = null;
+        if (!magnetize)
+        {
+            var optionCheck = ResolveOption(definition, ChoosesBoth(player) ? null : option, out played, player);
+            if (!optionCheck.Success)
+                return optionCheck;
+
+            var targetCheck = ResolveTarget(played, player, targetId, out target);
+            if (!targetCheck.Success)
+                return targetCheck;
+            target = RandomizeTarget(played, player, target);
+        }
 
         // Everything is valid: commit. The card leaves the hand and is paid for; its target is
         // remembered and not checked again (Advanced rulebook, Player Action Sequences).
@@ -79,37 +95,10 @@ public sealed partial class Game
         // A minion enters play right away, so "whenever you play a card" summons can't take its spot;
         // its aura works from now on. Other cards enter play too (for the order of play).
         Minion? placed = null;
-        Minion? magnetizeTarget = null;
-        if (definition.Type == CardType.Minion)
-        {
-            // Check if this is a Magnetic minion being magnetized
-            if (magnetize && card.KeywordsWhenPlayed.HasValue && card.KeywordsWhenPlayed.Value.HasFlag(Keyword.Magnetic))
-            {
-                var targetPosition = position ?? player.Board.Count;
-                if (targetPosition > 0 && targetPosition <= player.Board.Count)
-                {
-                    var potentialTarget = player.Board[targetPosition - 1];
-                    if (potentialTarget.Definition.Race == Race.Mechanical || potentialTarget.Definition.Race == Race.All)
-                    {
-                        magnetizeTarget = potentialTarget;
-                    }
-                }
-
-                if (magnetizeTarget == null)
-                    return ActionResult.Fail("Cannot magnetize: no valid Mech target at that position.");
-            }
-
-            if (magnetizeTarget != null)
-            {
-                // Magnetize instead of summoning
-                Magnetize(card, magnetizeTarget);
-            }
-            else
-            {
-                // Normal summon
-                placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
-            }
-        }
+        if (magnetizeTarget is not null)
+            Magnetize(card, magnetizeTarget);
+        else if (definition.Type == CardType.Minion)
+            placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
         else
             card.Order = NextOrder();
 
@@ -143,7 +132,7 @@ public sealed partial class Game
 
         // Murmuring Elemental: the next Battlecry this turn happens twice.
         var battlecries = 1;
-        if (!isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
+        if (!magnetize && !isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
         {
             battlecries = 2;
             player.DoubleBattlecryTurn = null;
@@ -523,6 +512,7 @@ public sealed partial class Game
             return ActionResult.Fail("Not enough mana.");
         if (definition.Quest is not null && player.Quest is not null)
             return ActionResult.Fail("You already have a Quest.");
+        // A full board blocked Magnetic as well until patch 26.2.
         if ((definition.Type == CardType.Minion || NeedsBoardSpace(definition)) && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
         if (definition.HasKeyword(Keyword.Secret))

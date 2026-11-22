@@ -13,7 +13,10 @@ public abstract record Command
     public required int Player { get; init; }
 }
 
-public sealed record PlayCardCommand(int CardId, int? TargetId = null, int? Position = null, int? Option = null) : Command;
+public sealed record PlayCardCommand(int CardId, int? TargetId = null, int? Position = null, int? Option = null) : Command
+{
+    public bool Magnetize { get; init; }
+}
 
 public sealed record AttackCommand(int AttackerId, int DefenderId) : Command;
 

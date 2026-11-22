@@ -257,7 +257,7 @@ public partial class MatchScreen
         var count = player.Board.Count;
         var spacing = choosingPosition ? 182f : 146f;
         // A minion card dragged over our board opens a gap where it would go.
-        var gap = player.Index == _viewer && !choosingPosition ? _dragSlot : null;
+        var gap = player.Index == _viewer && !choosingPosition && _drag?.Card.MagneticTargets.Count is not > 0 ? _dragSlot : null;
         var slots = count + (gap is null ? 0 : 1);
         var width = slots * spacing - (spacing - MinionWidget.TokenSize.X);
         var left = CenterX - width / 2;
@@ -363,6 +363,11 @@ public partial class MatchScreen
 
     private Color? CharacterGlow(CharacterView character)
     {
+        if (_dragMagneticTarget == character.Id)
+            return Palette.Selected;
+        if (_mode == Mode.ChoosingPosition && _pending?.MagneticTargets.Contains(character.Id) == true)
+            return Palette.Targetable;
+
         if (_mode == Mode.ChoosingTarget && _pending is not null)
         {
             if (_pending.Kind == ActionKind.Attack && _pending.SourceId == character.Id)
@@ -408,6 +413,7 @@ public partial class MatchScreen
         _hint.Text = _crash is not null ? "Движок упал — подробности в журнале."
             : view.Phase == GamePhase.Over ? ""
             : _prompt is not null && (_prompt.Player != _viewer || !_config.IsHuman(_prompt.Player)) ? $"Ждём выбора: {view.Players[_prompt.Player].Name}"
+            : _mode == Mode.ChoosingPosition && _pending?.MagneticTargets.Count > 0 ? "Выберите место или механизм для слияния  (ПКМ — отмена)"
             : _mode == Mode.ChoosingPosition ? "Выберите место на столе  (ПКМ — отмена)"
             : _mode == Mode.ChoosingTarget && _pending?.Kind == ActionKind.Attack ? "Кого атаковать?  (ПКМ — отмена)"
             : _mode == Mode.ChoosingTarget ? "Выберите цель  (ПКМ — отмена)"

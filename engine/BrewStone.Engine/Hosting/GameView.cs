@@ -304,6 +304,9 @@ public sealed record HandCardView
 
     public bool Playable { get; init; }
 
+    /// <summary>Ids of friendly minions this card can fuse with this turn.</summary>
+    public IReadOnlyList<int> MagneticTargets { get; init; } = Array.Empty<int>();
+
     /// <summary>Choose One options; empty for normal cards.</summary>
     public IReadOnlyList<PlayOption> Options { get; init; } = Array.Empty<PlayOption>();
 
@@ -350,6 +353,7 @@ public sealed record HandCardView
             Attack = definition.Attack + card.BuffAttack,
             Health = (definition.Type == CardType.Weapon ? definition.Durability : definition.Health) + card.BuffHealth,
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
+            MagneticTargets = playable ? game.GetMagneticTargets(card).Select(m => m.Id).ToArray() : Array.Empty<int>(),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,
             Enchantments = EnchantmentView.From(game, card.Enchantments.Concat(game.HandAuraEnchantments(card))),

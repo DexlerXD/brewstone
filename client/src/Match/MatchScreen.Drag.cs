@@ -1,4 +1,5 @@
 using BrewStone.Client.Ui;
+using BrewStone.Engine;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Hosting;
 using Godot;
@@ -30,6 +31,7 @@ public partial class MatchScreen
 
     /// <summary>Where a dragged minion would go on our board (the gap), if it's over the board.</summary>
     private int? _dragSlot;
+    private int? _dragMagneticTarget;
 
     private void OnHandCardPressed(HandCardView card)
     {
@@ -118,12 +120,17 @@ public partial class MatchScreen
 
         ghost.Position = mouse - ghost.Size / 2;
 
+        var magneticTarget = drag.Card.MagneticTargets.FirstOrDefault(id =>
+            _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget) && widget.GetGlobalRect().HasPoint(mouse));
         int? slot = null;
-        if (drag.Card.Card!.Type == CardType.Minion && OverOurBoard(mouse) && View is { } view && view.Me.Board.Count < 7)
+        if (magneticTarget == 0 && drag.Card.Card!.Type == CardType.Minion && OverOurBoard(mouse)
+            && View is { } view && view.Me.Board.Count < global::BrewStone.Engine.Player.MaxBoardSize)
             slot = SlotAt(view.Me.Board.Count, mouse.X);
-        if (slot != _dragSlot)
+        int? host = magneticTarget == 0 ? null : magneticTarget;
+        if (slot != _dragSlot || host != _dragMagneticTarget)
         {
             _dragSlot = slot;
+            _dragMagneticTarget = host;
             Render();
         }
     }
@@ -133,6 +140,7 @@ public partial class MatchScreen
         var mouse = GetGlobalMousePosition();
         var card = drag.Card;
         var slot = _dragSlot;
+        var magneticTarget = _dragMagneticTarget;
         EndDrag();
 
         // Aiming a spell: dropped on a target plays it, anywhere else puts it back.
@@ -154,6 +162,13 @@ public partial class MatchScreen
         if (mouse.Y > 1080 - CardFace.BaseSize.Y * HandScale - 20 || View is not { } view)
         {
             Render();
+            return;
+        }
+
+        if (magneticTarget is { } host)
+        {
+            _pending = new PendingAction(ActionKind.PlayCard, card.Id, null, Targeting.None);
+            CompleteMagneticPlay(host);
             return;
         }
 
@@ -181,6 +196,7 @@ public partial class MatchScreen
 
         _drag = null;
         _dragSlot = null;
+        _dragMagneticTarget = null;
     }
 
     private Widget? _leaning;

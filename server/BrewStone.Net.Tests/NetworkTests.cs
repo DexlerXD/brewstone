@@ -24,7 +24,11 @@ public sealed class NetworkTests : IDisposable
                 { "set": "TEST", "cards": [
                   { "id": "GAME_005", "name": "Coin", "type": "spell", "cost": 0, "collectible": false, "effects": [ { "do": "gainMana", "amount": 1 } ] },
                   { "id": "N_ECHO_RUNNER", "name": "Echo runner", "type": "minion", "cost": 1, "attack": 2, "health": 4,
-                    "collectible": false, "keywords": ["rush", "echo"] }
+                    "collectible": false, "keywords": ["rush", "echo"] },
+                  { "id": "N_HOST", "name": "Host", "type": "minion", "attack": 2, "health": 4,
+                    "collectible": false, "race": "mechanical" },
+                  { "id": "N_ATTACHMENT", "name": "Attachment", "type": "minion", "cost": 1, "attack": 3, "health": 2,
+                    "collectible": false, "race": "mechanical", "keywords": ["magnetic", "taunt"] }
                 ] }
                 """)),
             Port = 0,
@@ -142,6 +146,41 @@ public sealed class NetworkTests : IDisposable
         first.Send(new EndTurnCommand { Player = 0 });
         var ended = NextUpdate<EventsUpdate>(first, u => u.Events.OfType<CardExpired>().Any());
         Assert.DoesNotContain(ended.Views.Single().Me.Hand, c => c.Card?.Id == "N_ECHO_RUNNER");
+    }
+
+    [Fact]
+    public void Magnetic_target_choice_and_fusion_survive_the_network_round_trip()
+    {
+        var (alice, bob) = StartMatch();
+        FinishMulligans(alice, bob);
+        var first = alice.Match!.You == 0 ? alice : bob;
+        var second = first == alice ? bob : alice;
+        NextUpdate<EventsUpdate>(first, u => u.Events.OfType<TurnStarted>().Any());
+        first.Send(new DebugCommand(DebugAction.Summon, "N_HOST") { Player = 0 });
+        var host = Assert.Single(NextUpdate<EventsUpdate>(first).Views.Single().Me.Board);
+        first.Send(new DebugCommand(DebugAction.Summon, "N_HOST") { Player = 0 });
+        var otherHost = NextUpdate<EventsUpdate>(first).Views.Single().Me.Board[1];
+        first.Send(new DebugCommand(DebugAction.AddToHand, "N_ATTACHMENT") { Player = 0 });
+        var card = NextUpdate<EventsUpdate>(first).Views.Single().Me.Hand.Single(c => c.Card?.Id == "N_ATTACHMENT");
+        Assert.Equal(new[] { host.Id, otherHost.Id }, card.MagneticTargets);
+
+        first.Send(new PlayCardCommand(card.Id, Position: 0) { Player = 0, Magnetize = true });
+
+        var ours = NextUpdate<EventsUpdate>(first, u => u.Events.OfType<MinionMagnetized>().Any());
+        var theirs = NextUpdate<EventsUpdate>(second, u => u.Events.OfType<MinionMagnetized>().Any());
+        var fusion = Assert.Single(ours.Events.OfType<MinionMagnetized>());
+        Assert.Equal(card.Id, fusion.MagneticCardId);
+        Assert.Equal(host.Id, fusion.TargetMinionId);
+        var board = ours.Views.Single().Me.Board;
+        Assert.Equal(new[] { host.Id, otherHost.Id }, board.Select(m => m.Id));
+        var merged = board[0];
+        Assert.Equal(5, merged.Attack);
+        Assert.Equal(6, merged.Health);
+        Assert.True(merged.Keywords.HasFlag(Keyword.Taunt));
+        var remoteHost = theirs.Views.Single().Opponent.Board[0];
+        Assert.Equal(host.Id, remoteHost.Id);
+        Assert.Equal(merged.Attack, remoteHost.Attack);
+        Assert.Equal(merged.Health, remoteHost.Health);
     }
 
     [Fact]

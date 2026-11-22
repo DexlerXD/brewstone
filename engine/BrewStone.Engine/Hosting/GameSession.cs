@@ -210,7 +210,7 @@ public sealed class GameSession : IDisposable
 
         return command switch
         {
-            PlayCardCommand play => Game.PlayCard(play.CardId, play.TargetId, play.Position, play.Option),
+            PlayCardCommand play => Game.PlayCard(play.CardId, play.TargetId, play.Position, play.Option, play.Magnetize),
             AttackCommand attack => Game.Attack(attack.AttackerId, attack.DefenderId),
             HeroPowerCommand power => Game.UseHeroPower(power.TargetId, power.Option),
             EndTurnCommand => Game.EndTurn(),

@@ -62,13 +62,9 @@ internal static partial class BuiltInScripts
             return;
 
         var player = ctx.Controller;
-        // Count stored on the card itself, not player
-        var cardId = "BOT_083";
-        var cards = player.Board.Concat(player.Hand).Concat(player.Deck)
-            .Where(c => c.Definition.Id == cardId)
-            .ToList();
-
-        var count = cards.Count - 1; // -1 to exclude self
+        var count = player.Board.Count(m => m != minion && m.Definition.Id == minion.Definition.Id)
+            + player.Hand.Count(c => c.Definition.Id == minion.Definition.Id)
+            + player.Deck.Count(c => c.Definition.Id == minion.Definition.Id);
         if (count > 0)
         {
             var buffAmount = count * 2;
@@ -83,8 +79,7 @@ internal static partial class BuiltInScripts
 
         var player = ctx.Controller;
         // Check if any spells were cast this turn by looking at played cards
-        var spellsThisTurn = player.PlayedThisTurn.Count(c => c.Type == CardType.Spell);
-        if (spellsThisTurn > 0)
+        if (player.CardsPlayedThisTurn.Any(c => c.Type == CardType.Spell))
         {
             ctx.Game.Summon(player, minion.Definition);
         }

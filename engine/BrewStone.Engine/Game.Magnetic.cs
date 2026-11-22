@@ -16,22 +16,18 @@ public sealed partial class Game
     /// </summary>
     public int? GetMagneticTarget(Player player, Card magneticCard)
     {
-        if (!magneticCard.Definition.Keywords.HasFlag(Keyword.Magnetic))
-            return null;
-
-        if (magneticCard.Definition.Race != Race.Mechanical)
-            return null;
-
-        // Magnetic can only target Mechs, and must be played to the left of them
-        for (int i = player.Board.Count - 1; i >= 0; i--)
-        {
-            var minion = player.Board[i];
-            if (minion.Definition.Race == Race.Mechanical || minion.Definition.Race == Race.All)
-                return i; // Position to the left of this Mech
-        }
-
-        return null;
+        var target = GetMagneticTargets(magneticCard).LastOrDefault();
+        return target is not null && player == magneticCard.Owner ? player.Board.IndexOf(target) : null;
     }
+
+    private bool CanMagnetize(Card card) =>
+        card.Definition.Type == CardType.Minion && GetCardKeywords(card).HasFlag(Keyword.Magnetic);
+
+    private static bool IsMagneticTarget(Minion minion) =>
+        minion.Definition.Race is Race.Mechanical or Race.All && !minion.IsDormant && !minion.IsMortallyWounded;
+
+    internal IEnumerable<Minion> GetMagneticTargets(Card card) =>
+        CanMagnetize(card) ? card.Owner.Board.Where(IsMagneticTarget) : Enumerable.Empty<Minion>();
 
     /// <summary>
     /// Magnetizes a minion card to a friendly Mech, transferring all stats, keywords,
@@ -60,6 +56,8 @@ public sealed partial class Game
         {
             targetMech.ExtraDeathrattles.Add((magneticCard.Definition.Deathrattle, NextOrder()));
         }
+        foreach (var deathrattle in magneticCard.ExtraDeathrattles)
+            targetMech.ExtraDeathrattles.Add((deathrattle, NextOrder()));
 
         Raise(new MinionMagnetized(player.Index, magneticCard.Id, targetMech.Id, magneticCard.Definition.Id));
     }
