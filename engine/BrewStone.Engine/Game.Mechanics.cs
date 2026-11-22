@@ -350,50 +350,58 @@ public sealed partial class Game
 
     /// <summary>
     /// Draws the top card and resolves the draw (Advanced rulebook, Drawing a Card): the card enters
-    /// the hand, "whenever you draw" triggers resolve, then the card's own effect when drawn ("Casts
-    /// When Drawn": it's cast, then another card is drawn). An empty deck deals fatigue damage instead.
+    /// the hand, "whenever you draw" triggers resolve, then the card's own effect when drawn.
+    /// From patch 12.2, Casts When Drawn also replaces the cast card. An empty deck deals fatigue damage.
     /// A full hand burns the card: it isn't drawn and its effect doesn't happen.
-    /// Returns the card if it reached the hand.
+    /// Returns the original draw if it reached the hand, even when a replacement was drawn.
     /// </summary>
     public Card? DrawCard(Player player)
+    {
+        var (drawn, drawReplacement) = DrawTopCard(player);
+        while (drawReplacement)
+            (_, drawReplacement) = DrawTopCard(player);
+        return drawn;
+    }
+
+    private (Card? Drawn, bool DrawReplacement) DrawTopCard(Player player)
     {
         if (player.Deck.Count == 0)
         {
             player.Fatigue++;
             Raise(new FatigueDamage(player.Index, player.Fatigue));
             Step(() => DealDamage(null, player.Hero, player.Fatigue));
-            return null;
+            return (null, false);
         }
 
         var card = player.Deck[0];
         player.Deck.RemoveAt(0);
+        return ResolveDraw(player, card, castWhenDrawn: true);
+    }
 
+    private (Card? Drawn, bool DrawReplacement) ResolveDraw(Player player, Card card, bool castWhenDrawn)
+    {
         if (player.IsHandFull)
         {
             Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
-            return null;
+            return (null, false);
         }
 
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
         card = Identify(card);
         if (Phase != GamePhase.Playing)
-            return card;
+            return (card, false);
 
         if (Turn > 0)
             Step(() => Fire(TriggerEvent.CardDrawn, card));
 
-        // "Cast this when drawn": cast for free. The replacement draw is part of the card's own text
-        // in 2017 ("Summon a 4/4 Spider. Draw a card. Cast this when drawn."; it became a keyword
-        // rule only in patch 12.2), so it's in the card's effects.
-        if (card.Definition.CastWhenDrawn && player.Hand.Contains(card))
-        {
-            player.Hand.Remove(card);
-            Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
-            Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
-        }
+        if (!castWhenDrawn || !card.Definition.CastWhenDrawn || !player.Hand.Contains(card))
+            return (card, false);
 
-        return card;
+        player.Hand.Remove(card);
+        Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
+        Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
+        return (card, Rules.CastsWhenDrawnDrawsNext && Phase == GamePhase.Playing);
     }
 
     /// <summary>Creates a new card in hand (The Coin, generated cards). Lost if the hand is full.</summary>
@@ -787,19 +795,10 @@ public sealed partial class Game
         }
         var card = Rng.Pick(matching);
         player.Deck.Remove(card);
-
-        if (player.IsHandFull)
-        {
-            Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
-            return null;
-        }
-
-        player.Hand.Add(card);
-        Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
-        card = Identify(card);
-        if (Phase == GamePhase.Playing && Turn > 0)
-            Step(() => Fire(TriggerEvent.CardDrawn, card));
-        return card;
+        var (drawn, drawReplacement) = ResolveDraw(player, card, castWhenDrawn: Rules.CastsWhenDrawnDrawsNext);
+        if (drawReplacement)
+            DrawCard(player);
+        return drawn;
     }
 
     /// <summary>Summons a random minion matching the filter from the player's deck (Recruit).</summary>

@@ -112,7 +112,7 @@ public sealed record RuleSet
 
     /// <summary>
     /// V12: Casts When Drawn becomes a keyword that draws the next card after resolving (patch 12.2).
-    /// Before: the card was cast but didn't continue the draw sequence.
+    /// Earlier versions could specify a follow-up draw in the card's effect.
     /// </summary>
     public bool CastsWhenDrawnDrawsNext => Patch >= new Version(12, 2);
 
