@@ -272,21 +272,28 @@ public sealed class CardDatabase
 
         var checking = new CardDatabase(cards, _groups, Patch, hasCardData: true, dataBuild);
         var broken = new List<BrokenCard>();
-        foreach (var card in updated.Where(c => c.IsBehaviourOnly).ToList())
+        var waitingForDependencies = _cards.Values
+            .Where(c => c.IsBehaviourOnly && c.HasImportedData && !c.IsImplemented && !seen.Contains(c.Id));
+        var toRecheck = updated.Where(c => c.IsBehaviourOnly).Concat(waitingForDependencies);
+        foreach (var card in toRecheck)
         {
             var cardErrors = checking.Check(card).ToList();
             if (cardErrors.Count == 0)
+            {
+                if (!card.IsImplemented)
+                    cards[card.Id] = card with { IsImplemented = true };
                 continue;
+            }
 
             var disabled = card with { IsImplemented = false };
             cards[card.Id] = disabled;
-            updated[updated.IndexOf(card)] = disabled;
             broken.Add(new BrokenCard(disabled, string.Join("; ", cardErrors)));
         }
 
         var database = Build(cards, _groups, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, Patch, hasCardData: true, dataBuild);
         var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        return (database, new CardDataReport(added, updated, differences, withoutData) { Broken = broken });
+        var importedWithBehaviour = updated.Select(c => database.Get(c.Id)).ToList();
+        return (database, new CardDataReport(added, importedWithBehaviour, differences, withoutData) { Broken = broken });
     }
 
     /// <summary>Applies every *.json data file in a directory, see <see cref="WithCardData"/>.</summary>

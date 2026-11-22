@@ -229,6 +229,15 @@ public class ConverterTests
         Assert.Equal("T_PARENT", Assert.Single(report.Broken).Card.Id);
         Assert.Contains("'T_TOKEN' has no card data", report.Broken[0].Error);
         Assert.Equal("T_TOKEN", Assert.Single(report.WithoutData).Id);
+
+        var (completed, completedReport) = cards.WithCardData(("token-data.json", """
+            { "cards": [ { "id": "T_TOKEN", "name": "Token", "type": "minion", "attack": 1, "health": 1, "collectible": false } ] }
+            """));
+
+        Assert.True(completed.Get("T_PARENT").IsImplemented);
+        Assert.False(cards.Get("T_PARENT").IsImplemented);
+        Assert.Empty(completedReport.Broken);
+        Assert.Empty(completedReport.WithoutData);
     }
 
     [Fact]
