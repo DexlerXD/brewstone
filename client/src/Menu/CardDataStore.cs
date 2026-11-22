@@ -69,9 +69,10 @@ public static class CardDataStore
 
     /// <summary>
     /// Loads a data file for a format: the built-in cards of the format's patch with the file's data.
-    /// Throws if the file can't be read, or if it is from another build than the format's.
+    /// For a server format unknown locally, <paramref name="serverBuild"/> gives the expected data build.
+    /// Throws if the file can't be read or its build label conflicts with the expected build.
     /// </summary>
-    public static (CardDatabase Cards, CardDataReport Report) Load(string path, GameFormat? format)
+    public static (CardDatabase Cards, CardDataReport Report) Load(string path, GameFormat? format, string? serverBuild = null)
     {
         var full = Path.GetFullPath(path);
         var builtIn = format is null ? CardDatabase.Default : CardDatabase.ForFormat(format);
@@ -84,10 +85,11 @@ public static class CardDataStore
             Loaded[key] = cached;
         }
 
-        if (format?.Build is { } build && cached.Cards.DataBuild is { } dataBuild && dataBuild != build)
+        if ((format?.Build ?? serverBuild) is { } build && cached.Cards.DataBuild is { } dataBuild && dataBuild != build)
         {
+            var target = format is null ? "серверу" : $"формату «{format.Name}»";
             throw new InvalidDataException(
-                $"Данные карт из билда {dataBuild}, а формату «{format.Name}» нужен билд {build}. Скачайте его в главном меню.");
+                $"Данные карт из билда {dataBuild}, а {target} нужен билд {build}. Скачайте его в главном меню.");
         }
 
         if (format?.Id == "standard-witchwood-release")

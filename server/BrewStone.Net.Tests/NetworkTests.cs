@@ -46,9 +46,9 @@ public sealed class NetworkTests : IDisposable
     }
 
     /// <summary>Connects and waits for the welcome, so seats go in connection order.</summary>
-    private MatchClient Connect(string name)
+    private MatchClient Connect(string name, MatchServer? server = null)
     {
-        var client = MatchClient.ConnectAsync("127.0.0.1", _server.Port, name).GetAwaiter().GetResult();
+        var client = MatchClient.ConnectAsync("127.0.0.1", (server ?? _server).Port, name).GetAwaiter().GetResult();
         _clients.Add(client);
         WaitUntil(() => client.Seat is not null || client.DisconnectReason is not null, $"{name} welcomed");
         return client;
@@ -115,6 +115,91 @@ public sealed class NetworkTests : IDisposable
                     client.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 99 });
             }
         }
+    }
+
+    private static ServerFormat SnapshotFixture(GameFormat format, int cost)
+    {
+        var stock = string.Join(',', Enumerable.Range(1, 15).Select(i =>
+            $$"""{ "id": "N_STOCK_{{i}}", "name": "Stock {{i}}", "type": "minion", "cost": 1, "attack": 1, "health": 2 }"""));
+        var cards = CardDatabase.ForFormat(format).With(("fixtures.json", $$"""
+            { "set": "CORE", "cards": [
+              {{stock}},
+              { "id": "N_HERO", "name": "Pilot", "type": "hero", "class": "mage", "health": 30,
+                "collectible": false, "heroPower": "N_POWER" },
+              { "id": "N_POWER", "name": "Brace", "type": "heroPower", "cost": 2, "collectible": false,
+                "effects": [ { "do": "gainArmor", "amount": 1 } ] },
+              { "id": "N_SNAPSHOT_PROBE", "name": "Probe", "type": "spell", "collectible": false,
+                "effects": [ { "do": "gainArmor", "amount": 1 } ],
+                "versions": [ { "patch": "12.2", "effects": [ { "do": "gainArmor", "amount": 2 } ] } ] }
+            ] }
+            """)).WithCardData(("build.json", $$"""
+            { "build": "{{format.Build}}", "set": "CORE", "cards": [
+              { "id": "GAME_005", "name": "Turn token", "type": "spell", "cost": 0, "collectible": false },
+              { "id": "N_SNAPSHOT_PROBE", "name": "Probe", "type": "spell", "cost": {{cost}}, "collectible": false }
+            ] }
+            """)).Database;
+        return new ServerFormat(format, cards);
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release", "25770", 1)]
+    [InlineData("standard-boomsday-final", "27358", 2)]
+    public void Changing_boomsday_snapshots_switches_the_build_and_the_match_effects(
+        string selectedId, string build, int expected)
+    {
+        var release = SnapshotFixture(GameFormat.Get("standard-boomsday-release"), 1);
+        var final = SnapshotFixture(GameFormat.Get("standard-boomsday-final"), 2);
+        var formats = selectedId == release.Id ? new[] { final, release } : new[] { release, final };
+        var otherId = formats[0].Id;
+        using var server = new MatchServer(new MatchServerOptions
+        {
+            Formats = formats,
+            Port = 0,
+            AllowCheats = true,
+            Log = line => { lock (_log) _log.Add(line); },
+        });
+        server.Start();
+        var alice = Connect("Alice", server);
+        var bob = Connect("Bob", server);
+        WaitUntil(() => alice.Lobby?.FormatId == otherId && bob.Lobby?.FormatId == otherId, "initial snapshot");
+        alice.ChooseDeck(new DeckSource("random-Mage"));
+        bob.ChooseDeck(new DeckSource("random-Mage"));
+        WaitUntil(() => alice.Lobby?.Seats[0].HeroClass == CardClass.Mage && bob.Lobby?.Seats[1].HeroClass == CardClass.Mage,
+            "decks from initial snapshot");
+        alice.SetReady(true);
+        WaitUntil(() => bob.Lobby!.Seats[0].Ready, "Alice ready");
+
+        bob.ChooseFormat(selectedId);
+        WaitUntil(() => alice.Lobby!.FormatId == selectedId && bob.Lobby!.FormatId == selectedId, "snapshot change");
+        Assert.Equal(build, alice.Lobby!.Formats!.Single(f => f.Id == selectedId).Build);
+        Assert.All(alice.Lobby.Seats, seat => Assert.False(seat.Ready));
+        Assert.Empty(alice.Lobby.Seats[0].DeckProblems);
+        Assert.Empty(bob.Lobby!.Seats[1].DeckProblems);
+        alice.SetReady(true);
+        bob.SetReady(true);
+        WaitUntil(() => alice.Match is not null && bob.Match is not null, "match start");
+        Assert.All(new[] { alice, bob }, client =>
+        {
+            Assert.Equal(selectedId, client.Match!.FormatId);
+            Assert.Equal(build, client.Match.Build);
+        });
+
+        FinishMulligans(alice, bob);
+        var first = alice.Match!.You == 0 ? alice : bob;
+        var second = first == alice ? bob : alice;
+        NextUpdate<EventsUpdate>(first, u => u.Events.OfType<TurnStarted>().Any());
+        first.Send(new DebugCommand(DebugAction.FillMana) { Player = 0 });
+        NextUpdate<EventsUpdate>(first);
+        first.Send(new DebugCommand(DebugAction.AddToHand, "N_SNAPSHOT_PROBE") { Player = 0 });
+        var probe = NextUpdate<EventsUpdate>(first).Views.Single().Me.Hand.Single(c => c.Card?.Id == "N_SNAPSHOT_PROBE");
+        Assert.Equal(expected, probe.Cost);
+
+        first.Send(new PlayCardCommand(probe.Id) { Player = 0 });
+        var played = NextUpdate<EventsUpdate>(first, u => u.Events.OfType<CardPlayed>().Any());
+        Assert.Equal(expected, played.Views.Single().Me.Hero.Armor);
+        Assert.Equal(10 - expected, played.Views.Single().Me.Mana);
+        var observed = NextUpdate<EventsUpdate>(second, u => u.Events.OfType<CardPlayed>().Any());
+        Assert.Equal(expected, observed.Views.Single().Opponent.Hero.Armor);
     }
 
     [Fact]
