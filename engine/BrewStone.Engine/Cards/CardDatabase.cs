@@ -212,6 +212,7 @@ public sealed class CardDatabase
                     var card = data with
                     {
                         IsDataOnly = true,
+                        HasImportedData = true,
                         IsImplemented = IsVanillaPlayable(data),
                     };
                     cards[data.Id] = card;
@@ -249,6 +250,7 @@ public sealed class CardDatabase
                     Text = data.Text,
                     Collectible = data.Collectible,
                     IsVanilla = data.IsVanilla,
+                    HasImportedData = true,
                     IsImplemented = !ours.IsDataOnly || IsVanillaPlayable(data),
                 };
                 cards[data.Id] = merged;

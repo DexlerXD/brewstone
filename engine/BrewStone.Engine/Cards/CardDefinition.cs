@@ -80,6 +80,8 @@ public sealed record CardDefinition
     /// </summary>
     internal bool IsBehaviourOnly { get; init; }
 
+    internal bool HasImportedData { get; init; }
+
     /// <summary>
     /// Don't take keywords from card data. For cards whose keyword is conditional
     /// (Southsea Deckhand has Charge only while you have a weapon).
@@ -87,7 +89,7 @@ public sealed record CardDefinition
     public bool IgnoreDataKeywords { get; init; }
 
     /// <summary>Behaviour without stats that no card data has been applied to yet.</summary>
-    public bool IsAwaitingData => IsBehaviourOnly && !IsImplemented;
+    public bool IsAwaitingData => IsBehaviourOnly && !HasImportedData;
 
     /// <summary>What <see cref="OnPlay"/> targets. None means it has no target.</summary>
     public TargetType Target { get; init; } = TargetType.None;

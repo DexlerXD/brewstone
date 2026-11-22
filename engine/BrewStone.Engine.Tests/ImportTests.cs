@@ -207,7 +207,28 @@ public class ConverterTests
         Assert.Equal("EX1_556", broken.Card.Id);
         Assert.Contains("skele21", broken.Error);
         Assert.False(cards.Get("EX1_556").IsImplemented);
+        Assert.True(DeckRules.IsDeckable(broken.Card));
+        Assert.DoesNotContain(report.WithoutData, c => c.Id == broken.Card.Id);
         Assert.True(cards.Get("CS2_029").IsImplemented);
+    }
+
+    [Fact]
+    public void BehaviourOnlyToken_RequiresImportedStatsToSatisfyAnEffectReference()
+    {
+        var definitions = CardDatabase.Empty.With(("behaviour.json", """
+            { "set": "TEST", "behaviourOnly": true, "cards": [
+              { "id": "T_PARENT", "type": "minion", "deathrattle": [ { "do": "summon", "card": "T_TOKEN" } ] },
+              { "id": "T_TOKEN", "type": "minion" }
+            ] }
+            """));
+        var (cards, report) = definitions.WithCardData(("data.json", """
+            { "cards": [ { "id": "T_PARENT", "name": "Parent", "type": "minion", "attack": 1, "health": 1 } ] }
+            """));
+
+        Assert.False(cards.Get("T_PARENT").IsImplemented);
+        Assert.Equal("T_PARENT", Assert.Single(report.Broken).Card.Id);
+        Assert.Contains("'T_TOKEN' has no card data", report.Broken[0].Error);
+        Assert.Equal("T_TOKEN", Assert.Single(report.WithoutData).Id);
     }
 
     [Fact]

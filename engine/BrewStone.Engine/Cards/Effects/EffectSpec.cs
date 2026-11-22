@@ -63,6 +63,8 @@ public abstract class CardReferenceEffect : EffectSpec
         }
         else if (ExpectedType is { } type && card.Type != type)
             yield return $"card '{CardId}' must be a {type}, but it is a {card.Type}";
+        else if (!allowMissingCards && database.HasCardData && card.IsAwaitingData)
+            yield return $"card '{CardId}' has no card data";
     }
 }
 
