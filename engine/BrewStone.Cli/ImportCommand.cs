@@ -11,9 +11,13 @@ internal static class ImportCommand
 {
     public static async Task<int> Run(Options options)
     {
-        // Default: the build of --format, or of the default format.
-        var build = options.Get("build", (options.Format ?? GameFormat.Default).Build
-                                         ?? throw new InvalidOperationException("The format has no build."));
+        var format = options.Format;
+        var requestedBuild = options.Get("build");
+        if (format?.Build is { } expected && requestedBuild is not null && requestedBuild != expected)
+            throw new ArgumentException($"Format '{format.Id}' needs build {expected}, but --build is {requestedBuild}.");
+
+        var build = requestedBuild ?? (format ?? GameFormat.Default).Build
+            ?? throw new ArgumentException("The format has no build. Pass --build to select one.");
         var locale = options.Get("lang", "enUS");
         var outDir = options.Get("out", "cards-cache");
 

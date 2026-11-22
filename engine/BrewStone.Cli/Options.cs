@@ -38,14 +38,14 @@ internal sealed class Options
     /// custom cards from --cards (behaviour), plus card data from --data (a file or directory, e.g.
     /// an imported HearthstoneJSON snapshot of the format's build).
     /// </summary>
-    public (CardDatabase Cards, CardDataReport? Report) LoadCards()
+    public (CardDatabase Cards, CardDataReport? Report) LoadCards(string? defaultData = null)
     {
         var cards = Format is { } format ? CardDatabase.ForFormat(format) : CardDatabase.Default;
 
         if (Get("cards") is { } customCards)
             cards = cards.WithDirectory(customCards);
 
-        if (Get("data") is not { } data)
+        if ((Get("data") ?? defaultData) is not { } data)
             return (cards, null);
 
         var (merged, report) = Directory.Exists(data)
