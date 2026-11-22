@@ -101,8 +101,12 @@ public sealed record RuleSet
     public bool YoggStopsWhenGone => Patch >= new Version(6, 1, 3) && Patch < new Version(16, 6);
 
     /// <summary>
-    /// V18: transformed cards lose their enchantments (patch 12.0). Copies keep enchantments
-    /// unless the copy is "backwards" (copying a card that was already a copy of something else).
+    /// V18: same-zone and forward copies retain enchantments starting in patch 12.0.
+    /// </summary>
+    public bool CopiesRetainEnchantmentsByZone => Patch >= new Version(12, 0);
+
+    /// <summary>
+    /// V18: cards that regularly transform into random cards in hand lose enchantments from patch 12.0.
     /// </summary>
     public bool TransformedCardsLoseEnchantments => Patch >= new Version(12, 0);
 

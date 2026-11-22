@@ -1499,7 +1499,10 @@ public sealed class CopyCardsEffect : EffectSpec
             {
                 var card = ctx.Game.Rng.Pick(cards);
                 cards.Remove(card);
-                ctx.Game.AddToHand(ctx.Controller, card.Definition);
+                if (ctx.Game.Rules.CopiesRetainEnchantmentsByZone)
+                    ctx.Game.CopyCardToHand(ctx.Controller, card);
+                else
+                    ctx.Game.AddToHand(ctx.Controller, card.Definition);
             }
         }
     }
@@ -1525,7 +1528,10 @@ public sealed class SummonFromDeckCopyEffect : EffectSpec
             if (minions.Count == 0)
                 continue;
 
-            var copy = ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition);
+            var original = ctx.Game.Rng.Pick(minions);
+            var copy = ctx.Game.Rules.CopiesRetainEnchantmentsByZone
+                ? ctx.Game.SummonCardCopy(ctx.Controller, original)
+                : ctx.Game.Summon(ctx.Controller, original.Definition);
             if (copy is not null && (Attack is not null || Health is not null))
                 ctx.Game.SetStats(copy, Attack, Health);
         }

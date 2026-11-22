@@ -676,7 +676,7 @@ public sealed partial class Game
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
-    public Card? TransformInHand(Card card, CardDefinition into, Card? copyFrom = null)
+    public Card? TransformInHand(Card card, CardDefinition into, Card? copyFrom = null, bool preserveProperties = true)
     {
         var player = card.Owner;
         var index = player.Hand.IndexOf(card);
@@ -684,17 +684,10 @@ public sealed partial class Game
             return null;
 
         var replacement = Register(new Card(NextId(), into, player) { CreatedBy = card.CreatedBy });
+        if (preserveProperties)
+            CopyCardProperties(copyFrom ?? card, replacement);
         if (copyFrom is not null)
-        {
-            // V18: when copying properties from another card, hand-to-hand is same-zone (forward), keeps enchantments
-            CopyCardProperties(copyFrom, replacement, copyEnchantments: true);
             replacement.StartedInDeck = card.StartedInDeck;
-        }
-        // V18: Transform-in-hand mechanics (Spellstone, Infuse, Corrupt, Forge) keep enchantments
-        else
-        {
-            CopyCardProperties(card, replacement, copyEnchantments: true);
-        }
         player.Hand[index] = replacement;
         _handTransformedInto[card] = replacement;
         Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));

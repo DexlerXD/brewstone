@@ -374,7 +374,7 @@ public sealed partial class Game
             if (pool.Count == 0)
                 continue;
 
-            if (TransformInHand(card, Rng.Pick(pool)) is { } shifted)
+            if (TransformInHand(card, Rng.Pick(pool), preserveProperties: !Rules.TransformedCardsLoseEnchantments) is { } shifted)
                 shifted.ShiftsInto = filter;
         }
     }
