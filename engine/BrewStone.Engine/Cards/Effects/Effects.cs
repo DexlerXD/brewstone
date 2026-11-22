@@ -1530,9 +1530,9 @@ public sealed class SummonFromDeckCopyEffect : EffectSpec
 
             var original = ctx.Game.Rng.Pick(minions);
             var copy = ctx.Game.Rules.CopiesRetainEnchantmentsByZone
-                ? ctx.Game.SummonCardCopy(ctx.Controller, original)
+                ? ctx.Game.SummonCardCopy(ctx.Controller, original, Attack, Health)
                 : ctx.Game.Summon(ctx.Controller, original.Definition);
-            if (copy is not null && (Attack is not null || Health is not null))
+            if (!ctx.Game.Rules.CopiesRetainEnchantmentsByZone && copy is not null && (Attack is not null || Health is not null))
                 ctx.Game.SetStats(copy, Attack, Health);
         }
     }

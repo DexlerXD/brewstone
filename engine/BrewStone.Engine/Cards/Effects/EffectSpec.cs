@@ -524,7 +524,7 @@ internal static partial class BuiltInScripts
     public static void Benedictus(EffectContext ctx)
     {
         foreach (var card in ctx.Controller.Opponent.Deck.ToList())
-            ctx.Game.ShuffleIntoDeck(ctx.Controller, card.Definition);
+            ctx.Game.ShuffleCardCopyIntoDeck(ctx.Controller, card);
     }
 
     /// <summary>Forbidden Shaping: spend all your mana, summon a random minion that costs that much.</summary>

@@ -20,7 +20,8 @@ public sealed partial class Game
         var index = card.Owner.Deck.IndexOf(card);
         if (index < 0) return;
         var replacement = Register(new Card(NextId(), into, card.Owner));
-        CopyCardProperties(card, replacement);
+        if (!Rules.TransformedCardsLoseEnchantments)
+            CopyCardProperties(card, replacement);
         replacement.StartedInDeck = card.StartedInDeck;
         card.Owner.Deck[index] = replacement;
         // Deck transformations do not reveal the resulting card to either player.

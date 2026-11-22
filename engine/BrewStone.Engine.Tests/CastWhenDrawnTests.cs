@@ -102,4 +102,60 @@ public sealed class CastWhenDrawnTests
         Assert.Single(release.OnPlay.OfType<DrawEffect>());
         Assert.Empty(final.OnPlay.OfType<DrawEffect>());
     }
+
+    [Theory]
+    [InlineData("standard-boomsday-release", false)]
+    [InlineData("standard-boomsday-final", true)]
+    public void Filtered_draws_obey_the_patch_and_replacements_can_chain_into_fatigue(string formatId, bool casts)
+    {
+        var game = Start(formatId, Trap, Trap);
+        var player = game.P1();
+        var originals = player.Deck.ToArray();
+        var before = game.Log.Count;
+
+        var drawn = game.DrawMatching(player, new Filter { Id = Trap.Id }, lowestCost: true);
+        Assert.Contains(drawn, originals);
+
+        var events = game.Log.Skip(before).ToList();
+        Assert.Equal(casts ? 2 : 1, events.OfType<CardDrawn>().Count());
+        Assert.Equal(casts ? 2 : 0, events.OfType<CardCastWhenDrawn>().Count());
+        Assert.Equal(casts ? 1 : 0, events.OfType<FatigueDamage>().Count());
+        Assert.Equal(casts ? 0 : 1, player.Deck.Count);
+        Assert.Equal(casts ? 5 : 0, player.Hero.Armor);
+        Assert.Equal(!casts, player.Hand.Contains(drawn!));
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release")]
+    [InlineData("standard-boomsday-final")]
+    public void A_filtered_draw_into_a_full_hand_burns_without_casting_or_replacing(string formatId)
+    {
+        var game = Start(formatId, TestCards.Brute, Trap);
+        var player = game.P1();
+        while (!player.IsHandFull)
+            game.Give(player, TestCards.Mote);
+        var before = game.Log.Count;
+
+        Assert.Null(game.DrawMatching(player, new Filter { Id = Trap.Id }));
+
+        var events = game.Log.Skip(before).ToList();
+        Assert.Single(events.OfType<CardBurned>());
+        Assert.DoesNotContain(events, e => e is CardCastWhenDrawn or CardDrawn or FatigueDamage);
+        Assert.Same(TestCards.Brute, Assert.Single(player.Deck).Definition);
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release")]
+    [InlineData("standard-boomsday-final")]
+    public void An_empty_filtered_draw_does_not_cause_fatigue(string formatId)
+    {
+        var game = Start(formatId);
+        var before = game.Log.Count;
+
+        Assert.Null(game.DrawMatching(game.P1(), new Filter { Id = Trap.Id }));
+
+        Assert.Empty(game.Log.Skip(before));
+        Assert.Empty(game.P1().Deck);
+        Assert.Equal(0, game.P1().Fatigue);
+    }
 }

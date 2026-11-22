@@ -1,6 +1,7 @@
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Decks;
+using BrewStone.Engine.Entities;
 using BrewStone.Engine.Events;
 using BrewStone.Engine.Hosting;
 
@@ -109,5 +110,84 @@ public sealed class MagneticTests
         Assert.Equal(new[] { card.Id, host.Id }, player.Board.Select(m => m.Id));
         Assert.Equal(Host.Attack, host.Attack);
         Assert.DoesNotContain(game.Log, e => e is MinionMagnetized);
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release", false)]
+    [InlineData("standard-boomsday-final", false)]
+    [InlineData("standard-boomsday-release", true)]
+    [InlineData("standard-boomsday-final", true)]
+    public void Copied_attachment_is_independent_and_silence_or_transform_removes_the_original_buffs(string formatId, bool transform)
+    {
+        var game = TestGame.Start(format: GameFormat.Get(formatId));
+        var player = game.P1();
+        player.SetMana(2);
+        var host = game.PutOnBoard(player, Host);
+        game.DealDamage(null, host, 2);
+        var card = game.Give(player, Attachment with
+        {
+            Deathrattle = new[] { new DamageEffect { Amount = 2, To = Selector.EnemyHero } },
+        });
+        game.BuffInHand(card, 1, 2);
+        card.Enchantments.Add(new Enchantment { SourceCardId = "T_BUFF", Attack = 1, Health = 2 });
+        game.GiveDeathrattle(card, new[] { new DamageEffect { Amount = 3, To = Selector.EnemyHero } });
+        game.PlayCard(card.Id, position: 0, magnetize: true).AssertOk();
+        var copy = game.SummonCopy(host)!;
+        Assert.Equal(host.Attack, copy.Attack);
+        Assert.Equal(host.Health, copy.Health);
+        Assert.Equal(2, copy.Damage);
+        Assert.True(copy.HasTaunt);
+        Assert.NotSame(host.Enchantments.Single(e => e.SourceCardId == "T_BUFF"),
+            copy.Enchantments.Single(e => e.SourceCardId == "T_BUFF"));
+
+        if (transform)
+            host = game.Transform(host, TestCards.Brute);
+        else
+            game.Silence(host);
+        game.Settle();
+
+        Assert.Equal(TestCards.Brute.Attack, host.Attack);
+        Assert.False(host.HasTaunt);
+        Assert.Empty(host.ExtraDeathrattles);
+        Assert.Empty(host.Enchantments);
+        Assert.Equal(Host.Attack + Attachment.Attack + 1, copy.Attack);
+        Assert.True(copy.HasTaunt);
+        var before = game.Log.Count;
+        game.Destroy(host);
+        game.Destroy(copy);
+        game.Settle();
+        Assert.Equal(new[] { 2, 3 }, game.Log.Skip(before).OfType<DamageDealt>().Select(e => e.Amount));
+        Assert.Equal(25, player.Opponent.Hero.Health);
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release")]
+    [InlineData("standard-boomsday-final")]
+    public void Multiple_attachments_keep_the_hosts_deathrattle_then_resolve_in_attachment_order(string formatId)
+    {
+        var game = TestGame.Start(format: GameFormat.Get(formatId));
+        var player = game.P1();
+        player.SetMana(4);
+        var host = game.PutOnBoard(player, Host with
+        {
+            Deathrattle = new[] { new DamageEffect { Amount = 1, To = Selector.EnemyHero } },
+        });
+        var first = game.Give(player, Attachment with
+        {
+            Deathrattle = new[] { new DamageEffect { Amount = 2, To = Selector.EnemyHero } },
+        });
+        game.GiveDeathrattle(first, new[] { new DamageEffect { Amount = 3, To = Selector.EnemyHero } });
+        var second = game.Give(player, Attachment with
+        {
+            Deathrattle = new[] { new DamageEffect { Amount = 4, To = Selector.EnemyHero } },
+        });
+        game.PlayCard(first.Id, position: 0, magnetize: true).AssertOk();
+        game.PlayCard(second.Id, position: 0, magnetize: true).AssertOk();
+        var before = game.Log.Count;
+
+        game.Destroy(host);
+        game.Settle();
+
+        Assert.Equal(new[] { 1, 2, 3, 4 }, game.Log.Skip(before).OfType<DamageDealt>().Select(e => e.Amount));
     }
 }
