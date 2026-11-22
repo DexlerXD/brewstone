@@ -44,6 +44,8 @@ public static class HearthstoneJsonConverter
         ["CHARGE"] = "charge",
         ["RUSH"] = "rush",
         ["ECHO"] = "echo",
+        ["MODULAR"] = "magnetic",
+        ["MAGNETIC"] = "magnetic",
         ["DIVINE_SHIELD"] = "divineShield",
         ["WINDFURY"] = "windfury",
         ["STEALTH"] = "stealth",
@@ -71,7 +73,7 @@ public static class HearthstoneJsonConverter
     };
 
     private static readonly Regex KeywordText = new(
-        @"Spell Damage \+\d+|Divine Shield|Taunt|Charge|Rush|Echo|Windfury|Stealth|Poisonous|Lifesteal|Can't attack"
+        @"Spell Damage \+\d+|Divine Shield|Taunt|Charge|Rush|Echo|Magnetic|Windfury|Stealth|Poisonous|Lifesteal|Can't attack"
         + @"|Can't be targeted by spells or Hero Powers",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 

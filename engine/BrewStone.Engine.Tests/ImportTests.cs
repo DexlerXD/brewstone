@@ -79,6 +79,37 @@ public class ConverterTests
         Assert.False(cards.Get("EX1_284").IsImplemented);  // spell damage AND a battlecry: not vanilla
     }
 
+    [Theory]
+    [InlineData("MODULAR")]
+    [InlineData("MAGNETIC")]
+    public void Convert_ImportsMagneticAndKeepsExtraEffectsSubjectToCoverage(string mechanic)
+    {
+        var data = HearthstoneJsonConverter.Convert($$"""
+            [
+              { "id": "T_FITTING", "name": "Fitting", "set": "TEST", "type": "MINION", "cost": 2, "attack": 2, "health": 3,
+                "race": "MECHANICAL", "collectible": true, "mechanics": ["{{mechanic}}"], "text": "<b>Magnetic</b>" },
+              { "id": "T_REINFORCEMENT", "name": "Reinforcement", "set": "TEST", "type": "MINION", "cost": 3, "attack": 2, "health": 3,
+                "race": "MECHANICAL", "collectible": true, "mechanics": ["{{mechanic}}", "BATTLECRY"],
+                "text": "<b>Magnetic</b>. <b>Battlecry:</b> Gain 2 Armor." }
+            ]
+            """);
+        var (imported, _) = CardDatabase.Empty.WithCardData(("sample.json", data.Json));
+        Assert.True(imported.Get("T_FITTING").IsImplemented);
+        Assert.True(imported.Get("T_FITTING").HasKeyword(Keyword.Magnetic));
+        Assert.False(imported.Get("T_REINFORCEMENT").IsImplemented);
+
+        var definitions = CardDatabase.Empty.With(("behaviour.json", """
+            { "set": "TEST", "behaviourOnly": true, "cards": [
+              { "id": "T_REINFORCEMENT", "type": "minion", "battlecry": [ { "do": "gainArmor", "amount": 2 } ] }
+            ] }
+            """));
+        var (merged, _) = definitions.WithCardData(("sample.json", data.Json));
+        var withBehaviour = merged.Get("T_REINFORCEMENT");
+        Assert.True(withBehaviour.IsImplemented);
+        Assert.True(withBehaviour.HasKeyword(Keyword.Magnetic));
+        Assert.Single(withBehaviour.OnPlay);
+    }
+
     [Fact]
     public void LocalizedImport_UsesEnglishToFindVanillaCards()
     {
