@@ -51,6 +51,9 @@ public sealed class Player
     /// <summary>Minions of this player that died this game, in order (Bloodreaver Gul'dan, N'Zoth).</summary>
     public List<CardDefinition> Graveyard { get; } = new();
 
+    /// <summary>Frozen Mech deaths with only the upgrades eligible for Magnetic resurrection.</summary>
+    internal List<MechDeath> MechDeaths { get; } = new();
+
     /// <summary>Cards this player discarded this game (Cruel Dinomancer).</summary>
     public List<CardDefinition> Discarded { get; } = new();
 

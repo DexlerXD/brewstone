@@ -574,6 +574,9 @@ public sealed partial class Game
                 positions.Add(minion.Controller.Board.IndexOf(minion));
                 minion.Controller.Board.Remove(minion);
                 minion.Controller.Graveyard.Add(minion.Definition);
+                if (minion.Definition.Race is Race.Mechanical or Race.All)
+                    minion.Controller.MechDeaths.Add(new MechDeath(minion.Definition,
+                        minion.MagneticUpgrades.Select(u => u.Copy()).ToArray()));
                 Raise(new MinionDied(minion.Controller.Index, minion.Id, minion.Definition.Id));
             }
             else if (entity is Weapon weapon)

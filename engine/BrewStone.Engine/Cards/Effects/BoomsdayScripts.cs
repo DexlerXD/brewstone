@@ -12,6 +12,8 @@ internal static partial class BuiltInScripts
         ("meteorologist", Meteorologist), ("astromancer", Astromancer),
         ("eureka", Eureka), ("stormBringer", StormBringer), ("soulInfusion", SoulInfusion),
         ("crystology", Crystology), ("pilotedReaper", PilotedReaper),
+        ("kangorsEndlessArmy", KangorsEndlessArmy), ("lunasPocketGalaxy", LunasPocketGalaxy),
+        ("zereksCloningGallery", ZereksCloningGallery), ("omegaAssembly", OmegaAssembly),
     };
 
     private static void MechaThunWin(EffectContext ctx)
@@ -106,5 +108,52 @@ internal static partial class BuiltInScripts
         var card = ctx.Game.Rng.Pick(pool);
         ctx.Controller.Hand.Remove(card);
         ctx.Game.SummonCard(card, ctx.Position);
+    }
+
+    private static void KangorsEndlessArmy(EffectContext ctx)
+    {
+        var pool = ctx.Controller.MechDeaths.ToList();
+        for (var i = 0; i < 3 && pool.Count > 0 && !ctx.Controller.IsBoardFull; i++)
+        {
+            var index = ctx.Game.Rng.Next(pool.Count);
+            var death = pool[index];
+            pool.RemoveAt(index);
+            ctx.Game.ResurrectMech(ctx.Controller, death);
+        }
+    }
+
+    private static void LunasPocketGalaxy(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion))
+            ctx.Game.ChangeCost(card, 1 - card.Cost - card.CostChange);
+    }
+
+    private static void ZereksCloningGallery(EffectContext ctx)
+    {
+        foreach (var card in ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList())
+        {
+            if (ctx.Controller.IsBoardFull) break;
+            ctx.Game.SummonCardCopy(ctx.Controller, card, 1, 1);
+        }
+    }
+
+    private static void OmegaAssembly(EffectContext ctx)
+    {
+        var pool = ClassPool(ctx, new Filter { Type = CardType.Minion, Race = Race.Mechanical });
+        var options = new List<CardDefinition>();
+        while (options.Count < 3 && pool.Count > 0)
+        {
+            var weighted = pool.SelectMany(c => Enumerable.Repeat(c,
+                c.Class == CardClass.Neutral ? 1 : ctx.Game.Rules.DiscoverClassCardWeight)).ToList();
+            var pick = ctx.Game.Rng.Pick(weighted);
+            options.Add(pick);
+            pool.Remove(pick);
+        }
+        if (options.Count == 0) return;
+        if (ctx.Controller.MaxMana == Player.MaxManaCrystals)
+            foreach (var card in options) ctx.Game.AddToHand(ctx.Controller, card);
+        else
+            ctx.Game.AddToHand(ctx.Controller,
+                ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source)));
     }
 }

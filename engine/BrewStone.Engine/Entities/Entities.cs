@@ -217,6 +217,8 @@ public sealed class Hero : Character
 
 public sealed class Minion : Character
 {
+    /// <summary>A Magnetic attachment is a play-event subject, never a physical target in play.</summary>
+    internal bool IsMagneticPlay { get; init; }
     public CardDefinition Definition { get; }
 
     public Keyword Keywords { get; internal set; }
@@ -297,6 +299,9 @@ public sealed class Minion : Character
     /// </summary>
     public List<(TriggerSpec Trigger, Player Owner, long Order)> ExtraTriggers { get; } = new();
 
+    /// <summary>Magnetic attachments survive exact copies and are cleared by Silence.</summary>
+    internal List<MagneticUpgrade> MagneticUpgrades { get; } = new();
+
     /// <summary>Spells its controller cast on this minion (Primalfin Champion).</summary>
     public List<CardDefinition> SpellsCastOnThis { get; } = new();
 
@@ -304,9 +309,9 @@ public sealed class Minion : Character
     public Player? StolenAtTurnStartBy { get; internal set; }
 
     public IReadOnlyList<TriggerSpec> Triggers =>
-        IsSilenced ? Array.Empty<TriggerSpec>()
-        : IsDormant ? Definition.Triggers.Where(t => t.WhileDormant).ToList()
-        : Definition.Triggers.Where(t => !t.WhileDormant).ToList();
+        (IsSilenced ? Enumerable.Empty<TriggerSpec>() : Definition.Triggers)
+        .Concat(MagneticUpgrades.SelectMany(u => u.Definition.Triggers))
+        .Where(t => t.WhileDormant == IsDormant).ToList();
 
     public IReadOnlyList<AuraSpec> Auras =>
         IsSilenced || IsDormant ? Array.Empty<AuraSpec>() : Definition.Auras;

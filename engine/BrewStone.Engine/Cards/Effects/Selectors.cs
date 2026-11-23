@@ -49,7 +49,7 @@ internal static class Selectors
                 ? new[] { chosen, me.Hero }.Distinct().ToList()
                 : Array.Empty<Character>(),
             Selector.Self => new[] { self ?? me.Hero },
-            Selector.EventSubject => ctx.EventSubject is Character subject
+            Selector.EventSubject => ctx.EventSubject is Character subject and not Minion { IsMagneticPlay: true }
                 ? new[] { subject }
                 : Array.Empty<Character>(),
             Selector.FriendlyHero => new Character[] { me.Hero },

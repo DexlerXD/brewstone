@@ -95,8 +95,22 @@ public sealed partial class Game
         // A minion enters play right away, so "whenever you play a card" summons can't take its spot;
         // its aura works from now on. Other cards enter play too (for the order of play).
         Minion? placed = null;
+        Minion? magneticPlayed = null;
         if (magnetizeTarget is not null)
+        {
+            card.Order = NextOrder();
+            // Magnetic is a minion play without a summon. Its play listeners see the hand
+            // stats, while effects that require the played minion in play cannot target it.
+            magneticPlayed = Register(new Minion(card.Id, player, definition, card.Order)
+            {
+                IsMagneticPlay = true,
+                BuffAttack = card.BuffAttack,
+                BuffHealth = card.BuffHealth,
+                Keywords = card.KeywordsWhenPlayed!.Value,
+                SummonStats = (definition.Attack + card.BuffAttack, definition.Health + card.BuffHealth),
+            });
             Magnetize(card, magnetizeTarget);
+        }
         else if (definition.Type == CardType.Minion)
             placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
         else
@@ -142,10 +156,10 @@ public sealed partial class Game
         {
             case CardType.Minion:
             {
-                // If magnetized, skip battlecry and triggers (the card merged with an existing minion)
+                // The attachment was played, but never summoned as a separate minion.
                 if (magnetizeTarget != null)
                 {
-                    // Magnetized minions don't trigger "after play" or "after summon" events
+                    Step(() => FireAfter(TriggerEvent.MinionPlayed, magneticPlayed!));
                     break;
                 }
 

@@ -330,6 +330,7 @@ public sealed partial class Game
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
         minion.ExtraTriggers.Clear();
+        minion.MagneticUpgrades.Clear();
         minion.BonusSpellDamage = 0;
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
@@ -456,7 +457,8 @@ public sealed partial class Game
     /// <param name="fireSummoned">
     /// False when a minion is played from hand: "after you summon" triggers fire only after its battlecry.
     /// </param>
-    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true)
+    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true,
+        IReadOnlyList<MagneticUpgrade>? magneticUpgrades = null)
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
@@ -468,6 +470,9 @@ public sealed partial class Game
         // Deathrattles the card got in hand enter play with it, after it.
         foreach (var deathrattle in card.ExtraDeathrattles)
             minion.ExtraDeathrattles.Add((deathrattle, NextOrder()));
+        if (magneticUpgrades is not null)
+            foreach (var upgrade in magneticUpgrades)
+                ApplyMagneticUpgrade(minion, upgrade);
         minion.IsDormant = card.Definition.StartsDormant;
         if (player.MinionsAreFiveFive)
         {
@@ -527,6 +532,7 @@ public sealed partial class Game
     public Minion BecomeCopy(Minion minion, Minion original)
     {
         var copy = Transform(minion, original.Definition);
+        copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
@@ -748,6 +754,7 @@ public sealed partial class Game
         if (copy is null)
             return null;
 
+        copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;

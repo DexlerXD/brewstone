@@ -37,28 +37,37 @@ public sealed partial class Game
     {
         var player = magneticCard.Owner;
 
-        // Transfer base stats
-        targetMech.BuffAttack += magneticCard.Definition.Attack + magneticCard.BuffAttack;
-        targetMech.BuffHealth += magneticCard.Definition.Health + magneticCard.BuffHealth;
-
-        // Transfer keywords
-        var keywords = GetCardKeywords(magneticCard);
-        GiveKeywords(targetMech, keywords);
-
-        // Transfer enchantments
-        foreach (var enchantment in magneticCard.Enchantments)
-        {
-            targetMech.Enchantments.Add(enchantment.Copy());
-        }
-
-        // Transfer deathrattles from the Magnetic card
-        if (magneticCard.Definition.Deathrattle.Count > 0)
-        {
-            targetMech.ExtraDeathrattles.Add((magneticCard.Definition.Deathrattle, NextOrder()));
-        }
-        foreach (var deathrattle in magneticCard.ExtraDeathrattles)
-            targetMech.ExtraDeathrattles.Add((deathrattle, NextOrder()));
+        var upgrade = new MagneticUpgrade(magneticCard.Definition,
+            magneticCard.Definition.Attack + magneticCard.BuffAttack,
+            magneticCard.Definition.Health + magneticCard.BuffHealth,
+            GetCardKeywords(magneticCard),
+            magneticCard.Enchantments.Select(e => e.Copy()).ToArray(),
+            magneticCard.ExtraDeathrattles.ToArray());
+        ApplyMagneticUpgrade(targetMech, upgrade);
+        Raise(new KeywordsGained(targetMech.Id, upgrade.Keywords.ToString()));
 
         Raise(new MinionMagnetized(player.Index, magneticCard.Id, targetMech.Id, magneticCard.Definition.Id));
     }
+
+    private void ApplyMagneticUpgrade(Minion target, MagneticUpgrade upgrade)
+    {
+        target.BuffAttack += upgrade.Attack;
+        target.BuffHealth += upgrade.Health;
+        target.Keywords |= upgrade.Keywords;
+        target.Enchantments.AddRange(upgrade.Enchantments.Select(e => e.Copy()));
+        if (upgrade.Definition.Deathrattle.Count > 0)
+            target.ExtraDeathrattles.Add((upgrade.Definition.Deathrattle, NextOrder()));
+        foreach (var deathrattle in upgrade.ExtraDeathrattles)
+            target.ExtraDeathrattles.Add((deathrattle, NextOrder()));
+        target.MagneticUpgrades.Add(upgrade.Copy());
+    }
+
+    /// <summary>Restores only Magnetic upgrades, before summon triggers inspect the new minion.</summary>
+    internal Minion? ResurrectMech(Player player, MechDeath death)
+    {
+        if (player.IsBoardFull) return null;
+        var card = Register(new Card(NextId(), death.Definition, player) { CreatedBy = CurrentEffectCardId() });
+        return SummonFromCard(card, player.Board.Count, magneticUpgrades: death.Upgrades);
+    }
+
 }

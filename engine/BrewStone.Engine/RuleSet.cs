@@ -116,6 +116,9 @@ public sealed record RuleSet
     /// </summary>
     public bool CastsWhenDrawnDrawsNext => Patch >= new Version(12, 2);
 
+    /// <summary>Discover favours class cards fourfold until patch 15.2 (2019-09-10).</summary>
+    public int DiscoverClassCardWeight => Patch < new Version(15, 2) ? 4 : 1;
+
     /// <summary>
     /// V20: the Deathrattle of a weapon that is replaced (by equipping another) resolves during
     /// the Death Creation Step with other deathrattles (patch 12.4). Before: weapon deathrattles
