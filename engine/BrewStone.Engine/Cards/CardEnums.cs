@@ -268,6 +268,12 @@ public enum TriggerEvent
 
     /// <summary>After a hand play has resolved, including its deaths, and has entered turn history.</summary>
     AfterCardPlayed,
+
+    /// <summary>A card was shuffled into a deck; cause identifies the player doing the shuffling.</summary>
+    CardShuffled,
+
+    /// <summary>The After Play phase of a hand play, together with MinionPlayed or AfterSpellCast.</summary>
+    AfterPlay,
 }
 
 /// <summary>

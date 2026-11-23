@@ -14,6 +14,8 @@ internal static partial class BuiltInScripts
         ("crystology", Crystology), ("pilotedReaper", PilotedReaper),
         ("kangorsEndlessArmy", KangorsEndlessArmy), ("lunasPocketGalaxy", LunasPocketGalaxy),
         ("zereksCloningGallery", ZereksCloningGallery), ("omegaAssembly", OmegaAssembly),
+        ("augmentedElekk", AugmentedElekk), ("academicEspionage", AcademicEspionage),
+        ("demonicProject", DemonicProject), ("subjectNine", SubjectNine), ("cloningDevice", CloningDevice),
     };
 
     private static void MechaThunWin(EffectContext ctx)
@@ -155,5 +157,61 @@ internal static partial class BuiltInScripts
         else
             ctx.Game.AddToHand(ctx.Controller,
                 ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source)));
+    }
+
+    private static void AugmentedElekk(EffectContext ctx)
+    {
+        if (ctx.EventSubject is Card card)
+            ctx.Game.ShuffleCardCopyIntoDeck(card.Owner, card, triggerShuffle: false);
+    }
+
+    private static void AcademicEspionage(EffectContext ctx)
+    {
+        var heroClass = ctx.Controller.Opponent.Hero.Definition.Class;
+        var pool = ctx.Game.RandomCardPool(null)
+            .Where(c => c.Class == heroClass || c.Classes.Contains(heroClass)).ToList();
+        if (pool.Count == 0) return;
+        for (var i = 0; i < 10; i++)
+        {
+            var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, ctx.Game.Rng.Pick(pool));
+            ctx.Game.ChangeCost(card, 1 - card.Cost);
+        }
+    }
+
+    private static void DemonicProject(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Race = Race.Demon });
+        if (pool.Count == 0) return;
+        foreach (var player in new[] { ctx.Controller, ctx.Controller.Opponent })
+        {
+            var minions = player.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+            if (minions.Count == 0) continue;
+            var original = ctx.Game.Rng.Pick(minions);
+            ctx.Game.RevealCard(original);
+            if (ctx.Game.TransformInHand(original, ctx.Game.Rng.Pick(pool),
+                    preserveProperties: !ctx.Game.Rules.TransformedCardsLoseEnchantments) is { } demon)
+                ctx.Game.RevealCard(demon);
+        }
+    }
+
+    private static void SubjectNine(EffectContext ctx)
+    {
+        var drawn = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < 5; i++)
+        {
+            var pool = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Spell && c.Definition.HasKeyword(Keyword.Secret)
+                && !drawn.Contains(c.Definition.Id)).ToList();
+            if (pool.Count == 0) break;
+            var card = ctx.Game.Rng.Pick(pool);
+            drawn.Add(card.Definition.Id);
+            ctx.Game.DrawSpecific(ctx.Controller, card);
+        }
+    }
+
+    private static void CloningDevice(EffectContext ctx)
+    {
+        var pool = ctx.Controller.Opponent.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (Discover(ctx, pool.Select(c => c.Definition).Distinct().ToList()) is not { } chosen) return;
+        ctx.Game.CopyCardToHand(ctx.Controller, ctx.Game.Rng.Pick(pool.Where(c => c.Definition == chosen).ToList()));
     }
 }

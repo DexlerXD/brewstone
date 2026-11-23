@@ -119,11 +119,17 @@ public sealed partial class Game
     /// An "after" event of the player action itself: only triggers that were in play when the
     /// action started answer it (Wild Pyromancer summoned by the spell doesn't react to that spell).
     /// </summary>
-    private void FireAfter(TriggerEvent triggerEvent, Entity subject)
+    private void FireAfter(TriggerEvent triggerEvent, Entity subject, long? sequenceStart = null)
+        => QueueAfter(sequenceStart ?? _sequenceStart, new[] { (triggerEvent, subject) });
+
+    /// <summary>After Play shares one queue with the card type's "after" triggers.</summary>
+    private void FireAfterTogether(params (TriggerEvent Event, Entity Subject)[] events) => QueueAfter(_sequenceStart, events);
+
+    private void QueueAfter(long start, IReadOnlyList<(TriggerEvent Event, Entity Subject)> events)
     {
-        var start = _sequenceStart;
-        _frames.Peek().Events.Add(new FiredEvent(triggerEvent.ToString(), subject.Order,
-            () => InQueueOrder(Listeners(triggerEvent, subject, cause: null, amount: null)
+        // AfterCardPlayed runs after Settle has reset the active sequence; retain its original cutoff.
+        _frames.Peek().Events.Add(new FiredEvent(string.Join("+", events.Select(e => e.Event)), events[0].Subject.Order,
+            () => InQueueOrder(events.SelectMany(e => Listeners(e.Event, e.Subject, cause: null, amount: null))
                 .Where(l => l.Zone != InPlay || l.Order <= start))));
     }
 

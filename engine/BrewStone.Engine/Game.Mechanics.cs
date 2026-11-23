@@ -829,11 +829,16 @@ public sealed partial class Game
     public void ShuffleIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition);
 
     /// <summary>Shuffles a new card into the deck and returns it (to give it bonuses, like Kingsbane).</summary>
-    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition)
+    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition, true);
+
+    // Elekk's additional copies are shuffles for the event log, but cannot trigger more copies.
+    internal Card ShuffleCardIntoDeck(Player player, CardDefinition definition, bool triggerShuffle)
     {
         var card = Register(new Card(NextId(), definition, player) { CreatedBy = CurrentEffectCardId() });
         player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
         Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
+        if (triggerShuffle)
+            Fire(TriggerEvent.CardShuffled, card, EffectSources.TryPeek(out var context) ? context.Controller.Hero : player.Hero);
         return card;
     }
 

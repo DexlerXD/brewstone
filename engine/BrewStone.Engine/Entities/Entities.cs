@@ -63,6 +63,9 @@ public sealed class Card : Entity
     /// <summary>Keywords at commitment to a hand play, including transient hand auras.</summary>
     internal Keyword? KeywordsWhenPlayed { get; set; }
 
+    /// <summary>The card occupied the rightmost hand slot when its hand play was committed.</summary>
+    internal bool WasRightmostWhenPlayed { get; set; }
+
     /// <summary>For a spell: the character it was cast on (Voraxx, The Last Kaleidosaur, Spellbender).</summary>
     public Character? CastOn { get; internal set; }
 

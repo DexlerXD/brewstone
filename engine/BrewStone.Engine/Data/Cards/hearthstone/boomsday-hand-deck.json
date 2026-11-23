@@ -1,0 +1,13 @@
+{
+  "behaviourOnly": true,
+  "set": "BOOMSDAY",
+  "cards": [
+    {"id": "BOT_103", "name": "Stargazer Luna", "type": "minion", "triggers": [{"on": "afterPlay", "scope": "friendly", "if": "eventWasRightmost", "effects": [{"do": "draw"}]}]},
+    {"id": "BOT_559", "name": "Augmented Elekk", "type": "minion", "triggers": [{"on": "cardShuffled", "scope": "any", "by": "friendly", "effects": [{"do": "script", "name": "augmentedElekk"}]}]},
+    {"id": "BOT_087", "name": "Academic Espionage", "type": "spell", "effects": [{"do": "script", "name": "academicEspionage"}]},
+    {"id": "BOT_913", "name": "Demonic Project", "type": "spell", "effects": [{"do": "script", "name": "demonicProject"}]},
+    {"id": "BOT_573", "name": "Subject 9", "type": "minion", "battlecry": [{"do": "script", "name": "subjectNine"}]},
+    {"id": "BOT_435", "name": "Cloning Device", "type": "spell", "effects": [{"do": "script", "name": "cloningDevice"}]},
+    {"id": "BOT_555", "name": "Harbinger Celestia", "type": "minion", "triggers": [{"on": "minionPlayed", "scope": "enemyMinion", "effects": [{"do": "becomeCopy", "of": "eventSubject"}]}]}
+  ]
+}

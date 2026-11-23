@@ -62,7 +62,7 @@ internal sealed class CardLoader
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
           "combo", "hasSecret", "overloaded", "enemyFrozen", "defenderDied", "attackedMinion", "attackedHero",
-          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass" };
+          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass", "eventWasRightmost" };
 
     private readonly List<string> _errors;
     private readonly Version? _patch;
@@ -1144,6 +1144,7 @@ internal sealed class CardLoader
                 "hasSpellDamage" => new HasSpellDamageCondition(),
                 "eventStartedInDeck" => new EventStartedInDeckCondition(),
                 "eventOtherClass" => new EventOtherClassCondition(),
+                "eventWasRightmost" => new EventWasRightmostCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
                                             + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, "
                                             + "heroHealth, discardedThisGame, target, cthun, died, castOn, not"),

@@ -13,6 +13,12 @@ public abstract class Condition
     internal virtual bool UsesTarget => false;
 }
 
+/// <summary>"eventWasRightmost": the played card was rightmost before leaving the hand.</summary>
+public sealed class EventWasRightmostCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.EventSubject is Card { WasRightmostWhenPlayed: true };
+}
+
 /// <summary>"targetDied": the chosen target is dead (Mortal Coil).</summary>
 public sealed class TargetDiedCondition : Condition
 {

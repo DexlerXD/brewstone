@@ -45,9 +45,9 @@ public sealed partial class Game
     }
 
     /// <summary>Shuffles a copy into a deck; only deck-to-deck copies keep enchantments from patch 12.0.</summary>
-    internal Card ShuffleCardCopyIntoDeck(Player player, Card original)
+    internal Card ShuffleCardCopyIntoDeck(Player player, Card original, bool triggerShuffle = true)
     {
-        var copy = ShuffleCardIntoDeck(player, original.Definition);
+        var copy = ShuffleCardIntoDeck(player, original.Definition, triggerShuffle);
         if (Rules.CopiesRetainEnchantmentsByZone && original.Owner.Deck.Contains(original))
             CopyCardProperties(original, copy);
         copy.ShiftsInto = null;

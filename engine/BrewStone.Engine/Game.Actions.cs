@@ -77,7 +77,9 @@ public sealed partial class Game
         // Everything is valid: commit. The card leaves the hand and is paid for; its target is
         // remembered and not checked again (Advanced rulebook, Player Action Sequences).
         StartSequence();
+        var sequenceStart = _sequenceStart;
         card.KeywordsWhenPlayed = GetCardKeywords(card);
+        card.WasRightmostWhenPlayed = player.Hand[^1] == card;
         var cost = GetCost(card);
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
@@ -159,7 +161,7 @@ public sealed partial class Game
                 // The attachment was played, but never summoned as a separate minion.
                 if (magnetizeTarget != null)
                 {
-                    Step(() => FireAfter(TriggerEvent.MinionPlayed, magneticPlayed!));
+                    Step(() => FireAfterTogether((TriggerEvent.MinionPlayed, magneticPlayed!), (TriggerEvent.AfterPlay, card)));
                     break;
                 }
 
@@ -179,11 +181,13 @@ public sealed partial class Game
                 bool StillHere() => LastSummonedFrom(placed!) == summoned && IsInPlay(summoned) && summoned.Controller == player;
                 if (StillHere())
                 {
-                    Step(() => FireAfter(TriggerEvent.MinionPlayed, summoned));
+                    Step(() => FireAfterTogether((TriggerEvent.MinionPlayed, summoned), (TriggerEvent.AfterPlay, card)));
                     // Potion of Polymorph turned it into a Sheep: you didn't summon the Sheep.
                     if (StillHere())
                         Step(() => FireAfter(TriggerEvent.MinionSummoned, summoned));
                 }
+                else
+                    Step(() => FireAfter(TriggerEvent.AfterPlay, card));
 
                 break;
             }
@@ -258,13 +262,21 @@ public sealed partial class Game
 
                 // After Spell phase: after the spell's deaths and Deathrattles. Until patch 11.2 it
                 // runs for a countered spell too (V1).
-                if (!card.IsCountered || Rules.AfterSpellTriggersOnCounteredSpell)
-                    Step(() => FireAfter(TriggerEvent.AfterSpellCast, card));
+                Step(() =>
+                {
+                    if (!card.IsCountered || Rules.AfterSpellTriggersOnCounteredSpell)
+                        FireAfterTogether((TriggerEvent.AfterSpellCast, card), (TriggerEvent.AfterPlay, card));
+                    else
+                        FireAfter(TriggerEvent.AfterPlay, card);
+                });
                 break;
             }
             default:
                 throw new InvalidOperationException($"Can't play a card of type {definition.Type}.");
         }
+
+        if (definition.Type is CardType.Weapon or CardType.Hero)
+            Step(() => FireAfter(TriggerEvent.AfterPlay, card));
 
         // Added after the card resolves, so "Combo" means "you played another card before this one".
         player.CardsPlayedThisTurn.Add(definition);
@@ -276,7 +288,7 @@ public sealed partial class Game
         // fresh printed cards, not copies of hand buffs or one-card cost changes.
         // In the modelled 2018 rules their cost may reach zero (no 16.0 floor).
         if (Phase == GamePhase.Playing)
-            Step(() => FireAfter(TriggerEvent.AfterCardPlayed, card));
+            Step(() => FireAfter(TriggerEvent.AfterCardPlayed, card, sequenceStart));
 
         var innateEcho = (definition.Keywords | card.ExtraKeywords).HasFlag(Keyword.Echo);
         // Before patch 12.2, Glinda did not correctly echo Choose One minions that transformed.
