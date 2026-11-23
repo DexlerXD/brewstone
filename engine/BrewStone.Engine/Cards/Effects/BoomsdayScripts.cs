@@ -2,87 +2,109 @@ using BrewStone.Engine.Entities;
 
 namespace BrewStone.Engine.Cards.Effects;
 
-/// <summary>
-/// Special card scripts for Boomsday Project cards.
-/// </summary>
 internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Boomsday => new (string, Action<EffectContext>)[]
     {
-        ("has10Mana", Has10ManaCondition),
-        ("mechaThunWin", MechaThunWin),
-        ("seaforiumBomber", SeaforiumBomber),
-        ("myrasUnstableElement", MyrasUnstableElement),
-        ("pogoHopperBuff", PogoHopperBuff),
-        ("zerekResurrect", ZerekResurrect),
+        ("mechaThunWin", MechaThunWin), ("myrasUnstableElement", MyrasUnstableElement),
+        ("pogoHopperBuff", PogoHopperBuff), ("brainstormer", Brainstormer),
+        ("electrowright", Electrowright), ("juicyPsychmelon", JuicyPsychmelon),
+        ("meteorologist", Meteorologist), ("astromancer", Astromancer),
+        ("eureka", Eureka), ("stormBringer", StormBringer), ("soulInfusion", SoulInfusion),
+        ("crystology", Crystology), ("pilotedReaper", PilotedReaper),
     };
-
-    private static void Has10ManaCondition(EffectContext ctx)
-    {
-        // This is used as a condition check, implementation in condition system
-    }
 
     private static void MechaThunWin(EffectContext ctx)
     {
         var player = ctx.Controller;
         if (player.Deck.Count == 0 && player.Hand.Count == 0 && player.Board.Count == 0)
-        {
-            var enemy = player.Opponent.Hero;
-            ctx.Game.Destroy(enemy);
-        }
-    }
-
-    private static void SeaforiumBomber(EffectContext ctx)
-    {
-        var opponent = ctx.Controller.Opponent;
-        if (ctx.Game.Cards.TryGet("BOT_511t", out var bomb))
-        {
-            var bombCard = ctx.Game.AddToHand(opponent, bomb);
-            if (bombCard != null)
-            {
-                opponent.Hand.Remove(bombCard);
-                var position = ctx.Game.Rng.Next(opponent.Deck.Count + 1);
-                opponent.Deck.Insert(position, bombCard);
-            }
-        }
+            ctx.Game.Destroy(player.Opponent.Hero);
     }
 
     private static void MyrasUnstableElement(EffectContext ctx)
     {
-        var player = ctx.Controller;
-        while (player.Deck.Count > 0 && !player.IsHandFull)
-        {
-            ctx.Game.DrawCard(player);
-        }
+        // A full hand burns the remaining cards; an already empty deck causes no draw/fatigue.
+        while (ctx.Controller.Deck.Count > 0 && ctx.Game.Phase == GamePhase.Playing)
+            ctx.Game.DrawCard(ctx.Controller);
     }
 
     private static void PogoHopperBuff(EffectContext ctx)
     {
-        if (ctx.Source is not Minion minion)
-            return;
+        if (ctx.Source is not Minion minion) return;
+        // The current play is recorded after its Battlecry; summoned copies do not count.
+        var previous = ctx.Controller.CardsPlayedThisGame.Count(c => c.Id == minion.Definition.Id);
+        ctx.Game.Buff(minion, previous * 2, previous * 2);
+    }
 
-        var player = ctx.Controller;
-        var count = player.Board.Count(m => m != minion && m.Definition.Id == minion.Definition.Id)
-            + player.Hand.Count(c => c.Definition.Id == minion.Definition.Id)
-            + player.Deck.Count(c => c.Definition.Id == minion.Definition.Id);
-        if (count > 0)
+    private static void Brainstormer(EffectContext ctx)
+    {
+        if (ctx.Source is Minion minion)
+            ctx.Game.Buff(minion, 0, ctx.Controller.Hand.Count(c => c.Definition.Type == CardType.Spell));
+    }
+
+    private static void Electrowright(EffectContext ctx)
+    {
+        if (ctx.Source is Minion minion && ctx.Controller.Hand.Any(c =>
+                c.Definition.Type == CardType.Spell && ctx.Game.GetCost(c) >= 5))
+            ctx.Game.Buff(minion, 1, 1);
+    }
+
+    private static void JuicyPsychmelon(EffectContext ctx)
+    {
+        foreach (var cost in new[] { 7, 8, 9, 10 })
         {
-            var buffAmount = count * 2;
-            ctx.Game.Buff(minion, buffAmount, buffAmount);
+            var pool = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion
+                && Math.Max(0, c.Cost + c.CostChange) == cost).ToList();
+            if (pool.Count > 0) ctx.Game.DrawSpecific(ctx.Controller, ctx.Game.Rng.Pick(pool));
         }
     }
 
-    private static void ZerekResurrect(EffectContext ctx)
-    {
-        if (ctx.Source is not Minion minion)
-            return;
+    private static void Meteorologist(EffectContext ctx) =>
+        new SplitDamageEffect { Amount = ctx.Controller.Hand.Count }.Execute(ctx);
 
-        var player = ctx.Controller;
-        // Check if any spells were cast this turn by looking at played cards
-        if (player.CardsPlayedThisTurn.Any(c => c.Type == CardType.Spell))
+    private static void Astromancer(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = ctx.Controller.Hand.Count });
+        if (pool.Count > 0) ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void Eureka(EffectContext ctx)
+    {
+        var pool = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        if (pool.Count > 0) ctx.Game.SummonCardCopy(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void StormBringer(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Rarity = Rarity.Legendary });
+        if (pool.Count == 0) return;
+        foreach (var minion in ctx.Controller.Board.Where(m => !m.IsDormant).ToList())
+            ctx.Game.Transform(minion, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void SoulInfusion(EffectContext ctx)
+    {
+        if (ctx.Controller.Hand.FirstOrDefault(c => c.Definition.Type == CardType.Minion) is { } minion)
+            ctx.Game.BuffInHand(minion, 2, 2);
+    }
+
+    private static void Crystology(EffectContext ctx)
+    {
+        for (var i = 0; i < 2; i++)
         {
-            ctx.Game.Summon(player, minion.Definition);
+            var pool = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion
+                && c.Definition.Attack + c.BuffAttack == 1).ToList();
+            if (pool.Count > 0) ctx.Game.DrawSpecific(ctx.Controller, ctx.Game.Rng.Pick(pool));
         }
+    }
+
+    private static void PilotedReaper(EffectContext ctx)
+    {
+        if (ctx.Controller.IsBoardFull) return;
+        var pool = ctx.Controller.Hand.Where(c => c.Definition.Type == CardType.Minion && ctx.Game.GetCost(c) <= 2).ToList();
+        if (pool.Count == 0) return;
+        var card = ctx.Game.Rng.Pick(pool);
+        ctx.Controller.Hand.Remove(card);
+        ctx.Game.SummonCard(card, ctx.Position);
     }
 }
-
