@@ -45,6 +45,9 @@ internal static class Selectors
         return selector switch
         {
             Selector.Target => ctx.Target is { } target ? new[] { target } : Array.Empty<Character>(),
+            Selector.TargetAndFriendlyHero => ctx.Target is { } chosen
+                ? new[] { chosen, me.Hero }.Distinct().ToList()
+                : Array.Empty<Character>(),
             Selector.Self => new[] { self ?? me.Hero },
             Selector.EventSubject => ctx.EventSubject is Character subject
                 ? new[] { subject }

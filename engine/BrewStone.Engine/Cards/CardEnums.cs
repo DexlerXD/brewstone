@@ -159,6 +159,9 @@ public enum Selector
 
     /// <summary>The minion summoned most recently (Noble Sacrifice's defender).</summary>
     LastSummoned,
+
+    /// <summary>The chosen target and the caster's hero, affected in one step (Spirit Bomb).</summary>
+    TargetAndFriendlyHero,
 }
 
 /// <summary>Which player an effect like "draw a card" applies to.</summary>

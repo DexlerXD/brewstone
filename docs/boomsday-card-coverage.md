@@ -1,0 +1,125 @@
+# Бумный день: покрытие карт
+
+Состояние на 2026-11-23: **61/135 коллекционных карт BOOMSDAY** в каждом из
+двух срезов, **969/1044 Standard**. Предыдущий этап покрывал 14/135 и 922/1044;
+этот этап добавил **47 карт** и определения восьми необходимых токенов.
+Оба формата остаются `isInDevelopment: true`.
+
+## Источники и исторические границы
+
+Определения поведения находятся в `Data/Cards/hearthstone/boomsday.json`.
+Характеристики, ключевые слова, локализованные тексты и классы карт приходят из
+HearthstoneJSON выбранного билда. Источники и SHA-256 зафиксированы в
+[манифесте](year-of-raven-hsjson.json); четыре исходника `25770`/`27358`,
+`enUS`/`ruRU` повторно сверены с манифестом.
+
+Офлайн-фикстуры `BoomsdayBatch25770.json` и `BoomsdayBatch27358.json` содержат
+по 63 записи с необходимыми полями из соответствующих английских архивов.
+Каждое сохранённое поле сверено с исходником. Полные дампы в Git не добавляются.
+
+Существенные исторические детали:
+
+- Giggling Inventor стоит 5 в релизном билде и 7 в октябрьском; стоимость берётся
+  из данных, отдельная версия эффекта не нужна.
+- Extra Arms и More Arms! в обоих срезах стоят 3. Первый эффект добавляет только
+  More Arms!, а второй больше не создаёт карт.
+- Microbot — `BOT_312t`, Jo-E Bot — `BOT_445t`, Robosaur — `BOT_537t`,
+  Guard Bot — `BOT_218t`, Annoy-o-Tron — `BOT_270t`, Mechanical Dragon — `BOT_066t`,
+  Spark — `BOT_102t`. `GVG_111t` — V-07-TR-0N, он не используется как микробот.
+- Spirit Bomb наносит урон выбранному существу и своему герою одним шагом,
+  до разрешения реакций на урон. Для этого добавлен общий селектор
+  `targetAndFriendlyHero`; старые селекторы и их числовые значения сохраняются.
+- Омега-карты проверяют общее число кристаллов, включая потраченные.
+- Файлы `Data/CardDrafts/` остаются неактивными черновиками. В них есть неверные
+  ID и описания; они не являются источником реализованного поведения.
+
+## Добавленные карты
+
+| ID | Карта | Класс |
+| --- | --- | --- |
+| `BOT_054` | Biology Project | DRUID |
+| `BOT_420` | Landscaping | DRUID |
+| `BOT_033` | Bomb Toss | HUNTER |
+| `BOT_034` | Boommaster Flark | HUNTER |
+| `BOT_038` | Fireworks Tech | HUNTER |
+| `BOT_251` | Spider Bomb | HUNTER |
+| `BOT_402` | Secret Plan | HUNTER |
+| `BOT_101` | Astral Rift | MAGE |
+| `BOT_600` | Research Project | MAGE |
+| `BOT_031` | Goblin Bomb | NEUTRAL |
+| `BOT_066` | Mechanical Whelp | NEUTRAL |
+| `BOT_079` | Faithful Lumi | NEUTRAL |
+| `BOT_083` | Toxicologist | NEUTRAL |
+| `BOT_102` | Spark Drill | NEUTRAL |
+| `BOT_270` | Giggling Inventor | NEUTRAL |
+| `BOT_296` | Omega Defender | NEUTRAL |
+| `BOT_308` | Spring Rocket | NEUTRAL |
+| `BOT_312` | Replicating Menace | NEUTRAL |
+| `BOT_401` | Weaponized Piñata | NEUTRAL |
+| `BOT_431` | Whirliglider | NEUTRAL |
+| `BOT_445` | Mecharoo | NEUTRAL |
+| `BOT_447` | Crystallizer | NEUTRAL |
+| `BOT_448` | Damaged Stegotron | NEUTRAL |
+| `BOT_532` | Explodinator | NEUTRAL |
+| `BOT_535` | Microtech Controller | NEUTRAL |
+| `BOT_538` | Spark Engine | NEUTRAL |
+| `BOT_539` | Arcane Dynamo | NEUTRAL |
+| `BOT_540` | E.M.P. Operative | NEUTRAL |
+| `BOT_234` | Shrink Ray | PALADIN |
+| `BOT_537` | Mechano-Egg | PALADIN |
+| `BOT_910` | Glowstone Technician | PALADIN |
+| `BOT_216` | Omega Medic | PRIEST |
+| `BOT_219` | Extra Arms | PRIEST |
+| `BOT_509` | Dead Ringer | PRIEST |
+| `BOT_288` | Lab Recruiter | ROGUE |
+| `BOT_508` | Necrium Vial | ROGUE |
+| `BOT_246` | Beakered Lightning | SHAMAN |
+| `BOT_291` | Storm Chaser | SHAMAN |
+| `BOT_451` | Voltaic Burst | SHAMAN |
+| `BOT_533` | Menacing Nimbus | SHAMAN |
+| `BOT_222` | Spirit Bomb | WARLOCK |
+| `BOT_224` | Doubling Imp | WARLOCK |
+| `BOT_443` | Void Analyst | WARLOCK |
+| `BOT_536` | Omega Agent | WARLOCK |
+| `BOT_059` | Eternium Rover | WARRIOR |
+| `BOT_067` | Rocket Boots | WARRIOR |
+| `BOT_218` | Security Rover | WARRIOR |
+
+## Подтверждённая проверка
+
+- **856 тестов движка**, **26 сетевых тестов**, без ошибок. Новые 97 случаев
+  проверяют импорт двух срезов, зависимости токенов, ограничения целей,
+  магнитные хрипы, заполнение стола, урон и его реакции, усиленные копии,
+  фильтрованный добор, генерацию, обе стороны проектов и омега-условия.
+- `dotnet build BrewStone.sln` успешен, включая Godot C#-клиент. Остались три
+  прежних предупреждения xUnit1031 в сетевых тестах; новых предупреждений нет.
+- По **36 партий BotFuzz** на срез, seed 0–35, фокус — `boomsday-card-focus.txt`.
+  Все **72/72** завершились без зависаний, падений и ошибок движка. Все 47 карт
+  фокуса были разыграны хотя бы раз в каждом срезе. Это не доказывает полноту
+  всех их взаимодействий.
+- Отчёты по полным ruRU-импортам дают **61/135 BOOMSDAY**, **969/1044 Standard**
+  в обоих срезах. Карты Бумного дня не допускаются в прежние Standard-форматы;
+  полный регрессионный прогон прежних правил также успешен.
+
+```bash
+dotnet test engine/BrewStone.Engine.Tests
+dotnet test server/BrewStone.Net.Tests
+dotnet build BrewStone.sln
+dotnet run --project engine/BrewStone.Cli -- report --format standard-boomsday-release --data cards-cache/hsjson-25770-ruRU.json --list
+dotnet run --project engine/BrewStone.Cli -- report --format standard-boomsday-final --data cards-cache/hsjson-27358-ruRU.json --list
+dotnet run --project tools/BotFuzz -- cards-cache/hsjson-25770-ruRU.json 36 --format standard-boomsday-release --focus docs/boomsday-card-focus.txt
+dotnet run --project tools/BotFuzz -- cards-cache/hsjson-27358-ruRU.json 36 --format standard-boomsday-final --focus docs/boomsday-card-focus.txt
+```
+
+## Оставшаяся работа
+
+Нужно реализовать ещё **74 карты**. Среди следующих сложных групп — сохраняемые
+магнитные улучшения для Kangor's Endless Army, передаваемые триггеры Missile
+Launcher, превращения Floop, копии и заклинания с отложенными эффектами,
+отслеживание крайней правой карты для Luna и реакции на замешивание для Elekk.
+
+Случайные эффекты и Discover используют существующий пул реализованных карт,
+поэтому полнота исторических случайных пулов зависит от оставшегося кардпула.
+[Ограничения правил и предыдущая проверка](boomsday-mechanics.md) сохраняются.
+Полные локальные и сетевые партии в Godot этим этапом не проверены; клиентская
+приёмка и объявление формата готовым остаются отдельной работой.

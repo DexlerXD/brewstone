@@ -1,5 +1,9 @@
 # Бумный день: проверки правил 12.x
 
+Текущее покрытие карточного этапа на 2026-11-23 — **61/135**;
+см. [boomsday-card-coverage.md](boomsday-card-coverage.md).
+Ниже сохранены результаты предыдущего этапа проверки правил.
+
 Проверяются два независимых среза: `standard-boomsday-release`
 (`12.0.0.25770`) и `standard-boomsday-final` (`12.2.0.27358`). Оба остаются
 `isInDevelopment: true`. Граница `RuleSet.ModelledBefore` остаётся `13.0`.

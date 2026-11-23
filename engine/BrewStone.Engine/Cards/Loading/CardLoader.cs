@@ -525,7 +525,8 @@ internal sealed class CardLoader
     }
 
     private static readonly Selector[] TargetSelectors =
-        { Selector.Target, Selector.TargetAndAdjacent, Selector.AdjacentToTarget, Selector.OtherEnemyCharacters };
+        { Selector.Target, Selector.TargetAndAdjacent, Selector.AdjacentToTarget, Selector.OtherEnemyCharacters,
+            Selector.TargetAndFriendlyHero };
 
     private static bool UsesTarget(EffectSpec effect) =>
         effect.UsedSelectors.Any(TargetSelectors.Contains) || effect.If?.UsesTarget == true;

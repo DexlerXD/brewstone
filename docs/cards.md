@@ -256,6 +256,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 `allMinions`, `allOtherMinions`,
 `enemyCharacters`, `enemyMinions`, `friendlyCharacters`, `friendlyMinions`,
 `otherFriendlyMinions`, `adjacent`, `adjacentToTarget`, `targetAndAdjacent` (Cone of Cold),
+`targetAndFriendlyHero` (цель и ваш герой в одном шаге, Spirit Bomb),
 `adjacentToAttacker`, `adjacentToDefender`, `randomEnemyMinion`, `randomEnemyCharacter`,
 `randomFriendlyMinion`, `randomOtherFriendlyMinion`, `otherEnemyCharacters` (враги, кроме
 выбранной цели — Swipe), `attacker` и `defender` (во время объявления атаки),
