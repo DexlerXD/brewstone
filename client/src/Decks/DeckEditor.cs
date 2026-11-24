@@ -517,7 +517,8 @@ public partial class DeckEditor : Control
         DeckStore.Save(_saved);
         _dirty = false;
         RefreshDeckList();
-        _status.Text = _deck.Count == 30 ? $"Колода «{name}» сохранена." : $"Колода «{name}» сохранена (пока {_deck.Count} из 30 карт).";
+        var complete = _deck.Count == DeckRules.DeckSize || _deck.Count == 1 && _deck[0].StartingDeckPool is not null;
+        _status.Text = complete ? $"Колода «{name}» сохранена." : $"Колода «{name}» сохранена (пока {_deck.Count} из 30 карт).";
     }
 
     private void DeleteSelected()
@@ -640,6 +641,8 @@ public partial class DeckEditor : Control
 
     private void AddCard(CardDefinition card)
     {
+        if (card.StartingDeckPool is not null || _deck.Any(c => c.StartingDeckPool is not null))
+            _deck.Clear();
         if (_deck.Count >= DeckRules.DeckSize)
         {
             _status.Text = "В колоде уже 30 карт.";
@@ -695,8 +698,9 @@ public partial class DeckEditor : Control
         }
 
         var total = _deck.Count;
-        _count.Text = $"{total} / {DeckRules.DeckSize}";
-        _count.AddThemeColorOverride("font_color", total == DeckRules.DeckSize ? Palette.Buffed : Palette.Text);
+        var required = total == 1 && _deck[0].StartingDeckPool is not null ? 1 : DeckRules.DeckSize;
+        _count.Text = $"{total} / {required}";
+        _count.AddThemeColorOverride("font_color", total == required ? Palette.Buffed : Palette.Text);
 
         var problems = DeckRules.Validate(_hero, _deck, Format)
             .Where(p => !p.StartsWith("A deck needs", StringComparison.Ordinal))

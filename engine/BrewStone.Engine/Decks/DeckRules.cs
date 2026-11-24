@@ -15,8 +15,10 @@ public static class DeckRules
 
         if (hero.Type != CardType.Hero)
             problems.Add($"{hero.Name} is not a hero.");
-        if (deck.Count != DeckSize)
+        if (deck.Count != DeckSize && !(deck.Count == 1 && deck[0].StartingDeckPool is not null))
             problems.Add($"A deck needs {DeckSize} cards, this one has {deck.Count}.");
+        if (deck.Count != 1 && deck.FirstOrDefault(c => c.StartingDeckPool is not null) is { } generator)
+            problems.Add($"A deck containing {generator.Name} must contain only that card.");
 
         foreach (var group in deck.GroupBy(c => c.Id))
         {

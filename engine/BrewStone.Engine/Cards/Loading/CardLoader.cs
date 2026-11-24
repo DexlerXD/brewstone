@@ -35,7 +35,8 @@ internal sealed class CardLoader
         { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
-          "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable" };
+          "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
+          "attacksOnlyAfterSpell", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -416,6 +417,12 @@ internal sealed class CardLoader
             StartsDormant = f.Bool("startsDormant"),
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
+            AttacksOnlyAfterSpell = f.Bool("attacksOnlyAfterSpell"),
+            IsTreant = f.Bool("isTreant"),
+            CopiesLastMinionPlayed = f.Bool("copiesLastMinionPlayed"),
+            DiscountsDeathrattlesWithDoom = f.Bool("discountsDeathrattlesWithDoom"),
+            RotatingHeroPowers = f.StringList("rotatingHeroPowers"),
+            StartingDeckPool = f.String("startingDeckPool"),
             AttackEqualsHealth = f.Bool("attackEqualsHealth"),
             ElusiveToEnemies = f.Bool("elusiveToEnemies"),
             UnlimitedAttacks = f.Bool("unlimitedAttacks"),
@@ -1101,6 +1108,7 @@ internal sealed class CardLoader
             MaxHealth = Optional("maxHealth"),
             Id = f.String("id"),
             Keywords = f.Keywords("keywords"),
+            NotKeywords = f.Keywords("notKeywords"),
             Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
             Frozen = f.Has("frozen") ? f.Bool("frozen") : null,
             HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
@@ -1108,6 +1116,7 @@ internal sealed class CardLoader
             Set = f.String("set"),
             NotId = f.String("notId"),
             HasBattlecry = f.Has("hasBattlecry") ? f.Bool("hasBattlecry") : null,
+            IsTreant = f.Has("isTreant") ? f.Bool("isTreant") : null,
         };
     }
 

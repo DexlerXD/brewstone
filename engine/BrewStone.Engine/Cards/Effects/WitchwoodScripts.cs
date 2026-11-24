@@ -76,7 +76,7 @@ internal static partial class BuiltInScripts
         if (weapons.Count == 0) return;
         var revealed = ctx.Game.Rng.Pick(weapons);
         ctx.Game.RevealCard(revealed);
-        var damage = revealed.Definition.Attack + revealed.BuffAttack + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        var damage = revealed.Definition.Attack + revealed.BuffAttack + (ctx.IsSpell ? ctx.SpellDamage : 0);
         foreach (var minion in ctx.Game.AllMinions.ToList()) ctx.Game.DealDamage(ctx.Source, minion, damage);
     }
 

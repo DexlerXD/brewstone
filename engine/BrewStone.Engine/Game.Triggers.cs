@@ -63,6 +63,7 @@ public sealed partial class Game
 
         /// <summary>The trigger, whose conditions are checked right before it resolves.</summary>
         public TriggerSpec? Trigger { get; init; }
+        public bool RequiresSourceInPlay { get; init; }
     }
 
     /// <summary>A trigger that answers an event, with what decides its place in the queue.</summary>
@@ -102,7 +103,12 @@ public sealed partial class Game
     /// </summary>
     private long _sequenceStart = long.MaxValue;
 
-    private void StartSequence() => _sequenceStart = _nextOrder;
+    private HashSet<Card> _handAtSequenceStart = new();
+    private void StartSequence()
+    {
+        _sequenceStart = _nextOrder;
+        _handAtSequenceStart = Players.SelectMany(p => p.Hand).ToHashSet();
+    }
 
     /// <summary>
     /// One event that several kinds of triggers answer in a single queue: playing a spell is both
@@ -127,10 +133,12 @@ public sealed partial class Game
 
     private void QueueAfter(long start, IReadOnlyList<(TriggerEvent Event, Entity Subject)> events)
     {
+        var hand = _handAtSequenceStart;
         // AfterCardPlayed runs after Settle has reset the active sequence; retain its original cutoff.
         _frames.Peek().Events.Add(new FiredEvent(string.Join("+", events.Select(e => e.Event)), events[0].Subject.Order,
             () => InQueueOrder(events.SelectMany(e => Listeners(e.Event, e.Subject, cause: null, amount: null))
-                .Where(l => l.Zone != InPlay || l.Order <= start))));
+                .Where(l => (l.Zone != InPlay || l.Order <= start)
+                    && (l.Zone != InHand || l.Effect.Source is Card card && hand.Contains(card))))));
     }
 
     /// <summary>
@@ -271,6 +279,17 @@ public sealed partial class Game
             var hand = player.Hand.ToList();
             for (var i = 0; i < hand.Count; i++)
             {
+                if (hand[i].CopiesLastMinionPlayed || hand[i].Definition.CopiesLastMinionPlayed)
+                {
+                    var copying = new TriggerSpec
+                    {
+                        Event = TriggerEvent.AfterPlay, Scope = TriggerScope.Friendly,
+                        Where = new Filter { Type = CardType.Minion },
+                        Effects = new[] { ScriptEffect.Runtime("copyLastMinionPlayed") },
+                    };
+                    if (Listens(copying, hand[i], player))
+                        Add("handTrigger", hand[i], player, copying, InHand, i);
+                }
                 foreach (var trigger in hand[i].Definition.HandTriggers)
                 {
                     if (Listens(trigger, hand[i], player))
@@ -321,11 +340,12 @@ public sealed partial class Game
 
     /// <summary>Adds an effect that runs by itself when the current step ends (a Deathrattle triggered on purpose, a discard effect).</summary>
     private void Enqueue(string kind, Entity source, Player controller, IReadOnlyList<EffectSpec> effects,
-        Entity? subject, int? position, int? amount = null)
+        Entity? subject, int? position, int? amount = null, bool requiresSourceInPlay = false)
     {
         if (effects.Count == 0)
             return;
-        var pending = new PendingEffect(kind, source, controller, effects, subject, position) { Amount = amount };
+        var pending = new PendingEffect(kind, source, controller, effects, subject, position)
+            { Amount = amount, RequiresSourceInPlay = requiresSourceInPlay };
         _frames.Peek().Events.Add(new FiredEvent(kind, subject?.Order ?? 0, () => new[] { pending }));
     }
 
@@ -405,7 +425,7 @@ public sealed partial class Game
         // A minion or weapon that left play in the middle of the phase (returned to hand,
         // transformed) takes its queued triggers with it. Deathrattles still resolve
         // (Advanced rulebook, "Mid-Phase removal and triggers").
-        if (pending.Kind == "trigger" && pending.Source switch
+        if ((pending.Kind == "trigger" || pending.RequiresSourceInPlay) && pending.Source switch
             {
                 Minion minion => !IsInPlay(minion),
                 Weapon weapon => weapon.Owner.Weapon != weapon,
@@ -609,6 +629,7 @@ public sealed partial class Game
                     _frames.Peek().Events.Add(new FiredEvent("death", weapon.Order, () =>
                     {
                         var listeners = Listeners(TriggerEvent.WeaponDestroyed, weapon, cause: null, amount: null);
+                        for (var repeat = 0; repeat < (HasFlag(weapon.Owner, PlayerFlag.DoubleDeathrattles) ? 2 : 1); repeat++)
                         if (weapon.Definition.Deathrattle.Count > 0)
                             listeners.Add(new Listener(
                                 new PendingEffect("deathrattle", weapon, weapon.Owner, weapon.Definition.Deathrattle, weapon, null),
@@ -624,6 +645,7 @@ public sealed partial class Game
                     var listeners = Listeners(TriggerEvent.MinionDied, minion, cause: null, amount: null);
                     foreach (var (effects, order) in minion.DeathrattlesInOrder())
                     {
+                        for (var repeat = 0; repeat < (HasFlag(minion.Controller, PlayerFlag.DoubleDeathrattles) ? 2 : 1); repeat++)
                         if (effects.Count > 0)
                             listeners.Add(new Listener(
                                 new PendingEffect("deathrattle", minion, minion.Controller, effects, minion, position),

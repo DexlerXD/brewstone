@@ -21,6 +21,7 @@
   <ItemGroup>
     <!-- The made-up test cards of the engine tests -->
     <Compile Include="..\..\engine\BrewStone.Engine.Tests\TestCards.cs" Link="TestCards.cs" />
+    <EmbeddedResource Include="..\..\engine\BrewStone.Engine.Tests\BoomsdayBatch*.json" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -346,10 +346,19 @@ public sealed class CardDatabase
             .Concat(card.StartOfGame);
 
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;
+        if (card.StartingDeckPool is { } poolId && !allowMissingCards)
+        {
+            var pool = Decks.StartingDeckPool.Get(poolId);
+            if (DataBuild is not { } build || !pool.Builds.Contains(build))
+                yield return "starting deck recipes are not available for this build";
+            foreach (var id in pool.Decks.SelectMany(d => d.Cards.Append(d.Hero)).Distinct())
+                if (!TryGet(id, out var dependency) || dependency.IsAwaitingData)
+                    yield return $"starting deck recipe needs card data for '{id}'";
+        }
         foreach (var error in effects.SelectMany(e => e.Link(this, allowMissingCards)))
             yield return error;
 
-        var referenced = card.IdentifyInHand.Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
+        var referenced = card.IdentifyInHand.Concat(card.RotatingHeroPowers).Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
         foreach (var id in referenced)
         {
             if (!TryGet(id, out _) && !allowMissingCards)

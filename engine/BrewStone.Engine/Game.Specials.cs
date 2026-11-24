@@ -165,7 +165,8 @@ public sealed partial class Game
     /// Casts a spell from an effect. With <paramref name="forcedTarget"/> it goes there if it can
     /// target it (The Voraxx, Lynessa Sunsorrow); otherwise the target is random.
     /// </summary>
-    public void CastSpell(Player player, CardDefinition spell, Card? card, Character? forcedTarget)
+    public void CastSpell(Player player, CardDefinition spell, Card? card, Character? forcedTarget,
+        bool retainTarget = false, bool randomChoices = true)
     {
         if (Phase != GamePhase.Playing || spell.Type != CardType.Spell)
             return;
@@ -202,7 +203,7 @@ public sealed partial class Game
             var targets = GetValidTargets(played, player);
             if (forcedTarget is not null)
             {
-                if (!targets.Contains(forcedTarget))
+                if (!retainTarget && !targets.Contains(forcedTarget))
                     return; // Lynessa: spells that can't target her now do nothing.
                 targets = new[] { forcedTarget };
             }
@@ -216,6 +217,7 @@ public sealed partial class Game
             target = Rng.Pick(targets);
         }
 
+        PrepareSpell(card);
         Raise(new SpellCastByEffect(player.Index, card.Id, spell.Id, target?.Id));
         player.SpellsCastThisGame++;
         player.SpellsCast.Add(spell);
@@ -228,6 +230,7 @@ public sealed partial class Game
         card.CastOn = target;
         if (card.IsCountered)
             return;
+        player.SpellsCastThisTurn++;
 
         // Spellbender and the like at the start of the Spell Text phase.
         CurrentSpellTarget = target;
@@ -237,6 +240,7 @@ public sealed partial class Game
         CurrentSpellTarget = null;
         card.CastOn = target;
 
+        RememberTargetedSpell(player, spell, target);
         if (spell.HasKeyword(Keyword.Secret))
         {
             if (player.Secrets.Count < Player.MaxSecrets && player.Secrets.All(s => s.Definition.Id != spell.Id))
@@ -255,18 +259,20 @@ public sealed partial class Game
         else
         {
             // Its Discovers and other choices are made at random; the player isn't asked.
-            _randomChoices++;
+            if (randomChoices) _randomChoices++;
             try
             {
-                RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
+                if (target is null || IsInPlay(target))
+                    RunEffects(played.OnPlay, new EffectContext(this, player, card, target));
             }
             finally
             {
-                _randomChoices--;
+                if (randomChoices) _randomChoices--;
             }
         }
 
         Fire(TriggerEvent.AfterSpellCast, card);
+        RepeatSpell(card, played, target);
     }
 
     /// <summary>Puts a card that was already taken out of the hand or deck onto the board.</summary>

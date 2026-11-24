@@ -20,7 +20,7 @@ public sealed class DamageEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
-                     + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+                     + (ctx.IsSpell ? ctx.SpellDamage : 0);
         var multiplier = ctx.Game.SpellMultiplier(ctx);
         foreach (var target in Selectors.Resolve(To, ctx).ToList())
         {
@@ -53,7 +53,7 @@ public sealed class SplitDamageEffect : EffectSpec
 
     protected override void Run(EffectContext ctx)
     {
-        var spellDamage = ctx.IsSpell && AmountFrom is null ? ctx.Controller.SpellDamage : 0;
+        var spellDamage = ctx.IsSpell && AmountFrom is null ? ctx.SpellDamage : 0;
         var amount = AmountFrom is { } from ? Amounts.Of(from, ctx) : Amount;
         var missiles = Each is null ? amount + spellDamage : amount;
         var damage = (Each is { } each ? each + spellDamage : 1) * ctx.Game.SpellMultiplier(ctx);

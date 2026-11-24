@@ -60,7 +60,10 @@ public sealed partial class Game
         }
 
         if (target is Hero damagedHero)
+        {
             damagedHero.Controller.HeroDamagedThisTurn = true;
+            damagedHero.Controller.HeroDamageTakenThisTurn += amount;
+        }
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 
@@ -85,6 +88,8 @@ public sealed partial class Game
     /// <summary>Restores health, up to the maximum. Returns the amount actually healed.</summary>
     public int Heal(Entity? source, Character target, int amount)
     {
+        if (ControllerOf(source) is { } owner)
+            amount *= 1 << CountFlag(owner, PlayerFlag.DoubleHealing);
         // Auchenai Soulpriest, Embrace the Shadow: healing hurts instead. That damage isn't Lifesteal
         // damage, so a Lifesteal heal turned into damage hurts the hero once instead of looping
         // (like in Hearthstone since patch 9.0).
@@ -275,6 +280,7 @@ public sealed partial class Game
 
     public void ReplaceHeroPower(Player player, CardDefinition heroPower)
     {
+        if (!player.CyclingHeroPowers.Contains(heroPower.Id)) player.CyclingHeroPowers = Array.Empty<string>();
         player.HeroPower = heroPower;
         player.CurrentHeroPowerCost = null;
         player.HeroPowerOrder = NextOrder();
@@ -282,10 +288,17 @@ public sealed partial class Game
         if (!StartingPowerChangesPending) Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
     }
 
-    public void GiveKeywords(Minion minion, Keyword keywords)
+    public void GiveKeywords(Minion minion, Keyword keywords, int? expiresAtStartOf = null)
     {
         minion.Keywords |= keywords;
-        Enchant(minion.Enchantments, keywords: keywords);
+        if (expiresAtStartOf is { } player)
+            minion.Enchantments.Add(new Enchantment
+            {
+                SourceCardId = CurrentEffectCardId() ?? minion.Definition.Id,
+                Keywords = keywords, ExpiresAtStartOf = player,
+            });
+        else
+            Enchant(minion.Enchantments, keywords: keywords);
         Raise(new KeywordsGained(minion.Id, keywords.ToString()));
     }
 
@@ -330,6 +343,7 @@ public sealed partial class Game
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
         minion.ExtraTriggers.Clear();
+        minion.SpellsCastOnThis.Clear();
         minion.MagneticUpgrades.Clear();
         minion.BonusSpellDamage = 0;
         minion.IsSilenced = true;
@@ -356,15 +370,17 @@ public sealed partial class Game
     /// A full hand burns the card: it isn't drawn and its effect doesn't happen.
     /// Returns the original draw if it reached the hand, even when a replacement was drawn.
     /// </summary>
-    public Card? DrawCard(Player player)
+    public Card? DrawCard(Player player, bool discardAtTurnEnd = false)
     {
-        var (drawn, drawReplacement) = DrawTopCard(player);
+        discardAtTurnEnd |= EffectSources.TryPeek(out var context)
+            && context.Source is Card { Definition.CastWhenDrawn: true, DiscardAtTurnEndOf: not null };
+        var (drawn, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
         while (drawReplacement)
-            (_, drawReplacement) = DrawTopCard(player);
+            (_, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
         return drawn;
     }
 
-    private (Card? Drawn, bool DrawReplacement) DrawTopCard(Player player)
+    private (Card? Drawn, bool DrawReplacement) DrawTopCard(Player player, bool discardAtTurnEnd = false)
     {
         if (player.Deck.Count == 0)
         {
@@ -376,10 +392,10 @@ public sealed partial class Game
 
         var card = player.Deck[0];
         player.Deck.RemoveAt(0);
-        return ResolveDraw(player, card, castWhenDrawn: true);
+        return ResolveDraw(player, card, castWhenDrawn: true, discardAtTurnEnd);
     }
 
-    private (Card? Drawn, bool DrawReplacement) ResolveDraw(Player player, Card card, bool castWhenDrawn)
+    private (Card? Drawn, bool DrawReplacement) ResolveDraw(Player player, Card card, bool castWhenDrawn, bool discardAtTurnEnd = false)
     {
         if (player.IsHandFull)
         {
@@ -387,6 +403,7 @@ public sealed partial class Game
             return (null, false);
         }
 
+        if (discardAtTurnEnd) card.DiscardAtTurnEndOf = player.Index;
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
         card = Identify(card);
@@ -401,7 +418,10 @@ public sealed partial class Game
 
         player.Hand.Remove(card);
         Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
+        PrepareSpell(card);
+        player.SpellsCastThisTurn++;
         Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
+        RepeatSpell(card, card.Definition, null);
         return (card, Rules.CastsWhenDrawnDrawsNext && Phase == GamePhase.Playing);
     }
 
@@ -458,7 +478,7 @@ public sealed partial class Game
     /// False when a minion is played from hand: "after you summon" triggers fire only after its battlecry.
     /// </param>
     private Minion SummonFromCard(Card card, int position, bool fireSummoned = true,
-        IReadOnlyList<MagneticUpgrade>? magneticUpgrades = null)
+        IReadOnlyList<MagneticUpgrade>? magneticUpgrades = null, Action<Minion>? prepare = null)
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
@@ -474,6 +494,7 @@ public sealed partial class Game
             foreach (var upgrade in magneticUpgrades)
                 ApplyMagneticUpgrade(minion, upgrade);
         minion.IsDormant = card.Definition.StartsDormant;
+        prepare?.Invoke(minion);
         if (player.MinionsAreFiveFive)
         {
             // Crystal Core.
@@ -491,6 +512,8 @@ public sealed partial class Game
             minion.BuffHealth = 0;
         }
 
+        if (card.DestroyMinionAtTurnEnd)
+            DoomAtTurnEnd(minion, player);
         player.Board.Insert(position, minion);
         minion.SummonStats = (minion.Attack, minion.Health); // before board auras (V15)
         _summonEvents.Add(minion);
@@ -547,6 +570,7 @@ public sealed partial class Game
         copy.Damage = original.Damage;
         copy.Keywords = original.Keywords;
         copy.IsSilenced = original.IsSilenced;
+        copy.SpellsCastOnThis.AddRange(original.SpellsCastOnThis);
         return copy;
     }
 
@@ -554,8 +578,9 @@ public sealed partial class Game
     public void TriggerDeathrattle(Minion minion)
     {
         var index = minion.Controller.Board.IndexOf(minion);
-        Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
-            position: index >= 0 ? index + 1 : null);
+        for (var i = 0; i < (HasFlag(minion.Controller, PlayerFlag.DoubleDeathrattles) ? 2 : 1); i++)
+            Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
+                position: index >= 0 ? index + 1 : null, requiresSourceInPlay: index >= 0);
     }
 
     /// <summary>The minion that took this one's place if it was transformed, or the minion itself.</summary>
@@ -721,19 +746,51 @@ public sealed partial class Game
     }
 
     /// <summary>A minion attacks outside the normal rules: no attack is used up, no taunt check.</summary>
-    public void ForceAttack(Minion attacker, Character defender)
+    public void ForceAttack(Minion attacker, Character defender, bool deferDeaths = false)
     {
-        if (!attacker.Controller.Board.Contains(attacker) || attacker.IsMortallyWounded)
+        if (!IsInPlay(attacker) || attacker.IsMortallyWounded || !IsInPlay(defender) || defender.IsMortallyWounded)
             return;
-
-        Raise(new AttackDeclared(attacker.Id, defender.Id));
-        var damageToDefender = attacker.Attack;
-        var damageToAttacker = defender is Hero ? 0 : defender.Attack;
-        Step(() =>
+        var previousAttack = CurrentAttack;
+        var previousSequence = _sequenceStart;
+        var previousHand = _handAtSequenceStart;
+        StartSequence();
+        try
         {
-            DealDamage(attacker, defender, damageToDefender);
-            DealDamage(defender, attacker, damageToAttacker);
-        }, keepOrder: true);
+            if (attacker.HasStealth) RemoveStealth(attacker);
+            Raise(new AttackDeclared(attacker.Id, defender.Id));
+            CurrentAttack = (attacker, defender);
+            Step(() =>
+            {
+                for (var i = 0; i < MaxRedirects; i++)
+                {
+                    var proposed = CurrentAttack.Value.Defender;
+                    Step(() => FireTogether((TriggerEvent.ProposedAttack, attacker, proposed),
+                        (TriggerEvent.ProposedAttacked, proposed, attacker)));
+                    if (CurrentAttack.Value.Defender == proposed) break;
+                }
+                var final = CurrentAttack.Value.Defender;
+                Step(() => FireTogether((TriggerEvent.Attack, attacker, final), (TriggerEvent.Attacked, final, attacker)));
+            });
+            defender = CurrentAttack.Value.Defender;
+            if (!deferDeaths) EndOfPhase();
+            if (!IsInPlay(attacker) || !IsInPlay(defender) || attacker.IsMortallyWounded || defender.IsMortallyWounded) return;
+            var damageToDefender = attacker.Attack;
+            var damageToAttacker = defender is Hero ? 0 : defender.Attack;
+            Step(() =>
+            {
+                DealDamage(attacker, defender, damageToDefender);
+                DealDamage(defender, attacker, damageToAttacker);
+            }, keepOrder: true);
+            CurrentAttack = (attacker, defender);
+            Step(() => FireAfter(TriggerEvent.AfterAttack, attacker));
+            if (!deferDeaths) EndOfPhase();
+        }
+        finally
+        {
+            CurrentAttack = previousAttack;
+            _sequenceStart = previousSequence;
+            _handAtSequenceStart = previousHand;
+        }
     }
 
     public void DestroySecrets(Player player)
@@ -769,6 +826,7 @@ public sealed partial class Game
         copy.Damage = original.Damage;
         copy.Keywords = original.Keywords;
         copy.IsSilenced = original.IsSilenced;
+        copy.SpellsCastOnThis.AddRange(original.SpellsCastOnThis);
         RefreshAuras();
         return copy;
     }
@@ -1125,12 +1183,14 @@ public sealed partial class Game
 
     #endregion
 
-    private static Keyword KeywordsOf(Entity? source) => source switch
+    private Keyword KeywordsOf(Entity? source) => source switch
     {
         Minion minion => minion.AllKeywords,
         Hero hero => hero.Controller.Weapon?.Keywords ?? Keyword.None,
         Weapon weapon => weapon.Keywords,
-        Card card => card.Definition.Keywords,
+        Card card => card.Definition.Keywords | card.ExtraKeywords
+            | (card.Definition.Type == CardType.Spell && !card.SuppressSpellLifesteal
+                && HasFlag(card.Owner, PlayerFlag.SpellLifesteal) ? Keyword.Lifesteal : Keyword.None),
         _ => Keyword.None,
     };
 

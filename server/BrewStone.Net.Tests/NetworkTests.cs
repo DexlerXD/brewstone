@@ -1,5 +1,6 @@
 using BrewStone.Engine;
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Import;
 using BrewStone.Engine.Decks;
 using BrewStone.Engine.Events;
 using BrewStone.Engine.Hosting;
@@ -115,6 +116,41 @@ public sealed class NetworkTests : IDisposable
                     client.Send(new MulliganAnswer(Array.Empty<int>()) { Player = 99 });
             }
         }
+    }
+
+    [Theory]
+    [InlineData("standard-boomsday-release")]
+    [InlineData("standard-boomsday-final")]
+    public void Whizbangs_one_card_deck_starts_a_network_game_with_matching_generated_heroes(string formatId)
+    {
+        var format = GameFormat.Get(formatId);
+        var assembly = typeof(NetworkTests).Assembly;
+        var resource = assembly.GetManifestResourceNames().Single(n => n.EndsWith($"BoomsdayBatch{format.Build}.json"));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        var data = HearthstoneJsonConverter.Convert(new StreamReader(stream).ReadToEnd(), build: format.Build!);
+        var cards = CardDatabase.ForFormat(format).WithCardData(("fixture.json", data.Json)).Database;
+        using var server = new MatchServer(new MatchServerOptions
+        {
+            Formats = new[] { new ServerFormat(format, cards) }, Port = 0,
+            Log = line => { lock (_log) _log.Add(line); },
+        });
+        server.Start(); var alice = Connect("Alice", server); var bob = Connect("Bob", server);
+        var code = DeckCode.FromSetup(new PlayerSetup
+        {
+            Name = "Whizbang", Hero = cards.Get("HERO_08"), Deck = new[] { cards.Get("BOT_914") },
+        });
+        foreach (var client in new[] { alice, bob }) client.ChooseDeck(new DeckSource(DeckSource.CodeKey, code));
+        WaitUntil(() => alice.Lobby?.Seats.All(s => s.DeckChosen) == true, "Whizbang decks selected");
+        Assert.All(alice.Lobby!.Seats, s => Assert.Empty(s.DeckProblems));
+        alice.SetReady(true); bob.SetReady(true);
+        WaitUntil(() => alice.Match is not null && bob.Match is not null, "Whizbang match start");
+        FinishMulligans(alice, bob);
+        var a = NextUpdate<EventsUpdate>(alice, u => u.Events.OfType<TurnStarted>().Any()).Views.Single();
+        var b = NextUpdate<EventsUpdate>(bob, u => u.Events.OfType<TurnStarted>().Any()).Views.Single();
+        Assert.Equal(a.Players.Select(p => p.Hero.Card.Id), b.Players.Select(p => p.Hero.Card.Id));
+        Assert.All(a.Players, p => { Assert.StartsWith("HERO_", p.Hero.Card.Id); Assert.True(p.DeckCount > 20); });
+        Assert.DoesNotContain(a.Me.Hand, c => c.Card?.Id == "BOT_914");
+        Assert.DoesNotContain(b.Me.Hand, c => c.Card?.Id == "BOT_914");
     }
 
     private static ServerFormat SnapshotFixture(GameFormat format, int cost)

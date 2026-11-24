@@ -65,6 +65,13 @@ public sealed class Card : Entity
 
     /// <summary>The card occupied the rightmost hand slot when its hand play was committed.</summary>
     internal bool WasRightmostWhenPlayed { get; set; }
+    internal int SpellDamageBonus { get; set; }
+    internal bool CastsTwice { get; set; }
+    internal bool SuppressSpellLifesteal { get; set; }
+    internal bool CopiesLastMinionPlayed { get; set; }
+    internal CardDefinition? LastMinionCopyTemplate { get; set; }
+    internal int? DiscardAtTurnEndOf { get; set; }
+    internal bool DestroyMinionAtTurnEnd { get; set; }
 
     /// <summary>For a spell: the character it was cast on (Voraxx, The Last Kaleidosaur, Spellbender).</summary>
     public Character? CastOn { get; internal set; }
@@ -279,7 +286,8 @@ public sealed class Minion : Character
         && !IsDormant
         && !HasKeyword(Keyword.CantAttack)
         && (!IsSummoningSick || HasKeyword(Keyword.Charge) || HasKeyword(Keyword.Rush))
-        && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0);
+        && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0)
+        && (IsSilenced || !Definition.AttacksOnlyAfterSpell || Controller.SpellsCastThisTurn > 0);
 
     /// <summary>Lightspawn: attack always equals health.</summary>
     public override int Attack =>

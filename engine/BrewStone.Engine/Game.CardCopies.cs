@@ -18,6 +18,9 @@ public sealed partial class Game
         copy.ReflectsPlays = original.ReflectsPlays;
         copy.ExpiresAtTurnEnd = original.ExpiresAtTurnEnd;
         copy.ShiftsInto = original.ShiftsInto;
+        copy.CopiesLastMinionPlayed = original.CopiesLastMinionPlayed;
+        copy.LastMinionCopyTemplate = original.LastMinionCopyTemplate;
+        copy.DiscardAtTurnEndOf = original.DiscardAtTurnEndOf;
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
         foreach (var (key, value) in original.Counts)

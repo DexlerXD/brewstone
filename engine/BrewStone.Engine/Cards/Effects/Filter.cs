@@ -42,6 +42,7 @@ public sealed class Filter
 
     /// <summary>Must have all of these keywords.</summary>
     public Keyword Keywords { get; init; }
+    public Keyword NotKeywords { get; init; }
 
     public bool? Damaged { get; init; }
 
@@ -56,6 +57,12 @@ public sealed class Filter
 
     /// <summary>A minion with a Battlecry (Blubber Baron).</summary>
     public bool? HasBattlecry { get; init; }
+    public bool? IsTreant { get; init; }
+
+    /// <summary>A card's printed properties, with Deathrattles already attached in hand.</summary>
+    public bool Matches(Card card) => Matches(HasDeathrattle is not null && card.Definition.Deathrattle.Count == 0
+        && card.ExtraDeathrattles.FirstOrDefault(e => e.Count > 0) is { } added
+            ? card.Definition with { Deathrattle = added } : card.Definition);
 
     /// <summary>From this set ("UNGORO": a sealed Un'Goro pack).</summary>
     public string? Set { get; init; }
@@ -78,13 +85,15 @@ public sealed class Filter
                && (MaxHealth is null || health <= MaxHealth)
                && (Id is null || definition?.Id == Id)
                && (Keywords == Keyword.None || (minion is not null && minion.HasKeyword(Keywords)))
+               && (NotKeywords == Keyword.None || minion is null || !minion.HasKeyword(NotKeywords))
                && (Damaged is null || character.IsDamaged == Damaged)
                && (Frozen is null || character.IsFrozen == Frozen)
                && (HasDeathrattle is null || (minion?.Deathrattle.Count > 0) == HasDeathrattle)
                && (HasOverload is null || (definition?.Overload > 0) == HasOverload)
                && (Set is null || definition?.Set == Set)
                && (NotId is null || definition?.Id != NotId)
-               && (HasBattlecry is null || (definition?.OnPlay.Count > 0) == HasBattlecry);
+               && (HasBattlecry is null || (definition?.OnPlay.Count > 0) == HasBattlecry)
+               && (IsTreant is null || definition?.IsTreant == IsTreant);
     }
 
     public bool Matches(CardDefinition card)
@@ -99,12 +108,14 @@ public sealed class Filter
                && (MaxHealth is null || card.Health <= MaxHealth)
                && (Id is null || card.Id == Id)
                && (Keywords == Keyword.None || card.HasKeyword(Keywords))
+               && (NotKeywords == Keyword.None || !card.HasKeyword(NotKeywords))
                && (Damaged is null || Damaged == false)
                && (HasDeathrattle is null || (card.Deathrattle.Count > 0) == HasDeathrattle)
                && (HasOverload is null || (card.Overload > 0) == HasOverload)
                && (Set is null || card.Set == Set)
                && (NotId is null || card.Id != NotId)
-               && (HasBattlecry is null || (card.Type == CardType.Minion && card.OnPlay.Count > 0) == HasBattlecry);
+               && (HasBattlecry is null || (card.Type == CardType.Minion && card.OnPlay.Count > 0) == HasBattlecry)
+               && (IsTreant is null || card.IsTreant == IsTreant);
     }
 
     private bool MatchesRace(Race race)

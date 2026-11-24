@@ -160,6 +160,12 @@ public sealed record CardDefinition
 
     /// <summary>Silithid Swarmer: can only attack if your hero attacked this turn.</summary>
     public bool AttacksOnlyAfterHero { get; init; }
+    public bool AttacksOnlyAfterSpell { get; init; }
+    public bool IsTreant { get; init; }
+    public bool CopiesLastMinionPlayed { get; init; }
+    public bool DiscountsDeathrattlesWithDoom { get; init; }
+    public IReadOnlyList<string> RotatingHeroPowers { get; init; } = Array.Empty<string>();
+    public string? StartingDeckPool { get; init; }
 
     /// <summary>Lightspawn: attack is always equal to health.</summary>
     public bool AttackEqualsHealth { get; init; }
@@ -340,6 +346,9 @@ public enum PlayerFlag
 
     /// <summary>Clockwork Automaton: double only Hero Power damage and healing; stacks.</summary>
     DoubleHeroPower,
+    DoubleHealing,
+    DoubleDeathrattles,
+    SpellLifesteal,
 }
 
 /// <summary>
@@ -433,6 +442,7 @@ public enum CostCounter
 
     /// <summary>Your hero's Armor.</summary>
     Armor,
+    FriendlyDeaths,
 }
 
 /// <summary>

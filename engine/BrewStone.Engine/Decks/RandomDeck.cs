@@ -29,6 +29,7 @@ public static class RandomDeck
 
         var pool = cards.All
             .Where(c => DeckRules.IsDeckable(c) && c.IsImplemented && c.IsUsableBy(heroClass))
+            .Where(c => c.StartingDeckPool is null)
             .Where(c => format is null || format.Allows(c))
             .OrderBy(c => c.Id, StringComparer.Ordinal)
             .ToList();

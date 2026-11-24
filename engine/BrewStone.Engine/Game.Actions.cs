@@ -80,6 +80,10 @@ public sealed partial class Game
         var sequenceStart = _sequenceStart;
         card.KeywordsWhenPlayed = GetCardKeywords(card);
         card.WasRightmostWhenPlayed = player.Hand[^1] == card;
+        if (definition.Type == CardType.Spell) PrepareSpell(card);
+        card.DestroyMinionAtTurnEnd = definition.Type == CardType.Minion
+            && (definition.Deathrattle.Count > 0 || card.ExtraDeathrattles.Any(e => e.Count > 0))
+            && player.Board.Any(m => !m.IsSilenced && !m.IsDormant && m.Definition.DiscountsDeathrattlesWithDoom);
         var cost = GetCost(card);
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
@@ -213,7 +217,10 @@ public sealed partial class Game
                     ReplaceHero(player, definition, setHealth: false, replaceHeroPower: false);
                     for (var i = 0; i < battlecries; i++)
                         RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
-                    if (definition.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
+                    player.CyclingHeroPowers = definition.RotatingHeroPowers;
+                    if (player.CyclingHeroPowers.Count > 0)
+                        ReplaceHeroPower(player, Cards.Get(Rng.Pick(player.CyclingHeroPowers)));
+                    else if (definition.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
                         ReplaceHeroPower(player, heroPower);
                 });
                 EndOfPhase();
@@ -225,12 +232,8 @@ public sealed partial class Game
                 if (!card.IsCountered)
                 {
                     player.SpellsCastThisGame++;
+                    player.SpellsCastThisTurn++;
                     player.SpellsCast.Add(definition);
-                    if (target is Minion ownMinion && ownMinion.Controller == player)
-                    {
-                        player.SpellsCastOnOwnMinions.Add(definition);
-                        ownMinion.SpellsCastOnThis.Add(definition);
-                    }
 
                     // Spell Text phase: first Spellbender and the like change the target, then the text.
                     Step(() =>
@@ -240,6 +243,7 @@ public sealed partial class Game
                         target = CurrentSpellTarget;
                         CurrentSpellTarget = null;
                         card.CastOn = target;
+                        RememberTargetedSpell(player, definition, target);
 
                         if (definition.HasKeyword(Keyword.Secret))
                         {
@@ -269,6 +273,7 @@ public sealed partial class Game
                     else
                         FireAfter(TriggerEvent.AfterPlay, card);
                 });
+                RepeatSpell(card, played, target);
                 break;
             }
             default:

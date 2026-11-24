@@ -143,6 +143,8 @@ public static partial class Texts
             return message.Replace(" isn't implemented yet.", " ещё не реализована.");
         if (message.StartsWith("A deck needs 30 cards", StringComparison.Ordinal))
             return message.Replace("A deck needs 30 cards, this one has", "В колоде должно быть 30 карт, а здесь");
+        if (message.StartsWith("A deck containing ", StringComparison.Ordinal) && message.EndsWith(" must contain only that card.", StringComparison.Ordinal))
+            return "Колода с этой картой должна состоять только из неё.";
         if (CopiesLimit().Match(message) is { Success: true } copies)
             return $"{copies.Groups[1].Value}: {copies.Groups[2].Value} копии, можно не больше {copies.Groups[3].Value}.";
         if (message.EndsWith(" can't be put in a deck.", StringComparison.Ordinal))

@@ -58,6 +58,12 @@ public sealed class Player
     public List<CardDefinition> Discarded { get; } = new();
 
     public int SpellsCastThisGame { get; internal set; }
+    public int SpellsCastThisTurn { get; internal set; }
+    public int HeroDamageTakenThisTurn { get; internal set; }
+    internal int NextSpellDamage { get; set; }
+    internal bool NextSpellTwice { get; set; }
+    internal IReadOnlyList<string> CyclingHeroPowers { get; set; } = Array.Empty<string>();
+    internal int TemporaryManaCrystals { get; set; }
 
     /// <summary>Every spell this player cast this game, in order (Dragoncaller Alanna).</summary>
     public List<CardDefinition> SpellsCast { get; } = new();

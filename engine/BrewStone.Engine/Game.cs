@@ -139,6 +139,8 @@ public sealed partial class Game
 
     private Player CreatePlayer(int index, PlayerSetup setup)
     {
+        if (setup.Deck.FirstOrDefault(c => c.StartingDeckPool is not null)?.StartingDeckPool is { } pool)
+            setup = Decks.StartingDeckPool.Get(pool).Choose(setup, Cards, Rng);
         var heroCard = setup.Hero;
         if (heroCard.IsAwaitingData || setup.Deck.Any(c => c.IsAwaitingData))
         {
@@ -371,10 +373,20 @@ public sealed partial class Game
             var attack = expired.Attack * expired.Count;
             minion.BuffAttack -= attack;
             minion.Enchantments.Remove(expired);
+            if (expired.Keywords != Keyword.None)
+            {
+                var stealthed = minion.HasStealth;
+                minion.Keywords &= ~expired.Keywords;
+                if (stealthed && !minion.HasStealth) Raise(new StealthLost(minion.Id));
+            }
             Raise(new CharacterBuffed(minion.Id, -attack, 0, false));
         }
         foreach (var each in Players)
+        {
             each.HeroDamagedThisTurn = false;
+            each.HeroDamageTakenThisTurn = 0;
+            each.SpellsCastThisTurn = 0;
+        }
 
         player.MaxMana = Math.Min(player.MaxMana + 1, Player.MaxManaCrystals);
         player.LockedMana = Math.Min(player.Overload, player.MaxMana);
@@ -408,6 +420,7 @@ public sealed partial class Game
         }
 
         ShiftCardsInHand(player);
+        CycleHeroPower(player);
 
         // Corruption and the like: "at the start of your turn, destroy it".
         foreach (var doomed in AllMinions.Where(m => m.DestroyAtTurnStartOf == player))
@@ -434,6 +447,11 @@ public sealed partial class Game
         if (Phase != GamePhase.Playing)
             return;
 
+        foreach (var each in Players)
+        foreach (var discard in each.Hand.Where(c => c.DiscardAtTurnEndOf == player.Index).ToList())
+            DiscardCard(discard);
+        Settle();
+
         // "This turn" bonuses wear off for everyone.
         foreach (var character in AllCharacters.Where(c => c.TemporaryAttack != 0))
             character.TemporaryAttack = 0;
@@ -447,6 +465,11 @@ public sealed partial class Game
         {
             each.TemporaryFlags.Clear();
             each.TurnTriggers.Clear();
+            each.NextSpellDamage = 0;
+            each.NextSpellTwice = false;
+            each.MaxMana = Math.Max(0, each.MaxMana - each.TemporaryManaCrystals);
+            each.TemporaryManaCrystals = 0;
+            each.Mana = Math.Min(each.Mana, each.MaxMana);
         }
 
         foreach (var expired in player.Hand.Where(c => c.ExpiresAtTurnEnd).ToList())

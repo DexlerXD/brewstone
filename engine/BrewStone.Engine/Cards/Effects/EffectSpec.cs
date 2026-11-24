@@ -86,6 +86,14 @@ public sealed class ScriptEffect : EffectSpec
 
     private Action<EffectContext>? _script;
 
+    /// <summary>Links an argument-free built-in used by a dynamically attached trigger.</summary>
+    internal static ScriptEffect Runtime(string name)
+    {
+        if (!CardScripts.TryGet(name, out var script) || CardScripts.Needs(name) != (0, 0))
+            throw new InvalidOperationException($"Runtime script '{name}' must be registered and take no arguments.");
+        return new ScriptEffect { Name = name, _script = script };
+    }
+
     protected override void Run(EffectContext context) =>
         (_script ?? throw new InvalidOperationException($"Script '{Name}' is not linked."))(
             context with { ScriptCards = Cards, ScriptGroups = Groups });
@@ -194,7 +202,7 @@ public static class CardScripts
     static CardScripts()
     {
         foreach (var (name, script) in BuiltInScripts.Rare.Concat(BuiltInScripts.Witchwood).Concat(BuiltInScripts.WitchwoodFinal)
-                     .Concat(BuiltInScripts.Boomsday))
+                     .Concat(BuiltInScripts.Boomsday).Concat(BuiltInScripts.BoomsdayCompletion))
             Scripts[name] = script;
     }
 
@@ -210,6 +218,7 @@ public static class CardScripts
     private static readonly Dictionary<string, (int Cards, int Groups)> ScriptNeeds =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["weaponsProject"] = (1, 0),
             ["worgenFlip"] = (1, 0),
             ["totemicCall"] = (4, 0),
             ["koboldHermit"] = (4, 0),
@@ -256,7 +265,7 @@ internal static partial class BuiltInScripts
     public static void Defile(EffectContext ctx)
     {
         var game = ctx.Game;
-        var amount = 1 + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+        var amount = 1 + (ctx.IsSpell ? ctx.SpellDamage : 0);
 
         for (var i = 0; i < MaxDefileRepeats && game.Phase == GamePhase.Playing; i++)
         {
@@ -546,7 +555,7 @@ internal static partial class BuiltInScripts
             return;
 
         var target = ctx.Game.Rng.Pick(enemies);
-        ctx.Game.DealDamage(ctx.Source, target, 2 + ctx.Controller.SpellDamage);
+        ctx.Game.DealDamage(ctx.Source, target, 2 + ctx.SpellDamage);
         ctx.Game.Freeze(target);
     }
 
@@ -556,7 +565,7 @@ internal static partial class BuiltInScripts
         if (ctx.EventSubject is not Minion minion)
             return;
 
-        var damage = 6 + ctx.Controller.SpellDamage;
+        var damage = 6 + ctx.SpellDamage;
         var toMinion = Math.Min(damage, Math.Max(0, minion.Health));
         ctx.Game.DealDamage(ctx.Source, minion, damage);
         if (damage > toMinion)
@@ -589,7 +598,7 @@ internal static partial class BuiltInScripts
         if (spells.Count == 0)
             return;
 
-        var damage = ctx.Game.Rng.Pick(spells).Definition.Cost + ctx.Controller.SpellDamage;
+        var damage = ctx.Game.Rng.Pick(spells).Definition.Cost + ctx.SpellDamage;
         foreach (var minion in ctx.Game.AllMinions.ToList())
             ctx.Game.DealDamage(ctx.Source, minion, damage);
     }
@@ -621,7 +630,7 @@ internal static partial class BuiltInScripts
         var mana = ctx.Controller.Mana;
         ctx.Controller.Mana = 0;
         if (ctx.Target is { } target && mana > 0)
-            ctx.Game.DealDamage(ctx.Source, target, mana + ctx.Controller.SpellDamage);
+            ctx.Game.DealDamage(ctx.Source, target, mana + ctx.SpellDamage);
     }
 
     /// <summary>Tracking: look at the top 3 cards of your deck, draw one and discard the others.</summary>
@@ -766,7 +775,7 @@ internal static partial class BuiltInScripts
         if (ctx.Controller.Weapon is not { } weapon)
             return;
 
-        var damage = weapon.Attack + ctx.Controller.SpellDamage;
+        var damage = weapon.Attack + ctx.SpellDamage;
         ctx.Game.DestroyWeapon(ctx.Controller);
         foreach (var minion in ctx.Controller.Opponent.Board.ToList())
             ctx.Game.DealDamage(ctx.Source, minion, damage);
@@ -839,7 +848,7 @@ internal static partial class BuiltInScripts
         if (armor <= 0)
             return;
         foreach (var minion in ctx.Game.AllMinions.ToList())
-            ctx.Game.DealDamage(ctx.Source, minion, armor + ctx.Controller.SpellDamage);
+            ctx.Game.DealDamage(ctx.Source, minion, armor + ctx.SpellDamage);
     }
 
     /// <summary>Brawl: destroy all minions except one, chosen randomly.</summary>
