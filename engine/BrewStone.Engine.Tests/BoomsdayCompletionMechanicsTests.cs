@@ -16,7 +16,7 @@ public sealed class BoomsdayCompletionMechanicsTests
     {
         var cards = Databases[format]; var set = cards.All.Where(c => c.Set == "BOOMSDAY" && c.Collectible).ToList();
         Assert.Equal(135, set.Count); Assert.All(set, c => Assert.True(c.IsImplemented && !c.IsAwaitingData, c.Id));
-        Assert.True(GameFormat.Get(format).IsInDevelopment); Assert.Equal(new Version(13, 0), RuleSet.ModelledBefore);
+        Assert.False(GameFormat.Get(format).IsInDevelopment); Assert.Equal(new Version(13, 0), RuleSet.ModelledBefore);
         Assert.Equal(8, cards.Get("BOT_433").Cost); Assert.Equal(7, cards.Get("BOT_238").Cost);
     }
 

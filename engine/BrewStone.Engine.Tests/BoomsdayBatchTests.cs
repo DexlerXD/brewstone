@@ -283,7 +283,7 @@ public sealed class BoomsdayBatchTests
         var cards = Databases[Formats[0]].All.Where(c => c.Set == "BOOMSDAY" && c.Collectible && !c.IsAwaitingData);
         foreach (var id in new[] { "standard-witchwood-release", "standard-witchwood-final", "standard-2018-03" })
             Assert.All(cards, card => Assert.False(GameFormat.Get(id).Allows(card), card.Id));
-        Assert.All(Formats, id => Assert.True(GameFormat.Get(id).IsInDevelopment));
+        Assert.All(Formats, id => Assert.False(GameFormat.Get(id).IsInDevelopment));
     }
 
     [Theory]

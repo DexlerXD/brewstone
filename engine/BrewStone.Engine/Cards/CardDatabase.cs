@@ -361,8 +361,8 @@ public sealed class CardDatabase
         var referenced = card.IdentifyInHand.Concat(card.RotatingHeroPowers).Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
         foreach (var id in referenced)
         {
-            if (!TryGet(id, out _) && !allowMissingCards)
-                yield return $"unknown card '{id}'";
+            if (!allowMissingCards && (!TryGet(id, out var dependency) || dependency.IsAwaitingData))
+                yield return $"missing card data for '{id}'";
         }
 
         foreach (var optionId in card.ChooseOne)
@@ -380,6 +380,8 @@ public sealed class CardDatabase
             }
             else if (heroPower.Type != CardType.HeroPower)
                 yield return $"'{heroPowerId}' is not a hero power";
+            else if (!allowMissingCards && heroPower.IsAwaitingData)
+                yield return $"missing hero power data for '{heroPowerId}'";
         }
     }
 

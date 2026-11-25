@@ -85,9 +85,10 @@ internal static partial class BuiltInScripts
     }
 
     /// <summary>Offers up to three different cards from the pool; null if it's empty.</summary>
-    private static CardDefinition? Discover(EffectContext ctx, IReadOnlyList<CardDefinition> pool)
+    private static CardDefinition? Discover(EffectContext ctx, IReadOnlyList<CardDefinition> pool, bool classWeighted = false)
     {
-        var options = Pick(ctx.Game, pool, DiscoverEffect.OptionCount);
+        var options = ctx.Game.DiscoverOptions(pool, DiscoverEffect.OptionCount,
+            classWeighted ? ctx.Controller.Hero.Definition.Class : null);
         return options.Count == 0
             ? null
             : ctx.Game.Choose(ctx.Controller, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source));
@@ -655,7 +656,7 @@ internal static partial class BuiltInScripts
     /// <summary>Ivory Knight: Discover a spell, restore Health to your hero equal to its cost.</summary>
     public static void IvoryKnight(EffectContext ctx)
     {
-        if (Discover(ctx, ClassPool(ctx, new Filter { Type = CardType.Spell })) is not { } spell)
+        if (Discover(ctx, ClassPool(ctx, new Filter { Type = CardType.Spell }), classWeighted: true) is not { } spell)
             return;
 
         ctx.Game.AddToHand(ctx.Controller, spell);
@@ -827,7 +828,7 @@ internal static partial class BuiltInScripts
     /// <summary>Chittering Tunneler: Discover a spell, deal damage to your hero equal to its cost.</summary>
     public static void ChitteringTunneler(EffectContext ctx)
     {
-        if (Discover(ctx, ClassPool(ctx, new Filter { Type = CardType.Spell })) is not { } spell)
+        if (Discover(ctx, ClassPool(ctx, new Filter { Type = CardType.Spell }), classWeighted: true) is not { } spell)
             return;
 
         ctx.Game.AddToHand(ctx.Controller, spell);

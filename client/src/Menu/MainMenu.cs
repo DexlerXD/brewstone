@@ -203,6 +203,7 @@ public partial class MainMenu : Control
         if (!DevDriver.Has("data"))
             UseFormatData();
         ApplyCommandLine();
+        _download.Text = $"Скачать ({CardDataStore.BuildOf(SelectedFormat)}, {CardDataStore.DefaultLocale})";
         UpdateModeLabels();
         foreach (var player in _players) player.Deck.ReloadSavedDecks();
         UpdateDataStatus();

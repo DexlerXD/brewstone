@@ -32,6 +32,21 @@ public sealed partial class Game
 
     public bool HasFlag(Player player, PlayerFlag flag) => CountFlag(player, flag) > 0;
 
+    /// <summary>Distinct Discover options; a class pool used a fourfold own-class weight before 15.2.</summary>
+    internal List<CardDefinition> DiscoverOptions(IEnumerable<CardDefinition> pool, int count, CardClass? weightedClass = null)
+    {
+        var left = pool.Distinct().ToList(); var options = new List<CardDefinition>();
+        while (options.Count < count && left.Count > 0)
+        {
+            var weighted = weightedClass is { } heroClass
+                ? left.SelectMany(c => Enumerable.Repeat(c,
+                    c.Class == heroClass || c.Classes.Contains(heroClass) ? Rules.DiscoverClassCardWeight : 1)).ToList()
+                : left;
+            var chosen = Rng.Pick(weighted); options.Add(chosen); left.Remove(chosen);
+        }
+        return options;
+    }
+
     /// <summary>Prophet Velen: spells and the Hero Power deal and restore double (per Velen).</summary>
     internal int SpellMultiplier(EffectContext ctx) =>
         ctx.IsSpell || ctx.IsHeroPower

@@ -5,7 +5,11 @@
   "patch": "12.0.0.25770",
   "date": "2018-08-02",
   "build": "25770",
-  "isInDevelopment": true,
+  "requiredCardSet": "BOOMSDAY",
+  "requiredCollectibleCards": 135,
+  "requiredDeckableCards": 1044,
+  "requiredImplementedCards": 1043,
+  "isInDevelopment": false,
   // Year of the Raven: CORE, EXPERT1 + Journey to Un'Goro, Knights of the Frozen Throne,
   // Kobolds & Catacombs, The Witchwood, The Boomsday Project
   "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS", "BOOMSDAY"],

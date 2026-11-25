@@ -23,7 +23,7 @@ public partial class DeckPicker : VBoxContainer
     private readonly Label _about = Palette.MakeLabel("", 15, Palette.TextDim, Palette.Condensed);
 
     /// <summary>The fixed menu entries, before the saved decks.</summary>
-    private static readonly IReadOnlyList<string> MenuKeys = DeckSource.Keys.Where(k => !new DeckSource(k).IsRandom && !DeckSource.WitchwoodRecipes.ContainsKey(k)).ToList();
+    private static readonly IReadOnlyList<string> MenuKeys = DeckSource.Keys.Where(k => !new DeckSource(k).IsRandom && !DeckSource.WitchwoodRecipes.ContainsKey(k) && !DeckSource.BoomsdayRecipes.ContainsKey(k)).ToList();
 
     /// <summary>Menu entries after <see cref="MenuKeys"/>.</summary>
     private List<SavedDeck> _saved = new();
@@ -95,7 +95,7 @@ public partial class DeckPicker : VBoxContainer
         }
         set
         {
-            if (DeckSource.WitchwoodRecipes.TryGetValue(value.Key, out var recipe))
+            if (DeckSource.WitchwoodRecipes.TryGetValue(value.Key, out var recipe) || DeckSource.BoomsdayRecipes.TryGetValue(value.Key, out recipe))
                 value = new DeckSource(DeckSource.CodeKey, recipe);
             var saved = value.Key == DeckSource.CodeKey
                 ? _saved.FindIndex(d => d.Code.Trim() == value.Code.Trim())

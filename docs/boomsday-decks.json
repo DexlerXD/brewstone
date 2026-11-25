@@ -1,0 +1,253 @@
+{
+  "formats": [
+    "standard-boomsday-release",
+    "standard-boomsday-final"
+  ],
+  "source": "https://hearthstone.wiki.gg/wiki/Deck_Recipe?oldid=159805",
+  "decks": [
+    {
+      "id": "boomsday-treants",
+      "name": "Trees Are Friends",
+      "hero": "HERO_06",
+      "code": "AAECAZICAiTF/QIO/QLtA/cD5gWxCIbBAqTCAuvCAtfvAsHzAt/7AuH7Ar/9AtWDAwA=",
+      "cards": [
+        {
+          "id": "UNG_809",
+          "count": 2
+        },
+        {
+          "id": "BOT_444",
+          "count": 1
+        },
+        {
+          "id": "BOT_419",
+          "count": 2
+        },
+        {
+          "id": "NEW1_019",
+          "count": 2
+        },
+        {
+          "id": "EX1_160",
+          "count": 2
+        },
+        {
+          "id": "UNG_078",
+          "count": 2
+        },
+        {
+          "id": "GIL_663",
+          "count": 2
+        },
+        {
+          "id": "BOT_420",
+          "count": 2
+        },
+        {
+          "id": "CS2_011",
+          "count": 2
+        },
+        {
+          "id": "EX1_158",
+          "count": 2
+        },
+        {
+          "id": "GIL_553",
+          "count": 2
+        },
+        {
+          "id": "EX1_571",
+          "count": 2
+        },
+        {
+          "id": "UNG_111",
+          "count": 2
+        },
+        {
+          "id": "BOT_422",
+          "count": 2
+        },
+        {
+          "id": "EX1_573",
+          "count": 1
+        },
+        {
+          "id": "BOT_523",
+          "count": 2
+        }
+      ],
+      "required": [
+        "EX1_158t",
+        "GIL_663t"
+      ]
+    },
+    {
+      "id": "boomsday-mech-paladin",
+      "name": "Kangor's Endless Army",
+      "hero": "HERO_04",
+      "code": "AAECAZ8FBvQFzwb6BrnBAvH+AqCAAwzcA48Js8EC48sCn/UCpfUC1v4C2f4C4f4CkYAD0YADzIEDAA==",
+      "cards": [
+        {
+          "id": "BOT_906",
+          "count": 2
+        },
+        {
+          "id": "ICC_038",
+          "count": 2
+        },
+        {
+          "id": "BOT_020",
+          "count": 2
+        },
+        {
+          "id": "BOT_909",
+          "count": 2
+        },
+        {
+          "id": "EX1_619",
+          "count": 1
+        },
+        {
+          "id": "UNG_011",
+          "count": 2
+        },
+        {
+          "id": "EX1_382",
+          "count": 2
+        },
+        {
+          "id": "BOT_021",
+          "count": 2
+        },
+        {
+          "id": "BOT_911",
+          "count": 2
+        },
+        {
+          "id": "CS2_093",
+          "count": 2
+        },
+        {
+          "id": "BOT_562",
+          "count": 2
+        },
+        {
+          "id": "CS2_097",
+          "count": 1
+        },
+        {
+          "id": "BOT_537",
+          "count": 2
+        },
+        {
+          "id": "BOT_563",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "UNG_015",
+          "count": 1
+        },
+        {
+          "id": "BOT_912",
+          "count": 1
+        },
+        {
+          "id": "EX1_383",
+          "count": 1
+        }
+      ],
+      "required": [
+        "BOT_312t",
+        "BOT_270t"
+      ]
+    },
+    {
+      "id": "boomsday-mech-warrior",
+      "name": "The Boomsday Project",
+      "hero": "HERO_01",
+      "code": "AAECAQcEze8Cm/ACkvgCoIADDZEGzM0CuuwCnfACl/MCn/UCpfUC5PcCjvgCg/sCqPsCs/wCzIEDAA==",
+      "cards": [
+        {
+          "id": "BOT_059",
+          "count": 2
+        },
+        {
+          "id": "BOT_299",
+          "count": 2
+        },
+        {
+          "id": "BOT_020",
+          "count": 2
+        },
+        {
+          "id": "GIL_580",
+          "count": 2
+        },
+        {
+          "id": "CS2_108",
+          "count": 2
+        },
+        {
+          "id": "GIL_653",
+          "count": 2
+        },
+        {
+          "id": "BOT_021",
+          "count": 2
+        },
+        {
+          "id": "GIL_113",
+          "count": 2
+        },
+        {
+          "id": "ICC_064",
+          "count": 2
+        },
+        {
+          "id": "GIL_547",
+          "count": 1
+        },
+        {
+          "id": "BOT_563",
+          "count": 2
+        },
+        {
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "BOT_107",
+          "count": 2
+        },
+        {
+          "id": "BOT_218",
+          "count": 2
+        },
+        {
+          "id": "BOT_237",
+          "count": 2
+        },
+        {
+          "id": "GIL_578",
+          "count": 1
+        },
+        {
+          "id": "BOT_238",
+          "count": 1
+        }
+      ],
+      "required": [
+        "BOT_238p1",
+        "BOT_238p2",
+        "BOT_238p3",
+        "BOT_238p4",
+        "BOT_238p6",
+        "BOT_312t"
+      ]
+    }
+  ]
+}

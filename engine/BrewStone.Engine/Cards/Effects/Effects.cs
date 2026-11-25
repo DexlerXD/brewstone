@@ -1064,7 +1064,7 @@ public sealed class DiscoverEffect : EffectSpec
             // Nothing for this class (Hydrologist for a class without Secrets): the card's own class.
             if (pool.Count == 0 && Classes.Count == 0 && !OpponentClass && SourceClass(ctx) is { } own and not CardClass.Neutral)
                 pool = InClasses(all, new[] { own });
-            offered = PickDistinct(game, pool);
+            offered = game.DiscoverOptions(pool, OptionCount, player.Hero.Definition.Class);
         }
 
         if (offered.Count == 0)
