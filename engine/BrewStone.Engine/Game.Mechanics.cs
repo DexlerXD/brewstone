@@ -900,17 +900,24 @@ public sealed partial class Game
         return card;
     }
 
-    /// <summary>Gains mana crystals; empty ones fill up next turn. Capped at 10.</summary>
+    /// <summary>Gains mana crystals; filled crystals also restore spent mana at the crystal cap.</summary>
     public void GainManaCrystals(Player player, int amount, bool empty)
     {
-        var gained = Math.Min(amount, Player.MaxManaCrystals - player.MaxMana);
-        if (gained <= 0)
+        if (amount <= 0)
             return;
 
+        var gained = Math.Min(amount, Player.MaxManaCrystals - player.MaxMana);
+        var before = player.Mana;
         player.MaxMana += gained;
         if (!empty)
-            player.Mana = Math.Min(player.Mana + gained, Player.MaxManaCrystals);
-        Raise(new ManaCrystalsGained(player.Index, gained, empty));
+            player.Mana = Math.Min(player.Mana + amount, Player.MaxManaCrystals);
+        if (gained > 0)
+            Raise(new ManaCrystalsGained(player.Index, gained, empty));
+
+        // New crystals account for part of the available mana; report only the additional refill.
+        var restored = player.Mana - before - (empty ? 0 : gained);
+        if (restored > 0)
+            Raise(new ManaGained(player.Index, restored));
     }
 
     #region Heroes

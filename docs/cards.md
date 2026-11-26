@@ -161,7 +161,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `draw` | `count`, `player`, `where`, `lowestCost` | с `where` — случайная подходящая карта из колоды («возьмите мурлока») |
 | `discard` | `count`, `player` | случайные карты |
 | `gainMana` | `amount`, `player` | мана только на этот ход |
-| `gainManaCrystals` | `amount`, `empty`, `player` | кристаллы маны; `empty: true` — пустые (Wild Growth) |
+| `gainManaCrystals` | `amount`, `empty`, `player` | кристаллы маны; заполненные дают `amount` доступной маны даже при лимите 10 кристаллов (Twig, Nourish); `empty: true` — пустые без восстановления маны (Wild Growth) |
 | `gainArmor` | `amount` или `amountFrom`, `player`, `per` | `amountFrom` как у `damage`, плюс `enemyWeaponAttack` (Gluttonous Ooze), `eventCost` (Arcane Artificer), `armor` |
 | `summon` | `card`, `count`, `player`, `per` | клич ставит справа от существа, предсмертный хрип — на его место |
 | `summonRandom` | `where`, `count`, `player` | случайное коллекционное существо по фильтру |

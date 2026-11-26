@@ -396,7 +396,7 @@ public sealed class BoomsdayBatchTests
         game.P2().Mana = 1;
         game.Play(game.Cards.Get("BOT_054")).AssertOk();
         Assert.Equal(10, game.P1().MaxMana);
-        Assert.Equal(9, game.P1().Mana);
+        Assert.Equal(10, game.P1().Mana); // 9 - 1 + 2, even though only one new crystal fits.
         Assert.Equal(10, game.P2().MaxMana);
         Assert.Equal(3, game.P2().Mana);
         var before = game.Log.Count;
