@@ -637,7 +637,7 @@ public partial class LobbyScreen : Control
         _name.Text = config.GetValue("network", "name", config.GetValue("player1", "name", "Игрок").AsString()).AsString();
         _address.Text = config.GetValue("network", "address", "").AsString();
         _port.Text = config.GetValue("network", "port", MatchServer.DefaultPort).AsInt32().ToString();
-        _format.Select(Math.Clamp(config.GetValue("network", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
+        _format.Select(MainMenu.FormatIndex(Settings.FormatId(config, "network")));
         _cheats.ButtonPressed = config.GetValue("network", "cheats", false).AsBool();
         _showDecks.ButtonPressed = config.GetValue("network", "show_decks", false).AsBool();
         _deck.Value = new DeckSource(
@@ -650,7 +650,7 @@ public partial class LobbyScreen : Control
         config.SetValue("network", "name", _name.Text.Trim());
         config.SetValue("network", "address", _address.Text.Trim());
         config.SetValue("network", "port", int.TryParse(_port.Text, out var port) ? port : MatchServer.DefaultPort);
-        config.SetValue("network", "format", _format.Selected);
+        config.SetValue("network", "format", HostFormat?.Id ?? "none");
         config.SetValue("network", "cheats", _cheats.ButtonPressed);
         config.SetValue("network", "show_decks", _showDecks.ButtonPressed);
         config.SetValue("network", "deck", _deck.Value.Key);

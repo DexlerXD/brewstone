@@ -109,6 +109,9 @@ public sealed record GameFormat
             .Where(name => name.Contains(".Data.Formats.") && name.EndsWith(".json", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .Select(name => Parse(CardDatabase.ReadResource(assembly, name)))
+            .OrderBy(format => format.Sets.Count == 0) // Standard snapshots chronologically, then Wild.
+            .ThenBy(format => format.Date, StringComparer.Ordinal)
+            .ThenBy(format => format.Id, StringComparer.Ordinal)
             .ToList();
     }
 }

@@ -5,20 +5,23 @@ using BrewStone.Engine.Decks;
 using BrewStone.Engine.Hosting;
 
 // Offline acceptance recipes and card-data validation.
-// WitchwoodDecks <converted 23966 data.json> [games per ordered pair, including mirrors]
-if (args.Length is < 1 or > 2)
+// WitchwoodDecks <converted data.json> [games per ordered pair] [format-id]
+if (args.Length is < 1 or > 3)
 {
-    Console.Error.WriteLine("Usage: WitchwoodDecks <converted 23966 data.json> [games per ordered pair]");
+    Console.Error.WriteLine("Usage: WitchwoodDecks <converted data.json> [games per ordered pair] [format-id]");
     return 2;
 }
 try
 {
-    var repeats = args.Length == 2 ? int.Parse(args[1]) : 0;
+    var repeats = args.Length >= 2 ? int.Parse(args[1]) : 0;
     if (repeats < 0) throw new ArgumentException("Games per pair must be nonnegative.");
     var recipes = JsonSerializer.Deserialize<Recipes>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "witchwood-decks.json")),
         new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException("Missing recipes.");
-    var format = GameFormat.Get(recipes.Format);
+    var format = GameFormat.Get(args.Length == 3 ? args[2] : recipes.Format);
+    if (format.Id is not ("standard-witchwood-release" or "standard-witchwood-final"))
+        throw new ArgumentException("Choose a Witchwood format.");
     var cards = CardDatabase.ForFormat(format).WithCardData(("data.json", File.ReadAllText(args[0]))).Database;
+    FormatCardData.Validate(cards, format);
     if (cards.DataBuild != format.Build) throw new ArgumentException($"Expected build {format.Build}, got {cards.DataBuild ?? "unknown"}.");
     var witchwood = cards.All.Where(c => c.Set == "GILNEAS" && c.Collectible && format.Allows(c)).ToList();
     if (witchwood.Count != 135 || witchwood.Any(c => !c.IsImplemented || c.IsAwaitingData))

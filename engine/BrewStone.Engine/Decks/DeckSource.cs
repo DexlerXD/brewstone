@@ -49,7 +49,8 @@ public sealed record DeckSource(string Key, string Code = "")
     {
         if (WitchwoodRecipes.TryGetValue(Key, out var recipe))
         {
-            if (format?.Id != "standard-witchwood-release") throw new ArgumentException("Choose the Witchwood release format for this deck.");
+            if (format?.Id is not ("standard-witchwood-release" or "standard-witchwood-final"))
+                throw new ArgumentException("Choose a Witchwood format for this deck.");
             return DeckCode.ToPlayerSetup(recipe, cards, playerName);
         }
         if (BoomsdayRecipes.TryGetValue(Key, out var boomsday))

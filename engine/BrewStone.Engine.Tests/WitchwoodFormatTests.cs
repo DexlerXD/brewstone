@@ -21,7 +21,7 @@ public class WitchwoodFormatTests
         Assert.False(Format.IsInDevelopment);
         Assert.DoesNotContain(GameFormat.InDevelopment, f => f.Id == Format.Id);
         Assert.Contains(GameFormat.BuiltIn, f => f.Id == Format.Id);
-        Assert.Equal(new[] { "standard-2017-12", "standard-2018-03", "standard-boomsday-final", "standard-boomsday-release", "standard-witchwood-release", "wild-2017-12" },
+        Assert.Equal(new[] { "standard-2017-12", "standard-2018-03", "standard-witchwood-release", "standard-witchwood-final", "standard-boomsday-release", "standard-boomsday-final", "wild-2017-12" },
             GameFormat.BuiltIn.Select(f => f.Id));
         Assert.Equal("standard-2017-12", GameFormat.Default.Id);
     }

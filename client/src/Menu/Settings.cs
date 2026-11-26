@@ -1,4 +1,5 @@
 using Godot;
+using BrewStone.Engine.Decks;
 
 namespace BrewStone.Client.Menu;
 
@@ -24,6 +25,21 @@ public static class Settings
     }
 
     public static bool Exists => Godot.FileAccess.FileExists(Path);
+
+    // Numeric selections written before the catalog was sorted chronologically.
+    private static readonly string[] LegacyFormatIds =
+    {
+        "standard-2017-12", "standard-2018-03", "standard-boomsday-final",
+        "standard-boomsday-release", "standard-witchwood-release", "wild-2017-12", "none",
+    };
+
+    public static string FormatId(ConfigFile config, string section)
+    {
+        var value = config.GetValue(section, "format", GameFormat.Default.Id);
+        return value.VariantType == Variant.Type.String
+            ? value.AsString()
+            : LegacyFormatIds[Math.Clamp(value.AsInt32(), 0, LegacyFormatIds.Length - 1)];
+    }
 
     /// <summary>The card data file chosen in the menu, or one found in the cache.</summary>
     public static string? DataPath

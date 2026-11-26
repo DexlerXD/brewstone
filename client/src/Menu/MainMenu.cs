@@ -465,7 +465,7 @@ public partial class MainMenu : Control
             return;
         }
 
-        _format.Select(Math.Clamp(config.GetValue("game", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
+        _format.Select(FormatIndex(Settings.FormatId(config, "game")));
         _mode.Select(Math.Clamp(config.GetValue("game", "mode", 0).AsInt32(), 0, 1));
         _seed.Text = config.GetValue("game", "seed", "").AsString();
         _cheats.ButtonPressed = config.GetValue("game", "cheats", true).AsBool();
@@ -486,7 +486,7 @@ public partial class MainMenu : Control
     private void SaveSettings() => Settings.Update(config =>
     {
         config.SetValue("data", "path", _dataPath.Text.Trim());
-        config.SetValue("game", "format", _format.Selected);
+        config.SetValue("game", "format", SelectedFormat?.Id ?? "none");
         config.SetValue("game", "mode", _mode.Selected);
         config.SetValue("game", "seed", _seed.Text.Trim());
         config.SetValue("game", "cheats", _cheats.ButtonPressed);

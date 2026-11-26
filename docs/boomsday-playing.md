@@ -15,7 +15,7 @@
 ## В клиенте
 
 1. Откройте `client/` в **Godot 4.7 .NET** (проверено 4.7.2).
-2. Выберите **Standard: The Boomsday Project release** или **final** и нажмите
+2. Выберите **Standard: The Boomsday Project (August 2018)** или **Standard: The Boomsday Project (October 2018)** и нажмите
    «Скачать», если данных нужного билда ещё нет.
 3. Соберите колоду в редакторе либо вставьте один из [трёх готовых кодов](boomsday-decks.md).
    Поддерживается и однокарточная колода Whizbang: герой и один из 18 исторических

@@ -1,7 +1,7 @@
 // Final balance snapshot before Rastakhan's Rumble; includes October 18, 2018 nerfs.
 {
   "id": "standard-boomsday-final",
-  "name": "Standard: The Boomsday Project final",
+  "name": "Standard: The Boomsday Project (October 2018)",
   "patch": "12.2.0.27358",
   "date": "2018-10-18",
   "build": "27358",
