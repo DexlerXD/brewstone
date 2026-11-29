@@ -32,7 +32,7 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
+        { "highlightIf", "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
           "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
@@ -396,6 +396,7 @@ internal sealed class CardLoader
             Target = target,
             TargetFilter = targetFilter,
             TargetIf = targetIf,
+            HighlightIf = f.Has("highlightIf") ? ParseConditionValue(f, "highlightIf") : null,
             OnPlay = onPlay,
             Deathrattle = deathrattle,
             Triggers = triggers,

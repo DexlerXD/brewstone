@@ -122,6 +122,15 @@ public partial class MatchScreen
 
         var magneticTarget = drag.Card.MagneticTargets.FirstOrDefault(id =>
             _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget) && widget.GetGlobalRect().HasPoint(mouse));
+        // Hearthstone's insertion gesture: dropping immediately to the left fuses with that mech.
+        if (magneticTarget == 0)
+            magneticTarget = drag.Card.MagneticTargets
+                .Where(id => _characterWidgets.TryGetValue(id, out var candidate) && IsInstanceValid(candidate))
+                .Select(id => (Id: id, Rect: _characterWidgets[id].GetGlobalRect()))
+                .Where(p => mouse.X >= p.Rect.Position.X - p.Rect.Size.X * 0.65f && mouse.X < p.Rect.Position.X
+                    && mouse.Y >= p.Rect.Position.Y - 16 && mouse.Y <= p.Rect.End.Y + 16)
+                .OrderBy(p => p.Rect.Position.X - mouse.X)
+                .Select(p => p.Id).FirstOrDefault();
         int? slot = null;
         if (magneticTarget == 0 && drag.Card.Card!.Type == CardType.Minion && OverOurBoard(mouse)
             && View is { } view && view.Me.Board.Count < global::BrewStone.Engine.Player.MaxBoardSize)

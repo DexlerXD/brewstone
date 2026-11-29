@@ -100,6 +100,9 @@ public sealed record CardDefinition
     /// <summary>The card only takes a target while this holds (SI:7 Agent: "if": "combo").</summary>
     public Effects.Condition? TargetIf { get; init; }
 
+    /// <summary>Optional visible activation condition for scripted play effects.</summary>
+    public Effects.Condition? HighlightIf { get; init; }
+
     /// <summary>Spell effects, minion/weapon battlecry or hero power effect.</summary>
     public IReadOnlyList<EffectSpec> OnPlay { get; init; } = Array.Empty<EffectSpec>();
 

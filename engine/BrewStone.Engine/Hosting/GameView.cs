@@ -304,6 +304,9 @@ public sealed record HandCardView
 
     public bool Playable { get; init; }
 
+    /// <summary>A deterministic, target-independent play bonus is currently active.</summary>
+    public bool ConditionalEffectActive { get; init; }
+
     /// <summary>Ids of friendly minions this card can fuse with this turn.</summary>
     public IReadOnlyList<int> MagneticTargets { get; init; } = Array.Empty<int>();
 
@@ -326,6 +329,40 @@ public sealed record HandCardView
 
     [JsonIgnore]
     public bool IsHidden => Card is null;
+
+    private static bool PreviewSafe(Cards.Effects.Condition condition) => !condition.UsesTarget && condition switch
+    {
+        Cards.Effects.ChanceCondition => false,
+        Cards.Effects.NotCondition negated => PreviewSafe(negated.Inner),
+        Cards.Effects.AllCondition all => all.Conditions.All(PreviewSafe),
+        _ => true,
+    };
+
+    private static bool PreviewMet(Cards.Effects.Condition condition, Cards.Effects.EffectContext context, Card card)
+    {
+        if (condition is Cards.Effects.AllCondition all)
+            return all.Conditions.All(c => PreviewMet(c, context, card));
+        if (condition is Cards.Effects.NotCondition negated)
+            return !PreviewMet(negated.Inner, context, card);
+        if (condition is Cards.Effects.ControlCondition control && !control.Other
+            && control.Player == Cards.PlayerSelector.Friendly && card.Definition.Type == CardType.Minion)
+        {
+            var definition = card.Definition with { Attack = card.Definition.Attack + card.BuffAttack, Health = card.Definition.Health + card.BuffHealth };
+            var count = context.Controller.Board.Count(m => control.Filter is null || control.Filter.Matches(m));
+            if (control.Filter is null || control.Filter.Matches(definition)) count++;
+            return count >= control.Min;
+        }
+        return condition.IsMet(context);
+    }
+
+    private static bool HasActivePlayCondition(Game game, Card card)
+    {
+        var conditions = card.Definition.HighlightIf is { } explicitCondition
+            ? new[] { explicitCondition }
+            : card.Definition.OnPlay.Select(e => e.If).OfType<Cards.Effects.Condition>();
+        var context = new Cards.Effects.EffectContext(game, card.Owner, card, null);
+        return conditions.Any(c => PreviewSafe(c) && PreviewMet(c, context, card));
+    }
 
     internal static HandCardView Build(Game game, Card card, bool visible, bool isCurrent)
     {
@@ -353,6 +390,7 @@ public sealed record HandCardView
             Attack = definition.Attack + card.BuffAttack,
             Health = (definition.Type == CardType.Weapon ? definition.Durability : definition.Health) + card.BuffHealth,
             Playable = playable && (options.Count == 0 || options.Any(o => o.Playable)),
+            ConditionalEffectActive = HasActivePlayCondition(game, card),
             MagneticTargets = playable ? game.GetMagneticTargets(card).Select(m => m.Id).ToArray() : Array.Empty<int>(),
             Options = options,
             Targeting = playable && options.Count == 0 ? game.GetPlayTargeting(card.Id) : Targeting.None,

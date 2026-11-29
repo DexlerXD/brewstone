@@ -290,6 +290,12 @@ public partial class MatchScreen : Control
     {
         if (_mode != Mode.ChoosingPosition || _pending is null)
             return;
+        if (View is { } view && position < view.Me.Board.Count
+            && _pending.MagneticTargets.Contains(view.Me.Board[position].Id))
+        {
+            CompleteMagneticPlay(view.Me.Board[position].Id);
+            return;
+        }
         _pending = _pending with { Position = position };
         AfterPosition();
     }
