@@ -72,9 +72,15 @@ public sealed class SelfDamagedCondition : Condition
 public sealed class HoldingCondition : Condition
 {
     public required Filter Filter { get; init; }
+    public bool CurrentCost { get; init; }
+    public bool? StartedInDeck { get; init; }
+    public IReadOnlyList<CardClass> NotClasses { get; init; } = Array.Empty<CardClass>();
 
     public override bool IsMet(EffectContext context) =>
-        context.Controller.Hand.Any(card => card != context.Source && Filter.Matches(card.Definition));
+        context.Controller.Hand.Any(card => card != context.Source
+            && (StartedInDeck is null || card.StartedInDeck == StartedInDeck)
+            && !NotClasses.Contains(card.Definition.Class)
+            && Filter.Matches(CurrentCost ? card.Definition with { Cost = context.Game.GetCost(card) } : card.Definition));
 }
 
 /// <summary>

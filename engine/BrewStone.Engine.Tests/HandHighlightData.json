@@ -1,0 +1,263 @@
+[
+  {
+    "cardClass": "ROGUE",
+    "collectible": true,
+    "cost": 1,
+    "dbfId": 268,
+    "id": "CS2_073",
+    "mechanics": [
+      "COMBO"
+    ],
+    "name": "Cold Blood",
+    "rarity": "COMMON",
+    "set": "EXPERT1",
+    "text": "Give a minion +2 Attack. <b>Combo:</b> +4 Attack instead.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "ROGUE",
+    "collectible": true,
+    "cost": 2,
+    "dbfId": 904,
+    "id": "EX1_124",
+    "mechanics": [
+      "COMBO"
+    ],
+    "name": "Eviscerate",
+    "rarity": "COMMON",
+    "set": "EXPERT1",
+    "text": "Deal $2 damage. <b>Combo:</b> Deal $4 damage instead.",
+    "type": "SPELL"
+  },
+  {
+    "attack": 2,
+    "cardClass": "ROGUE",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 391,
+    "durability": 2,
+    "id": "EX1_133",
+    "mechanics": [
+      "BATTLECRY",
+      "COMBO"
+    ],
+    "name": "Perdition's Blade",
+    "rarity": "RARE",
+    "set": "EXPERT1",
+    "text": "<b>Battlecry:</b> Deal 1 damage. <b>Combo:</b> Deal 2 instead.",
+    "type": "WEAPON"
+  },
+  {
+    "attack": 3,
+    "cardClass": "ROGUE",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 1117,
+    "health": 3,
+    "id": "EX1_134",
+    "mechanics": [
+      "COMBO"
+    ],
+    "name": "SI:7 Agent",
+    "rarity": "RARE",
+    "set": "EXPERT1",
+    "text": "<b>Combo:</b> Deal 2 damage.",
+    "type": "MINION"
+  },
+  {
+    "cardClass": "WARRIOR",
+    "collectible": true,
+    "cost": 4,
+    "dbfId": 804,
+    "id": "EX1_408",
+    "name": "Mortal Strike",
+    "rarity": "RARE",
+    "set": "EXPERT1",
+    "text": "Deal $4 damage. If you have 12 or less Health, deal $6 instead.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "HUNTER",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 296,
+    "id": "EX1_539",
+    "name": "Kill Command",
+    "rarity": "FREE",
+    "set": "CORE",
+    "text": "Deal $3 damage. If you control a Beast, deal\n$5 damage instead.",
+    "type": "SPELL"
+  },
+  {
+    "attack": 2,
+    "cardClass": "DRUID",
+    "collectible": true,
+    "cost": 5,
+    "dbfId": 46680,
+    "health": 6,
+    "id": "GIL_130",
+    "mechanics": [
+      "BATTLECRY",
+      "TAUNT"
+    ],
+    "name": "Gloom Stag",
+    "rarity": "EPIC",
+    "set": "GILNEAS",
+    "text": "<b>Taunt</b>\n<b>Battlecry:</b> If your deck has only odd-Cost cards, gain +2/+2.",
+    "type": "MINION"
+  },
+  {
+    "attack": 2,
+    "cardClass": "SHAMAN",
+    "collectible": true,
+    "cost": 2,
+    "dbfId": 46996,
+    "health": 3,
+    "id": "GIL_530",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Murkspark Eel",
+    "rarity": "RARE",
+    "set": "GILNEAS",
+    "text": "<b>Battlecry:</b> If your deck has only even-Cost cards, deal 2 damage.",
+    "type": "MINION"
+  },
+  {
+    "attack": 4,
+    "cardClass": "PRIEST",
+    "collectible": true,
+    "cost": 5,
+    "dbfId": 48444,
+    "health": 4,
+    "id": "GIL_837",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Glitter Moth",
+    "rarity": "EPIC",
+    "set": "GILNEAS",
+    "text": "<b>Battlecry:</b> If your deck has only odd-Cost cards, double the Health of your other minions.",
+    "type": "MINION"
+  },
+  {
+    "attack": 3,
+    "cardClass": "MAGE",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 48445,
+    "health": 3,
+    "id": "GIL_838",
+    "mechanics": [
+      "BATTLECRY",
+      "SPELLPOWER"
+    ],
+    "name": "Black Cat",
+    "rarity": "COMMON",
+    "set": "GILNEAS",
+    "text": "<b>Spell Damage +1</b>\n <b>Battlecry:</b> If your deck has only odd-Cost cards, draw a card.",
+    "type": "MINION"
+  },
+  {
+    "attack": 3,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 45341,
+    "health": 3,
+    "id": "ICC_852",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Prince Taldaram",
+    "rarity": "LEGENDARY",
+    "set": "ICECROWN",
+    "text": "<b>Battlecry:</b> If your deck has no 3-Cost cards, transform into a 3/3 copy of a minion.",
+    "type": "MINION"
+  },
+  {
+    "attack": 2,
+    "cardClass": "PRIEST",
+    "collectible": true,
+    "cost": 3,
+    "dbfId": 46460,
+    "health": 4,
+    "id": "LOOT_528",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Twilight Acolyte",
+    "rarity": "EPIC",
+    "set": "LOOTAPALOOZA",
+    "text": "<b>Battlecry:</b> If you're holding\na Dragon, swap this minion's Attack with another minion's.",
+    "type": "MINION"
+  },
+  {
+    "attack": 3,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 4,
+    "dbfId": 47348,
+    "health": 3,
+    "id": "GIL_624",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Night Prowler",
+    "rarity": "RARE",
+    "set": "GILNEAS",
+    "text": "<b>Battlecry:</b> If this is the only minion in the battlefield, gain +3/+3.",
+    "type": "MINION"
+  },
+  {
+    "attack": 3,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 4,
+    "dbfId": 46102,
+    "health": 3,
+    "id": "ICC_912",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Corpsetaker",
+    "rarity": "EPIC",
+    "set": "ICECROWN",
+    "text": "[x]<b>Battlecry:</b> Gain <b>Taunt</b> if your\ndeck has a <b>Taunt</b> minion.\nRepeat for <b>Divine Shield</b>,\n<b>Lifesteal</b>, <b>Windfury</b>.",
+    "type": "MINION"
+  },
+  {
+    "attack": 5,
+    "cardClass": "ROGUE",
+    "collectible": true,
+    "cost": 5,
+    "dbfId": 39700,
+    "health": 6,
+    "id": "KAR_070",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Ethereal Peddler",
+    "rarity": "RARE",
+    "set": "KARA",
+    "text": "<b>Battlecry:</b> If you're holding any cards from another class, reduce their Cost by (2).",
+    "type": "MINION"
+  },
+  {
+    "attack": 4,
+    "cardClass": "MAGE",
+    "collectible": true,
+    "cost": 4,
+    "dbfId": 46541,
+    "health": 5,
+    "id": "LOOT_537",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Leyline Manipulator",
+    "rarity": "RARE",
+    "set": "LOOTAPALOOZA",
+    "text": "<b>Battlecry:</b> If you're holding any cards that didn't start in your deck, reduce their Cost by (2).",
+    "type": "MINION"
+  }
+]

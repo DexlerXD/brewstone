@@ -493,7 +493,7 @@
       "battlecry": [ { "do": "buffDeck", "attack": 1, "health": 1, "if": { "deckHasNo": { "cost": 2 } } } ] },
     { "id": "ICC_853", "name": "Prince Valanar", "type": "minion",
       "battlecry": [ { "do": "giveKeywords", "keywords": ["lifesteal", "taunt"], "to": "self", "if": { "deckHasNo": { "cost": 4 } } } ] },
-    { "id": "ICC_912", "name": "Corpsetaker", "type": "minion",
+    { "id": "ICC_912", "name": "Corpsetaker", "highlightIf": {"not":{"all":[{"deckHasNo":{"type":"minion","keywords":["taunt"]}},{"deckHasNo":{"type":"minion","keywords":["divineShield"]}},{"deckHasNo":{"type":"minion","keywords":["lifesteal"]}},{"deckHasNo":{"type":"minion","keywords":["windfury"]}}]}}, "type": "minion",
       "battlecry": [ { "do": "script", "name": "corpsetaker" } ] },
     { "id": "LOOT_149", "name": "Corridor Creeper", "type": "minion",
       "handTriggers": [ { "on": "minionDied", "scope": "anyMinion", "effects": [ { "do": "changeCost", "amount": -1 } ] } ] },

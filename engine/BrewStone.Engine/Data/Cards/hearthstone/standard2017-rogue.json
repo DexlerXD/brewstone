@@ -168,7 +168,7 @@
       "deathrattle": [ { "do": "addToHand", "card": "ICC_026t", "count": 2 } ] },
     { "id": "OG_291", "name": "Shadowcaster", "type": "minion", "target": "friendlyMinion",
       "battlecry": [ { "do": "copyToHand", "to": "target", "attack": 1, "health": 1, "cost": 1 } ] },
-    { "id": "KAR_070", "name": "Ethereal Peddler", "type": "minion",
+    { "id": "KAR_070", "name": "Ethereal Peddler", "highlightIf": {"holding":{"notClasses":["neutral","rogue"]}}, "type": "minion",
       "battlecry": [ { "do": "script", "name": "etherealPeddler" } ] },
     { "id": "ICC_910", "name": "Spectral Pillager", "type": "minion",
       "target": { "type": "anyCharacter", "if": "combo" },

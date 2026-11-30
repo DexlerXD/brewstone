@@ -18,7 +18,7 @@
     {"id": "BOT_422a", "name": "Old Growth", "type": "spell", "effects": [{"do": "buff", "attack": 1, "health": 1, "to": "otherFriendlyMinions"}]},
     {"id": "BOT_422b", "name": "New Growth", "type": "spell", "effects": [{"do": "summon", "card": "EX1_158t", "count": 2}]},
     {"id": "BOT_413", "name": "Brainstormer", "type": "minion", "battlecry": [{"do": "script", "name": "brainstormer"}]},
-    {"id": "BOT_550", "name": "Electrowright", "type": "minion", "battlecry": [{"do": "script", "name": "electrowright"}]},
+    {"id": "BOT_550", "name": "Electrowright", "highlightIf": {"holding":{"type":"spell","minCost":5,"currentCost":true}}, "type": "minion", "battlecry": [{"do": "script", "name": "electrowright"}]},
     {"id": "BOT_601", "name": "Meteorologist", "type": "minion", "battlecry": [{"do": "script", "name": "meteorologist"}]},
     {"id": "BOT_256", "name": "Astromancer", "type": "minion", "battlecry": [{"do": "script", "name": "astromancer"}]},
     {"id": "BOT_283", "name": "Pogo-Hopper", "type": "minion", "battlecry": [{"do": "script", "name": "pogoHopperBuff"}]},

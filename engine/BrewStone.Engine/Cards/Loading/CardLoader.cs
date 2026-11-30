@@ -1169,7 +1169,7 @@ internal sealed class CardLoader
         var key = keys[0];
         Condition? condition = key switch
         {
-            "holding" => new HoldingCondition { Filter = ParseFilter(f.Child(key)) },
+            "holding" => ParseHolding(f.Child(key)),
             "playedLastTurn" => new PlayedLastTurnCondition { Filter = ParseFilter(f.Child(key)) },
             "target" => ParseTargetCondition(f.Child(key)),
             "heroHealth" => ParseHeroHealth(f.Child(key)),
@@ -1195,6 +1195,16 @@ internal sealed class CardLoader
         if (condition is not null)
             f.CheckUnknownFields();
         return condition;
+    }
+
+    private static Condition ParseHolding(JsonFields f)
+    {
+        var currentCost = f.Bool("currentCost");
+        bool? started = f.Has("startedInDeck") ? f.Bool("startedInDeck") : null;
+        var notClasses = f.EnumList<CardClass>("notClasses");
+        var filter = ReadFilter(f);
+        f.CheckUnknownFields();
+        return new HoldingCondition { Filter = filter, CurrentCost = currentCost, StartedInDeck = started, NotClasses = notClasses };
     }
 
     private static Condition ParseControl(JsonFields f, bool enemy)
