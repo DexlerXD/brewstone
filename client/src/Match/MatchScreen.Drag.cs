@@ -32,6 +32,40 @@ public partial class MatchScreen
     /// <summary>Where a dragged minion would go on our board (the gap), if it's over the board.</summary>
     private int? _dragSlot;
     private int? _dragMagneticTarget;
+    private MagneticBeam _magneticBeam = null!;
+
+    private string UnplayableCardMessage(HandCardView card) =>
+        card.Cost > View!.Me.Mana ? "Недостаточно маны."
+        : View.Me.Board.Count >= global::BrewStone.Engine.Player.MaxBoardSize
+            && card.Keywords.HasFlag(Keyword.Magnetic)
+            ? "Полный стол: в этом историческом формате для магнетизма нужно свободное место."
+        : "Эту карту сейчас нельзя разыграть.";
+
+    private void UpdateMagneticAttraction()
+    {
+        if (!CanAct || _drag is not { Dragging: true, Ghost: { } ghost } drag || !IsInstanceValid(ghost)
+            || View?.Me.Hand.FirstOrDefault(c => c.Id == drag.Card.Id) is not { Playable: true } card)
+        {
+            _magneticBeam.Clear();
+            return;
+        }
+
+        var mouse = GetGlobalMousePosition();
+        var candidates = card.MagneticTargets
+            .Where(id => _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget))
+            .Select(id => (Id: id, Rect: _characterWidgets[id].GetGlobalRect()))
+            .Select(p => (p.Id, p.Rect, Distance: mouse.DistanceTo(new Vector2(
+                Mathf.Clamp(mouse.X, p.Rect.Position.X, p.Rect.End.X),
+                Mathf.Clamp(mouse.Y, p.Rect.Position.Y, p.Rect.End.Y)))))
+            .Where(p => p.Distance < 160)
+            .OrderBy(p => p.Id == _dragMagneticTarget ? 0 : 1).ThenBy(p => p.Distance).ToList();
+        if (candidates.Count == 0) { _magneticBeam.Clear(); return; }
+        var target = candidates[0];
+        var destination = target.Rect.GetCenter();
+        var origin = ghost.GetGlobalRect().GetCenter();
+        origin += (destination - origin).Normalized() * Mathf.Min(ghost.Size.X * 0.3f, origin.DistanceTo(destination) * 0.3f);
+        _magneticBeam.ShowAttraction(origin, destination, 1 - target.Distance / 160f, target.Id == _dragMagneticTarget);
+    }
 
     private void OnHandCardPressed(HandCardView card)
     {
@@ -85,7 +119,7 @@ public partial class MatchScreen
         if (!card.Playable)
         {
             _drag = null;
-            ShowToast(card.Cost > View.Me.Mana ? "Недостаточно маны." : "Эту карту сейчас нельзя разыграть.");
+            ShowToast(UnplayableCardMessage(card));
             return;
         }
 
@@ -195,6 +229,7 @@ public partial class MatchScreen
 
     private void EndDrag()
     {
+        _magneticBeam.Clear();
         if (_drag?.Ghost is { } ghost && IsInstanceValid(ghost))
             ghost.QueueFree();
         foreach (var child in _floats.GetChildren())

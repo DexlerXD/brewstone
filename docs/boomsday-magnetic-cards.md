@@ -80,6 +80,9 @@ Kangor восстанавливает магнитные улучшения до
 - [Magnetic](https://hearthstone.wiki.gg/wiki/Magnetic): различие розыгрыша и
   призыва, отсутствие цели после слияния, перенос чар из руки. Разрешение слияния
   при полном столе относится к 26.2 и к срезам 12.x не применяется.
+- [Официальные примечания к патчу 26.2](https://news.blizzard.com/en-us/article/23935322/26-2-patch-notes),
+  2023-05-09: отдельно объявляют возможность Magnetize при полном столе во всех
+  режимах. Повторно проверено 2026-12-01; правило 12.x оставлено без изменения.
 - [Discover](https://hearthstone.wiki.gg/wiki/Discover): прежний классовый бонус,
   отменённый в 15.2.
 - [Zerek's Cloning Gallery](https://hearthstone.wiki.gg/wiki/Zerek%27s_Cloning_Gallery)

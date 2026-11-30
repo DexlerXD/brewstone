@@ -95,6 +95,8 @@ public partial class MatchScreen
         AddChild(_theirArrow);
         _myArrow = new AimArrow { Visible = false };
         AddChild(_myArrow);
+        _magneticBeam = new MagneticBeam();
+        AddChild(_magneticBeam);
 
         _previewLayer = new Control { Size = new Vector2(1920, 1080), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_previewLayer);

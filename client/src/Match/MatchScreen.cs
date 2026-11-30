@@ -149,6 +149,7 @@ public partial class MatchScreen : Control
         UpdateAim(delta);
         UpdateTilt();
         UpdateBoardLean();
+        UpdateMagneticAttraction();
 
         if (changed)
             Render();
@@ -257,7 +258,7 @@ public partial class MatchScreen : Control
 
         if (!card.Playable)
         {
-            ShowToast(card.Cost > View.Me.Mana ? "Недостаточно маны." : "Эту карту сейчас нельзя разыграть.");
+            ShowToast(UnplayableCardMessage(card));
             return;
         }
 
