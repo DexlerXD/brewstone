@@ -10,10 +10,10 @@
     "mechanics": [
       "AURA"
     ],
-    "name": "Naga Sea Witch",
+    "name": "Fixture LOE_038",
     "rarity": "EPIC",
     "set": "LOE",
-    "text": "Your cards cost (5).",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -22,10 +22,10 @@
     "cost": 1,
     "dbfId": 43128,
     "id": "LOOT_017",
-    "name": "Dark Pact",
+    "name": "Fixture LOOT_017",
     "rarity": "COMMON",
     "set": "LOOTAPALOOZA",
-    "text": "Destroy a friendly minion. Restore #8 Health to your hero.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -34,10 +34,10 @@
     "cost": 4,
     "dbfId": 43384,
     "id": "LOOT_093",
-    "name": "Call to Arms",
+    "name": "Fixture LOOT_093",
     "rarity": "EPIC",
     "set": "LOOTAPALOOZA",
-    "text": "[x]<b>Recruit</b> 3 minions that\n cost (2) or less.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -51,10 +51,10 @@
     "mechanics": [
       "DEATHRATTLE"
     ],
-    "name": "Possessed Lackey",
+    "name": "Fixture LOOT_306",
     "rarity": "RARE",
     "set": "LOOTAPALOOZA",
-    "text": "<b>Deathrattle:</b> <b>Recruit</b> a Demon.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -68,10 +68,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Spiteful Summoner",
+    "name": "Fixture LOOT_539",
     "rarity": "EPIC",
     "set": "LOOTAPALOOZA",
-    "text": "[x]<b>Battlecry:</b> Reveal a spell\nfrom your deck. Summon\n a random minion with\nthe same Cost.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -82,9 +82,9 @@
     "mechanics": [
       "RITUAL"
     ],
-    "name": "Crystal Core",
+    "name": "Fixture UNG_067t1",
     "set": "UNGORO",
-    "text": "For the rest of the game, your minions are 5/5.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   }
 ]

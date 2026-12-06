@@ -8,10 +8,10 @@
     "mechanics": [
       "COMBO"
     ],
-    "name": "Cold Blood",
+    "name": "Fixture CS2_073",
     "rarity": "COMMON",
     "set": "EXPERT1",
-    "text": "Give a minion +2 Attack. <b>Combo:</b> +4 Attack instead.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -23,10 +23,10 @@
     "mechanics": [
       "COMBO"
     ],
-    "name": "Eviscerate",
+    "name": "Fixture EX1_124",
     "rarity": "COMMON",
     "set": "EXPERT1",
-    "text": "Deal $2 damage. <b>Combo:</b> Deal $4 damage instead.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -41,10 +41,10 @@
       "BATTLECRY",
       "COMBO"
     ],
-    "name": "Perdition's Blade",
+    "name": "Fixture EX1_133",
     "rarity": "RARE",
     "set": "EXPERT1",
-    "text": "<b>Battlecry:</b> Deal 1 damage. <b>Combo:</b> Deal 2 instead.",
+    "text": "Fixture ability.",
     "type": "WEAPON"
   },
   {
@@ -58,10 +58,10 @@
     "mechanics": [
       "COMBO"
     ],
-    "name": "SI:7 Agent",
+    "name": "Fixture EX1_134",
     "rarity": "RARE",
     "set": "EXPERT1",
-    "text": "<b>Combo:</b> Deal 2 damage.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -70,10 +70,10 @@
     "cost": 4,
     "dbfId": 804,
     "id": "EX1_408",
-    "name": "Mortal Strike",
+    "name": "Fixture EX1_408",
     "rarity": "RARE",
     "set": "EXPERT1",
-    "text": "Deal $4 damage. If you have 12 or less Health, deal $6 instead.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -82,10 +82,10 @@
     "cost": 3,
     "dbfId": 296,
     "id": "EX1_539",
-    "name": "Kill Command",
+    "name": "Fixture EX1_539",
     "rarity": "FREE",
     "set": "CORE",
-    "text": "Deal $3 damage. If you control a Beast, deal\n$5 damage instead.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -100,10 +100,10 @@
       "BATTLECRY",
       "TAUNT"
     ],
-    "name": "Gloom Stag",
+    "name": "Fixture GIL_130",
     "rarity": "EPIC",
     "set": "GILNEAS",
-    "text": "<b>Taunt</b>\n<b>Battlecry:</b> If your deck has only odd-Cost cards, gain +2/+2.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -117,10 +117,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Murkspark Eel",
+    "name": "Fixture GIL_530",
     "rarity": "RARE",
     "set": "GILNEAS",
-    "text": "<b>Battlecry:</b> If your deck has only even-Cost cards, deal 2 damage.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -134,10 +134,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Glitter Moth",
+    "name": "Fixture GIL_837",
     "rarity": "EPIC",
     "set": "GILNEAS",
-    "text": "<b>Battlecry:</b> If your deck has only odd-Cost cards, double the Health of your other minions.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -152,10 +152,10 @@
       "BATTLECRY",
       "SPELLPOWER"
     ],
-    "name": "Black Cat",
+    "name": "Fixture GIL_838",
     "rarity": "COMMON",
     "set": "GILNEAS",
-    "text": "<b>Spell Damage +1</b>\n <b>Battlecry:</b> If your deck has only odd-Cost cards, draw a card.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -169,10 +169,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Prince Taldaram",
+    "name": "Fixture ICC_852",
     "rarity": "LEGENDARY",
     "set": "ICECROWN",
-    "text": "<b>Battlecry:</b> If your deck has no 3-Cost cards, transform into a 3/3 copy of a minion.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -186,10 +186,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Twilight Acolyte",
+    "name": "Fixture LOOT_528",
     "rarity": "EPIC",
     "set": "LOOTAPALOOZA",
-    "text": "<b>Battlecry:</b> If you're holding\na Dragon, swap this minion's Attack with another minion's.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -203,10 +203,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Night Prowler",
+    "name": "Fixture GIL_624",
     "rarity": "RARE",
     "set": "GILNEAS",
-    "text": "<b>Battlecry:</b> If this is the only minion in the battlefield, gain +3/+3.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -220,10 +220,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Corpsetaker",
+    "name": "Fixture ICC_912",
     "rarity": "EPIC",
     "set": "ICECROWN",
-    "text": "[x]<b>Battlecry:</b> Gain <b>Taunt</b> if your\ndeck has a <b>Taunt</b> minion.\nRepeat for <b>Divine Shield</b>,\n<b>Lifesteal</b>, <b>Windfury</b>.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -237,10 +237,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Ethereal Peddler",
+    "name": "Fixture KAR_070",
     "rarity": "RARE",
     "set": "KARA",
-    "text": "<b>Battlecry:</b> If you're holding any cards from another class, reduce their Cost by (2).",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -254,10 +254,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Leyline Manipulator",
+    "name": "Fixture LOOT_537",
     "rarity": "RARE",
     "set": "LOOTAPALOOZA",
-    "text": "<b>Battlecry:</b> If you're holding any cards that didn't start in your deck, reduce their Cost by (2).",
+    "text": "Fixture ability.",
     "type": "MINION"
   }
 ]

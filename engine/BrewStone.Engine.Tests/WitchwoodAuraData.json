@@ -1,11 +1,11 @@
 [
-  {"attack": 3, "cardClass": "WARLOCK", "collectible": true, "cost": 6, "health": 7, "id": "GIL_618", "mechanics": ["AURA"], "name": "Glinda Crowskin", "set": "GILNEAS", "type": "MINION"},
-  {"attack": 3, "cardClass": "DRUID", "collectible": true, "cost": 5, "health": 7, "id": "GIL_800", "mechanics": ["AURA"], "name": "Duskfallen Aviana", "set": "GILNEAS", "type": "MINION"},
-  {"cardClass": "PALADIN", "collectible": true, "cost": 2, "id": "GIL_203", "name": "Rebuke", "set": "GILNEAS", "type": "SPELL"},
-  {"attack": 4, "cardClass": "NEUTRAL", "collectible": true, "cost": 5, "health": 4, "id": "GIL_646", "name": "Clockwork Automaton", "race": "MECHANICAL", "set": "GILNEAS", "type": "MINION"},
-  {"attack": 3, "cardClass": "ROGUE", "collectible": true, "cost": 4, "health": 5, "id": "GIL_510", "mechanics": ["TRIGGER_VISUAL"], "name": "Mistwraith", "set": "GILNEAS", "type": "MINION"},
-  {"attack": 2, "cardClass": "ROGUE", "collectible": true, "cost": 4, "durability": 2, "id": "GIL_672", "mechanics": ["LIFESTEAL"], "name": "Spectral Cutlass", "set": "GILNEAS", "type": "WEAPON"},
-  {"cardClass": "HUNTER", "collectible": true, "cost": 2, "id": "GIL_577", "mechanics": ["SECRET"], "name": "Rat Trap", "set": "GILNEAS", "type": "SPELL"},
-  {"cardClass": "PALADIN", "collectible": true, "cost": 1, "id": "GIL_903", "mechanics": ["SECRET"], "name": "Hidden Wisdom", "set": "GILNEAS", "type": "SPELL"},
-  {"attack": 6, "cardClass": "HUNTER", "cost": 6, "health": 6, "id": "GIL_577t", "name": "Doom Rat", "race": "BEAST", "set": "GILNEAS", "type": "MINION"}
+  {"attack": 3, "cardClass": "WARLOCK", "collectible": true, "cost": 6, "health": 7, "id": "GIL_618", "mechanics": ["AURA"], "name": "Fixture GIL_618", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 3, "cardClass": "DRUID", "collectible": true, "cost": 5, "health": 7, "id": "GIL_800", "mechanics": ["AURA"], "name": "Fixture GIL_800", "set": "GILNEAS", "type": "MINION"},
+  {"cardClass": "PALADIN", "collectible": true, "cost": 2, "id": "GIL_203", "name": "Fixture GIL_203", "set": "GILNEAS", "type": "SPELL"},
+  {"attack": 4, "cardClass": "NEUTRAL", "collectible": true, "cost": 5, "health": 4, "id": "GIL_646", "name": "Fixture GIL_646", "race": "MECHANICAL", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 3, "cardClass": "ROGUE", "collectible": true, "cost": 4, "health": 5, "id": "GIL_510", "mechanics": ["TRIGGER_VISUAL"], "name": "Fixture GIL_510", "set": "GILNEAS", "type": "MINION"},
+  {"attack": 2, "cardClass": "ROGUE", "collectible": true, "cost": 4, "durability": 2, "id": "GIL_672", "mechanics": ["LIFESTEAL"], "name": "Fixture GIL_672", "set": "GILNEAS", "type": "WEAPON"},
+  {"cardClass": "HUNTER", "collectible": true, "cost": 2, "id": "GIL_577", "mechanics": ["SECRET"], "name": "Fixture GIL_577", "set": "GILNEAS", "type": "SPELL"},
+  {"cardClass": "PALADIN", "collectible": true, "cost": 1, "id": "GIL_903", "mechanics": ["SECRET"], "name": "Fixture GIL_903", "set": "GILNEAS", "type": "SPELL"},
+  {"attack": 6, "cardClass": "HUNTER", "cost": 6, "health": 6, "id": "GIL_577t", "name": "Fixture GIL_577t", "race": "BEAST", "set": "GILNEAS", "type": "MINION"}
 ]

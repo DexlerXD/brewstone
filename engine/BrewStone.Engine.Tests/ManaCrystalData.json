@@ -10,10 +10,10 @@
     "mechanics": [
       "DEATHRATTLE"
     ],
-    "name": "Twig of the World Tree",
+    "name": "Fixture LOOT_392",
     "rarity": "LEGENDARY",
     "set": "LOOTAPALOOZA",
-    "text": "<b>Deathrattle:</b> Gain 10 Mana Crystals.",
+    "text": "Fixture ability.",
     "type": "WEAPON"
   },
   {
@@ -27,10 +27,10 @@
     "mechanics": [
       "BATTLECRY"
     ],
-    "name": "Acidic Swamp Ooze",
+    "name": "Fixture EX1_066",
     "rarity": "FREE",
     "set": "CORE",
-    "text": "<b>Battlecry:</b> Destroy your opponent's weapon.",
+    "text": "Fixture ability.",
     "type": "MINION"
   },
   {
@@ -42,10 +42,10 @@
     "mechanics": [
       "CHOOSE_ONE"
     ],
-    "name": "Nourish",
+    "name": "Fixture EX1_164",
     "rarity": "RARE",
     "set": "EXPERT1",
-    "text": "<b>Choose One -</b> Gain 2 Mana Crystals; or Draw 3 cards.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -53,9 +53,9 @@
     "cost": 0,
     "dbfId": 451,
     "id": "EX1_164a",
-    "name": "Nourish",
+    "name": "Fixture EX1_164a",
     "set": "EXPERT1",
-    "text": "Gain 2 Mana Crystals.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -63,9 +63,9 @@
     "cost": 0,
     "dbfId": 325,
     "id": "EX1_164b",
-    "name": "Nourish",
+    "name": "Fixture EX1_164b",
     "set": "EXPERT1",
-    "text": "Draw 3 cards.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   },
   {
@@ -74,10 +74,10 @@
     "cost": 1,
     "dbfId": 47887,
     "id": "BOT_054",
-    "name": "Biology Project",
+    "name": "Fixture BOT_054",
     "rarity": "COMMON",
     "set": "BOOMSDAY",
-    "text": "Each player gains 2 Mana Crystals.",
+    "text": "Fixture ability.",
     "type": "SPELL"
   }
 ]
