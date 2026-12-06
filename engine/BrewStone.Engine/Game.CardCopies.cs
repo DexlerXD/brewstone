@@ -18,13 +18,16 @@ public sealed partial class Game
         copy.ReflectsPlays = original.ReflectsPlays;
         copy.ExpiresAtTurnEnd = original.ExpiresAtTurnEnd;
         copy.ShiftsInto = original.ShiftsInto;
+        copy.CopiesLastMinionPlayed = original.CopiesLastMinionPlayed;
+        copy.LastMinionCopyTemplate = original.LastMinionCopyTemplate;
+        copy.DiscardAtTurnEndOf = original.DiscardAtTurnEndOf;
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
         foreach (var (key, value) in original.Counts)
             copy.Counts[key] = value;
     }
 
-    /// <summary>Adds a copy of a card, keeping individual enchantments and discounts. This is creation, not a draw.</summary>
+    /// <summary>Adds a copy to hand, with enchantments if the format and source zone allow it.</summary>
     public Card? CopyCardToHand(Player player, Card original)
     {
         var copy = Register(new Card(NextId(), original.Definition, player) { CreatedBy = CurrentEffectCardId() });
@@ -33,26 +36,51 @@ public sealed partial class Game
             Raise(new CardBurned(player.Index, copy.Id, copy.Definition.Id));
             return null;
         }
-        CopyCardProperties(original, copy);
+        // The destination is hand. From patch 12.0, only a source in hand or deck retains its properties.
+        if (!Rules.CopiesRetainEnchantmentsByZone || original.Owner.Hand.Contains(original) || original.Owner.Deck.Contains(original))
+            CopyCardProperties(original, copy);
+        // Shifter Zerus's ongoing transformation belongs to the original, not its copied form.
+        if (Rules.CopiesRetainEnchantmentsByZone)
+            copy.ShiftsInto = null;
         player.Hand.Add(copy);
         Raise(new CardAddedToHand(player.Index, copy.Id, copy.Definition.Id));
+        return Rules.CopiesRetainEnchantmentsByZone ? Identify(copy) : copy;
+    }
+
+    /// <summary>Shuffles a copy into a deck; only deck-to-deck copies keep enchantments from patch 12.0.</summary>
+    internal Card ShuffleCardCopyIntoDeck(Player player, Card original, bool triggerShuffle = true)
+    {
+        var copy = ShuffleCardIntoDeck(player, original.Definition, triggerShuffle);
+        if (Rules.CopiesRetainEnchantmentsByZone && original.Owner.Deck.Contains(original))
+            CopyCardProperties(original, copy);
+        copy.ShiftsInto = null;
         return copy;
     }
 
+    /// <summary>Summons an enchanted copy of a card in hand or deck without moving the original.</summary>
+    internal Minion? SummonCardCopy(Player player, Card original) => SummonCardCopy(player, original, null, null);
+
     /// <summary>Summons a copy of a card with fixed stats before summon triggers, without removing the original.</summary>
-    public Minion? SummonCardCopy(Player player, Card original, int attack, int health)
+    public Minion? SummonCardCopy(Player player, Card original, int? attack, int? health)
     {
         if (player.IsBoardFull || original.Definition.Type != CardType.Minion)
             return null;
         var copy = Register(new Card(NextId(), original.Definition, player) { CreatedBy = CurrentEffectCardId() });
         CopyCardProperties(original, copy);
-        copy.BuffAttack = attack - copy.Definition.Attack;
-        copy.BuffHealth = health - copy.Definition.Health;
+        if (attack is { } newAttack)
+            copy.BuffAttack = newAttack - copy.Definition.Attack;
+        if (health is { } newHealth)
+            copy.BuffHealth = newHealth - copy.Definition.Health;
         // Fixed stats replace earlier stat enchantments while preserving keywords/deathrattles.
         foreach (var enchantment in copy.Enchantments)
-            (enchantment.Attack, enchantment.Health, enchantment.SetAttack, enchantment.SetHealth) = (0, 0, null, null);
+        {
+            if (attack is not null)
+                (enchantment.Attack, enchantment.SetAttack) = (0, null);
+            if (health is not null)
+                (enchantment.Health, enchantment.SetHealth) = (0, null);
+        }
         copy.Enchantments.RemoveAll(e => e.IsEmpty);
-        if (CurrentEffectCardId() is { } source)
+        if ((attack is not null || health is not null) && CurrentEffectCardId() is { } source)
             copy.Enchantments.Add(new Enchantment { SourceCardId = source, SetAttack = attack, SetHealth = health });
         return SummonFromCard(copy, player.Board.Count);
     }

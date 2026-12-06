@@ -34,6 +34,8 @@ public partial class MatchScreen : Control
     private sealed record PendingAction(ActionKind Kind, int SourceId, int? Option, Targeting Targeting)
     {
         public int? Position { get; init; }
+        public IReadOnlyList<int> MagneticTargets { get; init; } = Array.Empty<int>();
+        public bool Magnetize { get; init; }
     }
 
     private MatchConfig _config = null!;
@@ -147,6 +149,7 @@ public partial class MatchScreen : Control
         UpdateAim(delta);
         UpdateTilt();
         UpdateBoardLean();
+        UpdateMagneticAttraction();
 
         if (changed)
             Render();
@@ -255,7 +258,7 @@ public partial class MatchScreen : Control
 
         if (!card.Playable)
         {
-            ShowToast(card.Cost > View.Me.Mana ? "Недостаточно маны." : "Эту карту сейчас нельзя разыграть.");
+            ShowToast(UnplayableCardMessage(card));
             return;
         }
 
@@ -271,7 +274,7 @@ public partial class MatchScreen : Control
     private void BeginPlay(HandCardView card, int? option)
     {
         var targeting = option is { } index ? card.Options[index].Targeting : card.Targeting;
-        _pending = new PendingAction(ActionKind.PlayCard, card.Id, option, targeting);
+        _pending = new PendingAction(ActionKind.PlayCard, card.Id, option, targeting) { MagneticTargets = card.MagneticTargets };
 
         if (card.Card!.Type == CardType.Minion && View!.Me.Board.Count > 0)
         {
@@ -288,6 +291,12 @@ public partial class MatchScreen : Control
     {
         if (_mode != Mode.ChoosingPosition || _pending is null)
             return;
+        if (View is { } view && position < view.Me.Board.Count
+            && _pending.MagneticTargets.Contains(view.Me.Board[position].Id))
+        {
+            CompleteMagneticPlay(view.Me.Board[position].Id);
+            return;
+        }
         _pending = _pending with { Position = position };
         AfterPosition();
     }
@@ -307,6 +316,25 @@ public partial class MatchScreen : Control
         Complete(null);
     }
 
+    private void CompleteMagneticPlay(int targetId)
+    {
+        if (_pending is not { } pending || View is not { } view)
+            return;
+
+        for (var i = 0; i < view.Me.Board.Count; i++)
+        {
+            if (view.Me.Board[i].Id != targetId)
+                continue;
+
+            _pending = pending with { Position = i, Magnetize = true };
+            Complete(null);
+            return;
+        }
+
+        CancelAction();
+        Render();
+    }
+
     private void Complete(int? target)
     {
         if (_pending is not { } pending)
@@ -314,7 +342,11 @@ public partial class MatchScreen : Control
 
         Command command = pending.Kind switch
         {
-            ActionKind.PlayCard => new PlayCardCommand(pending.SourceId, target, pending.Position, pending.Option) { Player = _viewer },
+            ActionKind.PlayCard => new PlayCardCommand(pending.SourceId, target, pending.Position, pending.Option)
+            {
+                Player = _viewer,
+                Magnetize = pending.Magnetize,
+            },
             ActionKind.HeroPower => new HeroPowerCommand(target, pending.Option) { Player = _viewer },
             _ => new AttackCommand(pending.SourceId, target ?? 0) { Player = _viewer },
         };
@@ -328,6 +360,13 @@ public partial class MatchScreen : Control
         {
             CancelAction();
             Render();
+            return;
+        }
+
+        if (_mode == Mode.ChoosingPosition)
+        {
+            if (_pending is { } pending && pending.MagneticTargets.Contains(character.Id))
+                CompleteMagneticPlay(character.Id);
             return;
         }
 

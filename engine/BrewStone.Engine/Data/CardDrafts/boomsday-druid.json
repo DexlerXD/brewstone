@@ -1,0 +1,42 @@
+// The Boomsday Project — Druid cards
+[
+  {
+    "id": "BOT_422",
+    "behavior": {
+      // Tending Tauren - 3/4
+      // Choose One - Give your other minions +1/+1; or Summon two 2/2 Treants.
+      "chooseOne": [
+        {
+          "onPlay": [
+            {"buff": {"selector": "otherFriendlyMinions", "attack": 1, "health": 1}}
+          ]
+        },
+        {
+          "onPlay": [
+            {"summon": {"card": "EX1_158t", "count": 2}}
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "BOT_434",
+    "behavior": {
+      // Flobbidinous Floop - 3/4 Legendary
+      // While in your hand, this is a 3/4 copy of the last minion you played.
+      "handEffect": [
+        {"special": "floopCopy"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_523",
+    "behavior": {
+      // Mulchmuncher - 8/8 Elemental
+      // Rush. Costs (1) less for each friendly minion that died this game.
+      "costModifier": [
+        {"special": "mulchmuncherDiscount"}
+      ]
+    }
+  }
+]

@@ -1,4 +1,5 @@
 using BrewStone.Client.Ui;
+using BrewStone.Engine;
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Hosting;
 using Godot;
@@ -30,6 +31,41 @@ public partial class MatchScreen
 
     /// <summary>Where a dragged minion would go on our board (the gap), if it's over the board.</summary>
     private int? _dragSlot;
+    private int? _dragMagneticTarget;
+    private MagneticBeam _magneticBeam = null!;
+
+    private string UnplayableCardMessage(HandCardView card) =>
+        card.Cost > View!.Me.Mana ? "Недостаточно маны."
+        : View.Me.Board.Count >= global::BrewStone.Engine.Player.MaxBoardSize
+            && card.Keywords.HasFlag(Keyword.Magnetic)
+            ? "Полный стол: в этом историческом формате для магнетизма нужно свободное место."
+        : "Эту карту сейчас нельзя разыграть.";
+
+    private void UpdateMagneticAttraction()
+    {
+        if (!CanAct || _drag is not { Dragging: true, Ghost: { } ghost } drag || !IsInstanceValid(ghost)
+            || View?.Me.Hand.FirstOrDefault(c => c.Id == drag.Card.Id) is not { Playable: true } card)
+        {
+            _magneticBeam.Clear();
+            return;
+        }
+
+        var mouse = GetGlobalMousePosition();
+        var candidates = card.MagneticTargets
+            .Where(id => _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget))
+            .Select(id => (Id: id, Rect: _characterWidgets[id].GetGlobalRect()))
+            .Select(p => (p.Id, p.Rect, Distance: mouse.DistanceTo(new Vector2(
+                Mathf.Clamp(mouse.X, p.Rect.Position.X, p.Rect.End.X),
+                Mathf.Clamp(mouse.Y, p.Rect.Position.Y, p.Rect.End.Y)))))
+            .Where(p => p.Distance < 160)
+            .OrderBy(p => p.Id == _dragMagneticTarget ? 0 : 1).ThenBy(p => p.Distance).ToList();
+        if (candidates.Count == 0) { _magneticBeam.Clear(); return; }
+        var target = candidates[0];
+        var destination = target.Rect.GetCenter();
+        var origin = ghost.GetGlobalRect().GetCenter();
+        origin += (destination - origin).Normalized() * Mathf.Min(ghost.Size.X * 0.3f, origin.DistanceTo(destination) * 0.3f);
+        _magneticBeam.ShowAttraction(origin, destination, 1 - target.Distance / 160f, target.Id == _dragMagneticTarget);
+    }
 
     private void OnHandCardPressed(HandCardView card)
     {
@@ -83,7 +119,7 @@ public partial class MatchScreen
         if (!card.Playable)
         {
             _drag = null;
-            ShowToast(card.Cost > View.Me.Mana ? "Недостаточно маны." : "Эту карту сейчас нельзя разыграть.");
+            ShowToast(UnplayableCardMessage(card));
             return;
         }
 
@@ -118,12 +154,26 @@ public partial class MatchScreen
 
         ghost.Position = mouse - ghost.Size / 2;
 
+        var magneticTarget = drag.Card.MagneticTargets.FirstOrDefault(id =>
+            _characterWidgets.TryGetValue(id, out var widget) && IsInstanceValid(widget) && widget.GetGlobalRect().HasPoint(mouse));
+        // Hearthstone's insertion gesture: dropping immediately to the left fuses with that mech.
+        if (magneticTarget == 0)
+            magneticTarget = drag.Card.MagneticTargets
+                .Where(id => _characterWidgets.TryGetValue(id, out var candidate) && IsInstanceValid(candidate))
+                .Select(id => (Id: id, Rect: _characterWidgets[id].GetGlobalRect()))
+                .Where(p => mouse.X >= p.Rect.Position.X - p.Rect.Size.X * 0.65f && mouse.X < p.Rect.Position.X
+                    && mouse.Y >= p.Rect.Position.Y - 16 && mouse.Y <= p.Rect.End.Y + 16)
+                .OrderBy(p => p.Rect.Position.X - mouse.X)
+                .Select(p => p.Id).FirstOrDefault();
         int? slot = null;
-        if (drag.Card.Card!.Type == CardType.Minion && OverOurBoard(mouse) && View is { } view && view.Me.Board.Count < 7)
+        if (magneticTarget == 0 && drag.Card.Card!.Type == CardType.Minion && OverOurBoard(mouse)
+            && View is { } view && view.Me.Board.Count < global::BrewStone.Engine.Player.MaxBoardSize)
             slot = SlotAt(view.Me.Board.Count, mouse.X);
-        if (slot != _dragSlot)
+        int? host = magneticTarget == 0 ? null : magneticTarget;
+        if (slot != _dragSlot || host != _dragMagneticTarget)
         {
             _dragSlot = slot;
+            _dragMagneticTarget = host;
             Render();
         }
     }
@@ -133,6 +183,7 @@ public partial class MatchScreen
         var mouse = GetGlobalMousePosition();
         var card = drag.Card;
         var slot = _dragSlot;
+        var magneticTarget = _dragMagneticTarget;
         EndDrag();
 
         // Aiming a spell: dropped on a target plays it, anywhere else puts it back.
@@ -157,6 +208,13 @@ public partial class MatchScreen
             return;
         }
 
+        if (magneticTarget is { } host)
+        {
+            _pending = new PendingAction(ActionKind.PlayCard, card.Id, null, Targeting.None);
+            CompleteMagneticPlay(host);
+            return;
+        }
+
         if (card.Options.Count > 0)
         {
             ShowChooseOne(card.Card!, card.Options, option => BeginPlay(card, option));
@@ -171,6 +229,7 @@ public partial class MatchScreen
 
     private void EndDrag()
     {
+        _magneticBeam.Clear();
         if (_drag?.Ghost is { } ghost && IsInstanceValid(ghost))
             ghost.QueueFree();
         foreach (var child in _floats.GetChildren())
@@ -181,6 +240,7 @@ public partial class MatchScreen
 
         _drag = null;
         _dragSlot = null;
+        _dragMagneticTarget = null;
     }
 
     private Widget? _leaning;

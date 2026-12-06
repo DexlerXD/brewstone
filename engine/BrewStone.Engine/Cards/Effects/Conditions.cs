@@ -13,6 +13,12 @@ public abstract class Condition
     internal virtual bool UsesTarget => false;
 }
 
+/// <summary>"eventWasRightmost": the played card was rightmost before leaving the hand.</summary>
+public sealed class EventWasRightmostCondition : Condition
+{
+    public override bool IsMet(EffectContext context) => context.EventSubject is Card { WasRightmostWhenPlayed: true };
+}
+
 /// <summary>"targetDied": the chosen target is dead (Mortal Coil).</summary>
 public sealed class TargetDiedCondition : Condition
 {
@@ -66,9 +72,15 @@ public sealed class SelfDamagedCondition : Condition
 public sealed class HoldingCondition : Condition
 {
     public required Filter Filter { get; init; }
+    public bool CurrentCost { get; init; }
+    public bool? StartedInDeck { get; init; }
+    public IReadOnlyList<CardClass> NotClasses { get; init; } = Array.Empty<CardClass>();
 
     public override bool IsMet(EffectContext context) =>
-        context.Controller.Hand.Any(card => card != context.Source && Filter.Matches(card.Definition));
+        context.Controller.Hand.Any(card => card != context.Source
+            && (StartedInDeck is null || card.StartedInDeck == StartedInDeck)
+            && !NotClasses.Contains(card.Definition.Class)
+            && Filter.Matches(CurrentCost ? card.Definition with { Cost = context.Game.GetCost(card) } : card.Definition));
 }
 
 /// <summary>

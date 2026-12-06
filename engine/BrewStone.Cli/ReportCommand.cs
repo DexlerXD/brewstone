@@ -1,4 +1,5 @@
 using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Import;
 using BrewStone.Engine.Decks;
 
 namespace BrewStone.Cli;
@@ -11,8 +12,34 @@ internal static class ReportCommand
 {
     public static int Run(Options options)
     {
-        var (cards, dataReport) = options.LoadCards();
         var format = options.Format;
+        var build = format?.Build;
+        string? cachedData = null;
+        if (build is not null && !options.Has("data"))
+        {
+            var locale = options.Get("lang", "enUS");
+            cachedData = Path.Combine("cards-cache", CardDataDownloader.FileName(build, locale));
+            if (!File.Exists(cachedData) && !options.Has("lang"))
+            {
+                var russianData = Path.Combine("cards-cache", CardDataDownloader.FileName(build, "ruRU"));
+                if (File.Exists(russianData))
+                    cachedData = russianData;
+            }
+            if (!File.Exists(cachedData))
+            {
+                Console.Error.WriteLine($"Card data for build {build} is missing. Run 'import --format {format!.Id} --lang {locale}' or pass --data.");
+                return 1;
+            }
+        }
+
+        var (cards, dataReport) = options.LoadCards(cachedData);
+        if (build is not null)
+        {
+            if (cards.DataBuild is null)
+                Console.WriteLine($"Card data has no build label. Coverage for build {build} is unverified.");
+            else if (cards.DataBuild != build)
+                throw new ArgumentException($"Card data is from build {cards.DataBuild}, but format '{format!.Id}' needs build {build}.");
+        }
 
         if (format?.IsInDevelopment == true)
             Console.WriteLine("In development: imported data and partial card coverage do not make this format ready to play.");
@@ -42,7 +69,9 @@ internal static class ReportCommand
             }
         }
 
-        var pool = cards.All
+        var importedPool = build is not null && dataReport is not null;
+        var candidates = importedPool ? dataReport!.Added.Concat(dataReport.Updated) : cards.All;
+        var pool = candidates
             .Where(DeckRules.IsDeckable)
             .Where(c => format is null || format.Allows(c))
             .ToList();
@@ -51,6 +80,11 @@ internal static class ReportCommand
         var implemented = pool.Count(c => c.IsImplemented);
         Console.WriteLine();
         Console.WriteLine($"{title}: {implemented} of {pool.Count} cards implemented ({Percent(implemented, pool.Count)}).");
+        if (importedPool)
+        {
+            var implementedFromData = dataReport!.Added.Count(c => c.IsImplemented && DeckRules.IsDeckable(c) && format!.Allows(c));
+            Console.WriteLine($"  {implementedFromData} implemented from imported data, {implemented - implementedFromData} with behaviour definitions.");
+        }
 
         foreach (var set in pool.GroupBy(c => c.Set).OrderBy(g => g.Key))
         {

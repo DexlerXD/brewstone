@@ -1,0 +1,27 @@
+// The Boomsday Project — Tokens and uncollectible cards
+[
+  {
+    "id": "BOT_218t",
+    "behavior": {
+      //守卫机器人 (Guard Bot) - 2/3 Mech with Taunt, token from Security Rover
+    }
+  },
+  {
+    "id": "BOT_270t",
+    "behavior": {
+      // Annoy-o-Tron - 1/2 Mech with Taunt and Divine Shield, token from Giggling Inventor
+    }
+  },
+  {
+    "id": "BOT_445t",
+    "behavior": {
+      // Jo-E Bot - 1/1 Mech, token from Mecharoo
+    }
+  },
+  {
+    "id": "GVG_111t",
+    "behavior": {
+      // Microbot - 1/1 Mech (GVG token, used by various Boomsday cards)
+    }
+  }
+]

@@ -1,0 +1,43 @@
+// The Boomsday Project — Rogue cards
+[
+  {
+    "id": "BOT_083",
+    "behavior": {
+      // Pogo-Hopper - 1/1 Mech
+      // Battlecry: Gain +2/+2 for each other Pogo-Hopper you played this game.
+      "onPlay": [
+        {"special": "pogoHopperBuff"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_087",
+    "behavior": {
+      // Myra's Unstable Element - 5 mana spell
+      // Draw the rest of your deck.
+      "onPlay": [
+        {"special": "myrasUnstableElement"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_508",
+    "behavior": {
+      // Necrium Blade - 3/2 Weapon
+      // Deathrattle: Trigger the Deathrattle of a random friendly minion.
+      "deathrattle": [
+        {"special": "necriumBladeTrigger"}
+      ]
+    }
+  },
+  {
+    "id": "BOT_550",
+    "behavior": {
+      // Myra Rotspring - 4/2 Legendary
+      // Battlecry: Discover a Deathrattle minion. Also gain its Deathrattle.
+      "onPlay": [
+        {"special": "myraRotspring"}
+      ]
+    }
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "behaviourOnly": true,
+  "set": "BOOMSDAY",
+  "cards": [
+    {"id": "BOT_107", "name": "Missile Launcher", "type": "minion", "triggers": [{"on": "turnEnd", "effects": [{"do": "damage", "amount": 1, "to": "allOtherCharacters"}]}]},
+    {"id": "BOT_912", "name": "Kangor's Endless Army", "type": "spell", "effects": [{"do": "script", "name": "kangorsEndlessArmy"}]},
+    {"id": "BOT_257", "name": "Luna's Pocket Galaxy", "type": "spell", "effects": [{"do": "script", "name": "lunasPocketGalaxy"}]},
+    {"id": "BOT_567", "name": "Zerek's Cloning Gallery", "type": "spell", "effects": [{"do": "script", "name": "zereksCloningGallery"}]},
+    {"id": "BOT_299", "name": "Omega Assembly", "type": "spell", "highlightIf": {"manaCrystals":{"min":10}}, "effects": [{"do": "script", "name": "omegaAssembly"}]},
+    {"id": "BOT_104", "name": "Dyn-o-matic", "type": "minion", "battlecry": [{"do": "splitDamage", "amount": 5, "among": {"from": "allMinions", "where": {"notRace": "mechanical"}}}]},
+    {"id": "BOT_511", "name": "Seaforium Bomber", "type": "minion", "battlecry": [{"do": "shuffleIntoDeck", "card": "BOT_511t", "player": "enemy"}]},
+    {"id": "BOT_511t", "name": "Bomb", "type": "spell", "castWhenDrawn": true, "effects": [{"do": "damage", "amount": 5, "to": "friendlyHero"}, {"do": "draw"}], "versions": [{"patch": "12.2", "effects": [{"do": "damage", "amount": 5, "to": "friendlyHero"}]}]}
+  ]
+}

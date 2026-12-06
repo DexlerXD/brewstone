@@ -63,7 +63,7 @@ public sealed class CardDatabase
     private const Keyword DataKeywords =
         Keyword.Taunt | Keyword.Charge | Keyword.DivineShield | Keyword.Windfury
         | Keyword.Stealth | Keyword.Poisonous | Keyword.Lifesteal | Keyword.CantAttack | Keyword.Elusive
-        | Keyword.Secret | Keyword.Rush | Keyword.Echo;
+        | Keyword.Secret | Keyword.Rush | Keyword.Echo | Keyword.Magnetic;
 
     private readonly Dictionary<string, CardDefinition> _cards;
     private readonly Dictionary<int, CardDefinition> _byDbfId;
@@ -212,6 +212,7 @@ public sealed class CardDatabase
                     var card = data with
                     {
                         IsDataOnly = true,
+                        HasImportedData = true,
                         IsImplemented = IsVanillaPlayable(data),
                     };
                     cards[data.Id] = card;
@@ -249,6 +250,7 @@ public sealed class CardDatabase
                     Text = data.Text,
                     Collectible = data.Collectible,
                     IsVanilla = data.IsVanilla,
+                    HasImportedData = true,
                     IsImplemented = !ours.IsDataOnly || IsVanillaPlayable(data),
                 };
                 cards[data.Id] = merged;
@@ -270,21 +272,28 @@ public sealed class CardDatabase
 
         var checking = new CardDatabase(cards, _groups, Patch, hasCardData: true, dataBuild);
         var broken = new List<BrokenCard>();
-        foreach (var card in updated.Where(c => c.IsBehaviourOnly).ToList())
+        var waitingForDependencies = _cards.Values
+            .Where(c => c.IsBehaviourOnly && c.HasImportedData && !c.IsImplemented && !seen.Contains(c.Id));
+        var toRecheck = updated.Where(c => c.IsBehaviourOnly).Concat(waitingForDependencies);
+        foreach (var card in toRecheck)
         {
             var cardErrors = checking.Check(card).ToList();
             if (cardErrors.Count == 0)
+            {
+                if (!card.IsImplemented)
+                    cards[card.Id] = card with { IsImplemented = true };
                 continue;
+            }
 
             var disabled = card with { IsImplemented = false };
             cards[card.Id] = disabled;
-            updated[updated.IndexOf(card)] = disabled;
             broken.Add(new BrokenCard(disabled, string.Join("; ", cardErrors)));
         }
 
         var database = Build(cards, _groups, added.Concat(updated.Where(c => !c.IsBehaviourOnly)), errors, Patch, hasCardData: true, dataBuild);
         var withoutData = database.All.Where(c => c.IsAwaitingData).OrderBy(c => c.Id, StringComparer.Ordinal).ToList();
-        return (database, new CardDataReport(added, updated, differences, withoutData) { Broken = broken });
+        var importedWithBehaviour = updated.Select(c => database.Get(c.Id)).ToList();
+        return (database, new CardDataReport(added, importedWithBehaviour, differences, withoutData) { Broken = broken });
     }
 
     /// <summary>Applies every *.json data file in a directory, see <see cref="WithCardData"/>.</summary>
@@ -337,14 +346,23 @@ public sealed class CardDatabase
             .Concat(card.StartOfGame);
 
         var allowMissingCards = card.IsBehaviourOnly && !HasCardData;
+        if (card.StartingDeckPool is { } poolId && !allowMissingCards)
+        {
+            var pool = Decks.StartingDeckPool.Get(poolId);
+            if (DataBuild is not { } build || !pool.Builds.Contains(build))
+                yield return "starting deck recipes are not available for this build";
+            foreach (var id in pool.Decks.SelectMany(d => d.Cards.Append(d.Hero)).Distinct())
+                if (!TryGet(id, out var dependency) || dependency.IsAwaitingData)
+                    yield return $"starting deck recipe needs card data for '{id}'";
+        }
         foreach (var error in effects.SelectMany(e => e.Link(this, allowMissingCards)))
             yield return error;
 
-        var referenced = card.IdentifyInHand.Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
+        var referenced = card.IdentifyInHand.Concat(card.RotatingHeroPowers).Concat(card.Quest is { } quest ? new[] { quest.RewardId } : Array.Empty<string>());
         foreach (var id in referenced)
         {
-            if (!TryGet(id, out _) && !allowMissingCards)
-                yield return $"unknown card '{id}'";
+            if (!allowMissingCards && (!TryGet(id, out var dependency) || dependency.IsAwaitingData))
+                yield return $"missing card data for '{id}'";
         }
 
         foreach (var optionId in card.ChooseOne)
@@ -362,6 +380,8 @@ public sealed class CardDatabase
             }
             else if (heroPower.Type != CardType.HeroPower)
                 yield return $"'{heroPowerId}' is not a hero power";
+            else if (!allowMissingCards && heroPower.IsAwaitingData)
+                yield return $"missing hero power data for '{heroPowerId}'";
         }
     }
 

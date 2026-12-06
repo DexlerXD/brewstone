@@ -79,7 +79,7 @@ public partial class LobbyScreen : Control
         columns.AddChild(left);
         left.AddChild(Section("Ваша колода"));
         _deck = new DeckPicker { Cards = LoadCards, Format = () =>
-            GameFormat.BuiltIn.FirstOrDefault(f => f.Id == (Net?.Client.Lobby?.FormatId ?? HostFormat?.Id)) };
+            Net?.Client.Lobby is { } lobby ? KnownFormat(lobby.FormatId) : HostFormat };
         _deck.Changed += () =>
         {
             _deckDirty = true;
@@ -440,18 +440,28 @@ public partial class LobbyScreen : Control
     private static string? LobbyBuild(LobbyState lobby) =>
         lobby.Formats?.FirstOrDefault(f => f.Id == lobby.FormatId)?.Build;
 
+    private static GameFormat? KnownFormat(string? formatId) =>
+        GameFormat.BuiltIn.Concat(GameFormat.InDevelopment).FirstOrDefault(f => f.Id == formatId);
+
     /// <summary>
     /// The local cards of a format the server named (for checking deck codes and showing cards), or null.
     /// A format this client doesn't know is shown with the data of its build and today's behaviour.
     /// </summary>
     private static CardDatabase? LoadCards(string? formatId, string? build)
     {
-        var format = GameFormat.BuiltIn.FirstOrDefault(f => f.Id == formatId);
+        var format = KnownFormat(formatId);
+        if (format?.Build is { } localBuild && build is not null && localBuild != build)
+        {
+            GD.Print($"Local card data not loaded: server format '{formatId}' uses build {build}, local format uses {localBuild}.");
+            return null;
+        }
+
+        var serverBuild = formatId == ServerFormat.NoFormatId ? null : build;
         if (DevDriver.Get("data") is { } devData)
         {
             try
             {
-                return CardDataStore.Load(devData, format).Cards;
+                return CardDataStore.Load(devData, format, serverBuild).Cards;
             }
             catch (Exception e)
             {
@@ -459,13 +469,13 @@ public partial class LobbyScreen : Control
             }
         }
 
-        if (format is null && build is not null && formatId != ServerFormat.NoFormatId)
+        if (format is null && serverBuild is not null)
         {
-            if (!CardDataStore.Has(build))
+            if (!CardDataStore.Has(serverBuild))
                 return null;
             try
             {
-                return CardDataStore.Load(CardDataStore.PathFor(build), null).Cards;
+                return CardDataStore.Load(CardDataStore.PathFor(serverBuild), null, serverBuild).Cards;
             }
             catch (Exception e)
             {
@@ -627,7 +637,7 @@ public partial class LobbyScreen : Control
         _name.Text = config.GetValue("network", "name", config.GetValue("player1", "name", "Игрок").AsString()).AsString();
         _address.Text = config.GetValue("network", "address", "").AsString();
         _port.Text = config.GetValue("network", "port", MatchServer.DefaultPort).AsInt32().ToString();
-        _format.Select(Math.Clamp(config.GetValue("network", "format", 0).AsInt32(), 0, _format.ItemCount - 1));
+        _format.Select(MainMenu.FormatIndex(Settings.FormatId(config, "network")));
         _cheats.ButtonPressed = config.GetValue("network", "cheats", false).AsBool();
         _showDecks.ButtonPressed = config.GetValue("network", "show_decks", false).AsBool();
         _deck.Value = new DeckSource(
@@ -640,7 +650,7 @@ public partial class LobbyScreen : Control
         config.SetValue("network", "name", _name.Text.Trim());
         config.SetValue("network", "address", _address.Text.Trim());
         config.SetValue("network", "port", int.TryParse(_port.Text, out var port) ? port : MatchServer.DefaultPort);
-        config.SetValue("network", "format", _format.Selected);
+        config.SetValue("network", "format", HostFormat?.Id ?? "none");
         config.SetValue("network", "cheats", _cheats.ButtonPressed);
         config.SetValue("network", "show_decks", _showDecks.ButtonPressed);
         config.SetValue("network", "deck", _deck.Value.Key);

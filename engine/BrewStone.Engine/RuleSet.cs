@@ -16,8 +16,8 @@ public sealed record RuleSet
     /// <summary>Patch 10.0 (Kobolds &amp; Catacombs, build 22611, 2017-12-07).</summary>
     public static readonly Version Earliest = new(10, 0, 0, 22611);
 
-    /// <summary>Patch 12.0 (2018-08-02), the first patch with a rule change the engine doesn't model.</summary>
-    public static readonly Version ModelledBefore = new(12, 0);
+    /// <summary>Patch 13.0 (2018-11-29), the first patch with a rule change the engine doesn't model.</summary>
+    public static readonly Version ModelledBefore = new(13, 0);
 
     /// <summary>Rule changes in earlier patches that the engine doesn't model (it plays by the newer rules).</summary>
     private const string EarlierChanges =
@@ -28,9 +28,7 @@ public sealed record RuleSet
 
     /// <summary>Rule changes in later patches that the engine doesn't model yet.</summary>
     private const string LaterChanges =
-        "12.0: transformed cards lose their enchantments, copies keep them unless copied backwards (V18); "
-        + "12.2: Casts When Drawn becomes a keyword that draws the next card (V12); 12.4: the Deathrattle of a "
-        + "replaced weapon resolves with the deaths (V20); 13.0: damage redirection chains (V21); 13.2: a copy with "
+        "13.0: damage redirection chains (V21); 13.2: a copy with "
         + "set Health isn't \"damaged\" (V23); 13.4: mulliganed cards started in the deck (V24); 16.6: Yogg-Saron "
         + "keeps casting after it's gone (V2); 22.0: enchantment priority categories (V11)";
 
@@ -101,4 +99,30 @@ public sealed record RuleSet
     /// returned to hand (patch 6.1.3 to 16.6).
     /// </summary>
     public bool YoggStopsWhenGone => Patch >= new Version(6, 1, 3) && Patch < new Version(16, 6);
+
+    /// <summary>
+    /// V18: same-zone and forward copies retain enchantments starting in patch 12.0.
+    /// </summary>
+    public bool CopiesRetainEnchantmentsByZone => Patch >= new Version(12, 0);
+
+    /// <summary>
+    /// V18: cards that regularly transform into random cards in hand lose enchantments from patch 12.0.
+    /// </summary>
+    public bool TransformedCardsLoseEnchantments => Patch >= new Version(12, 0);
+
+    /// <summary>
+    /// V12: Casts When Drawn becomes a keyword that draws the next card after resolving (patch 12.2).
+    /// Earlier versions could specify a follow-up draw in the card's effect.
+    /// </summary>
+    public bool CastsWhenDrawnDrawsNext => Patch >= new Version(12, 2);
+
+    /// <summary>Discover favours class cards fourfold until patch 15.2 (2019-09-10).</summary>
+    public int DiscoverClassCardWeight => Patch < new Version(15, 2) ? 4 : 1;
+
+    /// <summary>
+    /// V20: the Deathrattle of a weapon that is replaced (by equipping another) resolves during
+    /// the Death Creation Step with other deathrattles (patch 12.4). Before: weapon deathrattles
+    /// resolved immediately when replaced.
+    /// </summary>
+    public bool ReplacedWeaponDeathrattleWithDeaths => Patch >= new Version(12, 4);
 }

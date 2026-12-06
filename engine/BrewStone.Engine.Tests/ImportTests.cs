@@ -79,6 +79,37 @@ public class ConverterTests
         Assert.False(cards.Get("EX1_284").IsImplemented);  // spell damage AND a battlecry: not vanilla
     }
 
+    [Theory]
+    [InlineData("MODULAR")]
+    [InlineData("MAGNETIC")]
+    public void Convert_ImportsMagneticAndKeepsExtraEffectsSubjectToCoverage(string mechanic)
+    {
+        var data = HearthstoneJsonConverter.Convert($$"""
+            [
+              { "id": "T_FITTING", "name": "Fitting", "set": "TEST", "type": "MINION", "cost": 2, "attack": 2, "health": 3,
+                "race": "MECHANICAL", "collectible": true, "mechanics": ["{{mechanic}}"], "text": "<b>Magnetic</b>" },
+              { "id": "T_REINFORCEMENT", "name": "Reinforcement", "set": "TEST", "type": "MINION", "cost": 3, "attack": 2, "health": 3,
+                "race": "MECHANICAL", "collectible": true, "mechanics": ["{{mechanic}}", "BATTLECRY"],
+                "text": "<b>Magnetic</b>. <b>Battlecry:</b> Gain 2 Armor." }
+            ]
+            """);
+        var (imported, _) = CardDatabase.Empty.WithCardData(("sample.json", data.Json));
+        Assert.True(imported.Get("T_FITTING").IsImplemented);
+        Assert.True(imported.Get("T_FITTING").HasKeyword(Keyword.Magnetic));
+        Assert.False(imported.Get("T_REINFORCEMENT").IsImplemented);
+
+        var definitions = CardDatabase.Empty.With(("behaviour.json", """
+            { "set": "TEST", "behaviourOnly": true, "cards": [
+              { "id": "T_REINFORCEMENT", "type": "minion", "battlecry": [ { "do": "gainArmor", "amount": 2 } ] }
+            ] }
+            """));
+        var (merged, _) = definitions.WithCardData(("sample.json", data.Json));
+        var withBehaviour = merged.Get("T_REINFORCEMENT");
+        Assert.True(withBehaviour.IsImplemented);
+        Assert.True(withBehaviour.HasKeyword(Keyword.Magnetic));
+        Assert.Single(withBehaviour.OnPlay);
+    }
+
     [Fact]
     public void LocalizedImport_UsesEnglishToFindVanillaCards()
     {
@@ -176,7 +207,37 @@ public class ConverterTests
         Assert.Equal("EX1_556", broken.Card.Id);
         Assert.Contains("skele21", broken.Error);
         Assert.False(cards.Get("EX1_556").IsImplemented);
+        Assert.True(DeckRules.IsDeckable(broken.Card));
+        Assert.DoesNotContain(report.WithoutData, c => c.Id == broken.Card.Id);
         Assert.True(cards.Get("CS2_029").IsImplemented);
+    }
+
+    [Fact]
+    public void BehaviourOnlyToken_RequiresImportedStatsToSatisfyAnEffectReference()
+    {
+        var definitions = CardDatabase.Empty.With(("behaviour.json", """
+            { "set": "TEST", "behaviourOnly": true, "cards": [
+              { "id": "T_PARENT", "type": "minion", "deathrattle": [ { "do": "summon", "card": "T_TOKEN" } ] },
+              { "id": "T_TOKEN", "type": "minion" }
+            ] }
+            """));
+        var (cards, report) = definitions.WithCardData(("data.json", """
+            { "cards": [ { "id": "T_PARENT", "name": "Parent", "type": "minion", "attack": 1, "health": 1 } ] }
+            """));
+
+        Assert.False(cards.Get("T_PARENT").IsImplemented);
+        Assert.Equal("T_PARENT", Assert.Single(report.Broken).Card.Id);
+        Assert.Contains("'T_TOKEN' has no card data", report.Broken[0].Error);
+        Assert.Equal("T_TOKEN", Assert.Single(report.WithoutData).Id);
+
+        var (completed, completedReport) = cards.WithCardData(("token-data.json", """
+            { "cards": [ { "id": "T_TOKEN", "name": "Token", "type": "minion", "attack": 1, "health": 1, "collectible": false } ] }
+            """));
+
+        Assert.True(completed.Get("T_PARENT").IsImplemented);
+        Assert.False(cards.Get("T_PARENT").IsImplemented);
+        Assert.Empty(completedReport.Broken);
+        Assert.Empty(completedReport.WithoutData);
     }
 
     [Fact]
@@ -237,7 +298,7 @@ public class DeckTests
 
     [Theory]
     [InlineData("9.2.0.21517", "9.2: \"after\" triggers")]
-    [InlineData("12.0.0.25770", "12.0: transformed cards lose their enchantments")]
+    [InlineData("13.0.0.27845", "13.0: damage redirection chains")]
     [InlineData("22.0", "22.0: enchantment priority")]
     public void FormatsOfOtherPatches_NameTheRuleChangesNotModelled(string patch, string missing)
     {

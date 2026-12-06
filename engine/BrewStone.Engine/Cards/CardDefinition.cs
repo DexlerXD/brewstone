@@ -80,6 +80,8 @@ public sealed record CardDefinition
     /// </summary>
     internal bool IsBehaviourOnly { get; init; }
 
+    internal bool HasImportedData { get; init; }
+
     /// <summary>
     /// Don't take keywords from card data. For cards whose keyword is conditional
     /// (Southsea Deckhand has Charge only while you have a weapon).
@@ -87,7 +89,7 @@ public sealed record CardDefinition
     public bool IgnoreDataKeywords { get; init; }
 
     /// <summary>Behaviour without stats that no card data has been applied to yet.</summary>
-    public bool IsAwaitingData => IsBehaviourOnly && !IsImplemented;
+    public bool IsAwaitingData => IsBehaviourOnly && !HasImportedData;
 
     /// <summary>What <see cref="OnPlay"/> targets. None means it has no target.</summary>
     public TargetType Target { get; init; } = TargetType.None;
@@ -97,6 +99,9 @@ public sealed record CardDefinition
 
     /// <summary>The card only takes a target while this holds (SI:7 Agent: "if": "combo").</summary>
     public Effects.Condition? TargetIf { get; init; }
+
+    /// <summary>Optional visible activation condition for scripted play effects.</summary>
+    public Effects.Condition? HighlightIf { get; init; }
 
     /// <summary>Spell effects, minion/weapon battlecry or hero power effect.</summary>
     public IReadOnlyList<EffectSpec> OnPlay { get; init; } = Array.Empty<EffectSpec>();
@@ -158,6 +163,12 @@ public sealed record CardDefinition
 
     /// <summary>Silithid Swarmer: can only attack if your hero attacked this turn.</summary>
     public bool AttacksOnlyAfterHero { get; init; }
+    public bool AttacksOnlyAfterSpell { get; init; }
+    public bool IsTreant { get; init; }
+    public bool CopiesLastMinionPlayed { get; init; }
+    public bool DiscountsDeathrattlesWithDoom { get; init; }
+    public IReadOnlyList<string> RotatingHeroPowers { get; init; } = Array.Empty<string>();
+    public string? StartingDeckPool { get; init; }
 
     /// <summary>Lightspawn: attack is always equal to health.</summary>
     public bool AttackEqualsHealth { get; init; }
@@ -338,6 +349,9 @@ public enum PlayerFlag
 
     /// <summary>Clockwork Automaton: double only Hero Power damage and healing; stacks.</summary>
     DoubleHeroPower,
+    DoubleHealing,
+    DoubleDeathrattles,
+    SpellLifesteal,
 }
 
 /// <summary>
@@ -431,6 +445,7 @@ public enum CostCounter
 
     /// <summary>Your hero's Armor.</summary>
     Armor,
+    FriendlyDeaths,
 }
 
 /// <summary>

@@ -21,6 +21,10 @@
     <EmbeddedResource Include="WitchwoodCopyData.json" />
     <EmbeddedResource Include="WitchwoodAuraData.json" />
     <EmbeddedResource Include="WitchwoodFinalData.json" />
+    <EmbeddedResource Include="BoomsdayBatch*.json" />
+    <EmbeddedResource Include="ManaCrystalData.json" />
+    <EmbeddedResource Include="HandHighlightData.json" />
+    <EmbeddedResource Include="WitchwoodBalance*.json" />
   </ItemGroup>
 
   <ItemGroup>

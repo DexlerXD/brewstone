@@ -171,10 +171,11 @@
       "triggers": [ { "on": "spellText", "scope": "enemy",
                       "if": { "all": [ { "castOn": { "type": "minion" } }, { "not": { "control": { "min": 7 } } } ] },
                       "effects": [ { "do": "summon", "card": "tt_010a" }, { "do": "redirectSpell" } ] } ] },
-    { "id": "LOOT_537", "name": "Leyline Manipulator", "type": "minion", "battlecry": [ { "do": "script", "name": "leylineManipulator" } ] },
+    { "id": "LOOT_537", "name": "Leyline Manipulator", "highlightIf": {"holding":{"startedInDeck":false}}, "type": "minion", "battlecry": [ { "do": "script", "name": "leylineManipulator" } ] },
     { "id": "LOOT_106", "name": "Deck of Wonders", "type": "spell", "effects": [ { "do": "shuffleIntoDeck", "card": "LOOT_106t", "count": 5 } ] },
     { "id": "LOOT_106t", "name": "Scroll of Wonder", "type": "spell", "castWhenDrawn": true,
-      "effects": [ { "do": "castRandomSpell" }, { "do": "draw" } ] },
+      "effects": [ { "do": "castRandomSpell" }, { "do": "draw" } ],
+      "versions": [ { "patch": "12.2", "effects": [ { "do": "castRandomSpell" } ] } ] },
     { "id": "OG_087", "name": "Servant of Yogg-Saron", "type": "minion", "battlecry": [ { "do": "castRandomSpell", "where": { "maxCost": 5 } } ] }
   ]
 }

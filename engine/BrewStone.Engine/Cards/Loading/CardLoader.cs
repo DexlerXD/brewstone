@@ -32,10 +32,11 @@ internal sealed class CardLoader
     };
 
     private static readonly string[] BehaviourFields =
-        { "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
+        { "highlightIf", "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
-          "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable" };
+          "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
+          "attacksOnlyAfterSpell", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -62,7 +63,7 @@ internal sealed class CardLoader
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
           "combo", "hasSecret", "overloaded", "enemyFrozen", "defenderDied", "attackedMinion", "attackedHero",
-          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass" };
+          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass", "eventWasRightmost" };
 
     private readonly List<string> _errors;
     private readonly Version? _patch;
@@ -395,6 +396,7 @@ internal sealed class CardLoader
             Target = target,
             TargetFilter = targetFilter,
             TargetIf = targetIf,
+            HighlightIf = f.Has("highlightIf") ? ParseConditionValue(f, "highlightIf") : null,
             OnPlay = onPlay,
             Deathrattle = deathrattle,
             Triggers = triggers,
@@ -416,6 +418,12 @@ internal sealed class CardLoader
             StartsDormant = f.Bool("startsDormant"),
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
+            AttacksOnlyAfterSpell = f.Bool("attacksOnlyAfterSpell"),
+            IsTreant = f.Bool("isTreant"),
+            CopiesLastMinionPlayed = f.Bool("copiesLastMinionPlayed"),
+            DiscountsDeathrattlesWithDoom = f.Bool("discountsDeathrattlesWithDoom"),
+            RotatingHeroPowers = f.StringList("rotatingHeroPowers"),
+            StartingDeckPool = f.String("startingDeckPool"),
             AttackEqualsHealth = f.Bool("attackEqualsHealth"),
             ElusiveToEnemies = f.Bool("elusiveToEnemies"),
             UnlimitedAttacks = f.Bool("unlimitedAttacks"),
@@ -525,7 +533,8 @@ internal sealed class CardLoader
     }
 
     private static readonly Selector[] TargetSelectors =
-        { Selector.Target, Selector.TargetAndAdjacent, Selector.AdjacentToTarget, Selector.OtherEnemyCharacters };
+        { Selector.Target, Selector.TargetAndAdjacent, Selector.AdjacentToTarget, Selector.OtherEnemyCharacters,
+            Selector.TargetAndFriendlyHero };
 
     private static bool UsesTarget(EffectSpec effect) =>
         effect.UsedSelectors.Any(TargetSelectors.Contains) || effect.If?.UsesTarget == true;
@@ -1100,6 +1109,7 @@ internal sealed class CardLoader
             MaxHealth = Optional("maxHealth"),
             Id = f.String("id"),
             Keywords = f.Keywords("keywords"),
+            NotKeywords = f.Keywords("notKeywords"),
             Damaged = f.Has("damaged") ? f.Bool("damaged") : null,
             Frozen = f.Has("frozen") ? f.Bool("frozen") : null,
             HasDeathrattle = f.Has("hasDeathrattle") ? f.Bool("hasDeathrattle") : null,
@@ -1107,6 +1117,7 @@ internal sealed class CardLoader
             Set = f.String("set"),
             NotId = f.String("notId"),
             HasBattlecry = f.Has("hasBattlecry") ? f.Bool("hasBattlecry") : null,
+            IsTreant = f.Has("isTreant") ? f.Bool("isTreant") : null,
         };
     }
 
@@ -1143,6 +1154,7 @@ internal sealed class CardLoader
                 "hasSpellDamage" => new HasSpellDamageCondition(),
                 "eventStartedInDeck" => new EventStartedInDeckCondition(),
                 "eventOtherClass" => new EventOtherClassCondition(),
+                "eventWasRightmost" => new EventWasRightmostCondition(),
                 _ => ConditionError(parent, $"unknown condition '{text}'. Known: {string.Join(", ", SimpleConditions)}, "
                                             + "or an object: holding, control, enemyControls, playedLastTurn, handSize, enemyHandSize, "
                                             + "heroHealth, discardedThisGame, target, cthun, died, castOn, not"),
@@ -1157,7 +1169,7 @@ internal sealed class CardLoader
         var key = keys[0];
         Condition? condition = key switch
         {
-            "holding" => new HoldingCondition { Filter = ParseFilter(f.Child(key)) },
+            "holding" => ParseHolding(f.Child(key)),
             "playedLastTurn" => new PlayedLastTurnCondition { Filter = ParseFilter(f.Child(key)) },
             "target" => ParseTargetCondition(f.Child(key)),
             "heroHealth" => ParseHeroHealth(f.Child(key)),
@@ -1183,6 +1195,16 @@ internal sealed class CardLoader
         if (condition is not null)
             f.CheckUnknownFields();
         return condition;
+    }
+
+    private static Condition ParseHolding(JsonFields f)
+    {
+        var currentCost = f.Bool("currentCost");
+        bool? started = f.Has("startedInDeck") ? f.Bool("startedInDeck") : null;
+        var notClasses = f.EnumList<CardClass>("notClasses");
+        var filter = ReadFilter(f);
+        f.CheckUnknownFields();
+        return new HoldingCondition { Filter = filter, CurrentCost = currentCost, StartedInDeck = started, NotClasses = notClasses };
     }
 
     private static Condition ParseControl(JsonFields f, bool enemy)

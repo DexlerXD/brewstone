@@ -11,7 +11,9 @@ namespace BrewStone.Engine;
 public sealed partial class Game
 {
     /// <summary>What the card costs right now for its owner.</summary>
-    public int GetCost(Card card)
+    public int GetCost(Card card) => Math.Max(0, CostBeforeFloor(card));
+
+    private int CostBeforeFloor(Card card)
     {
         var definition = card.Definition;
         var owner = card.Owner;
@@ -38,7 +40,7 @@ public sealed partial class Game
             foreach (var aura in minion.Definition.CostAuras)
             {
                 if (!AffectsPlayer(aura.Player, minion.Controller, owner)
-                    || (aura.Where is { } filter && !filter.Matches(definition)))
+                    || (aura.Where is { } filter && !filter.Matches(card)))
                     continue;
                 if (aura.FirstEachTurn
                     && (owner != CurrentPlayer || owner.CardsPlayedThisTurn.Any(c => aura.Where is null || aura.Where.Matches(c))))
@@ -64,8 +66,11 @@ public sealed partial class Game
                 cost += effect.Amount;
         }
 
-        return Math.Max(0, setTo ?? cost + card.CostChange);
+        return setTo ?? cost + card.CostChange;
     }
+
+    /// <summary>Sets an individual current cost without losing reductions hidden by the zero floor.</summary>
+    internal void SetCurrentCardCost(Card card, int cost) => ChangeCost(card, cost - CostBeforeFloor(card));
 
     private IEnumerable<CostEffect> ActiveCostEffects(Card card) =>
         card.Owner.CostEffects.Where(e => (e.Turn is null || e.Turn >= Turn) && e.FromTurn <= Turn
@@ -112,6 +117,7 @@ public sealed partial class Game
         CostCounter.PlayedLastTurn => owner.CardsPlayedLastTurn.Count(c => where is null || where.Matches(c)),
         CostCounter.MinionsDiedThisTurn => MinionsDiedThisTurn,
         CostCounter.Armor => owner.Hero.Armor,
+        CostCounter.FriendlyDeaths => owner.Graveyard.Count(c => where is null || where.Matches(c)),
         _ => 0,
     };
 

@@ -61,15 +61,7 @@ foreach (var format in wanted)
             continue;
         }
 
-        if (format?.Id == "standard-witchwood-release")
-        {
-            var set = cards.All.Where(c => c.Set == "GILNEAS" && c.Collectible).ToList();
-            if (set.Count != 135 || set.Any(c => !c.IsImplemented || c.IsAwaitingData))
-            {
-                Console.WriteLine($"Format '{format.Id}' left out: incomplete/outdated data; import build 23966 again.");
-                continue;
-            }
-        }
+        if (format is not null) FormatCardData.Validate(cards, format);
         formats.Add(new ServerFormat(format, cards));
         Console.WriteLine($"Format: {name} — {path} ({report.Updated.Count} cards with our behaviour, {report.Added.Count} more).");
     }

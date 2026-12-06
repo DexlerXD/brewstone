@@ -33,7 +33,8 @@ public sealed partial class Game
     /// <param name="targetId">Target for a spell or battlecry, if it needs one.</param>
     /// <param name="position">Board position for a minion (0 = leftmost). Defaults to rightmost.</param>
     /// <param name="option">For Choose One cards: index of the chosen option in <see cref="CardDefinition.ChooseOne"/>.</param>
-    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null)
+    /// <param name="magnetize">Fuse with the Mech at the specified index instead of summoning into that gap.</param>
+    public ActionResult PlayCard(int cardId, int? targetId = null, int? position = null, int? option = null, bool magnetize = false)
     {
         if (!IsPlaying(out var notPlaying))
             return notPlaying;
@@ -47,20 +48,42 @@ public sealed partial class Game
         if (!check.Success)
             return check;
 
-        var definition = card.Definition;
-        var optionCheck = ResolveOption(definition, ChoosesBoth(player) ? null : option, out var played, player);
-        if (!optionCheck.Success)
-            return optionCheck;
+        Minion? magnetizeTarget = null;
+        if (magnetize)
+        {
+            var targetPosition = position ?? player.Board.Count - 1;
+            if (!CanMagnetize(card) || targetPosition < 0 || targetPosition >= player.Board.Count
+                || !IsMagneticTarget(player.Board[targetPosition]))
+                return ActionResult.Fail("Cannot magnetize: no valid Mech target at that position.");
 
-        var targetCheck = ResolveTarget(played, player, targetId, out var target);
-        if (!targetCheck.Success)
-            return targetCheck;
-        target = RandomizeTarget(played, player, target);
+            magnetizeTarget = player.Board[targetPosition];
+        }
+
+        var definition = card.Definition;
+        var played = definition;
+        Character? target = null;
+        if (!magnetize)
+        {
+            var optionCheck = ResolveOption(definition, ChoosesBoth(player) ? null : option, out played, player);
+            if (!optionCheck.Success)
+                return optionCheck;
+
+            var targetCheck = ResolveTarget(played, player, targetId, out target);
+            if (!targetCheck.Success)
+                return targetCheck;
+            target = RandomizeTarget(played, player, target);
+        }
 
         // Everything is valid: commit. The card leaves the hand and is paid for; its target is
         // remembered and not checked again (Advanced rulebook, Player Action Sequences).
         StartSequence();
+        var sequenceStart = _sequenceStart;
         card.KeywordsWhenPlayed = GetCardKeywords(card);
+        card.WasRightmostWhenPlayed = player.Hand[^1] == card;
+        if (definition.Type == CardType.Spell) PrepareSpell(card);
+        card.DestroyMinionAtTurnEnd = definition.Type == CardType.Minion
+            && (definition.Deathrattle.Count > 0 || card.ExtraDeathrattles.Any(e => e.Count > 0))
+            && player.Board.Any(m => !m.IsSilenced && !m.IsDormant && m.Definition.DiscountsDeathrattlesWithDoom);
         var cost = GetCost(card);
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
@@ -78,7 +101,23 @@ public sealed partial class Game
         // A minion enters play right away, so "whenever you play a card" summons can't take its spot;
         // its aura works from now on. Other cards enter play too (for the order of play).
         Minion? placed = null;
-        if (definition.Type == CardType.Minion)
+        Minion? magneticPlayed = null;
+        if (magnetizeTarget is not null)
+        {
+            card.Order = NextOrder();
+            // Magnetic is a minion play without a summon. Its play listeners see the hand
+            // stats, while effects that require the played minion in play cannot target it.
+            magneticPlayed = Register(new Minion(card.Id, player, definition, card.Order)
+            {
+                IsMagneticPlay = true,
+                BuffAttack = card.BuffAttack,
+                BuffHealth = card.BuffHealth,
+                Keywords = card.KeywordsWhenPlayed!.Value,
+                SummonStats = (definition.Attack + card.BuffAttack, definition.Health + card.BuffHealth),
+            });
+            Magnetize(card, magnetizeTarget);
+        }
+        else if (definition.Type == CardType.Minion)
             placed = SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), fireSummoned: false);
         else
             card.Order = NextOrder();
@@ -113,7 +152,7 @@ public sealed partial class Game
 
         // Murmuring Elemental: the next Battlecry this turn happens twice.
         var battlecries = 1;
-        if (!isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
+        if (!magnetize && !isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
         {
             battlecries = 2;
             player.DoubleBattlecryTurn = null;
@@ -123,6 +162,13 @@ public sealed partial class Game
         {
             case CardType.Minion:
             {
+                // The attachment was played, but never summoned as a separate minion.
+                if (magnetizeTarget != null)
+                {
+                    Step(() => FireAfterTogether((TriggerEvent.MinionPlayed, magneticPlayed!), (TriggerEvent.AfterPlay, card)));
+                    break;
+                }
+
                 // Battlecry phase. It happens even if the minion already left play (Rule 6 exception).
                 Step(() =>
                 {
@@ -139,11 +185,13 @@ public sealed partial class Game
                 bool StillHere() => LastSummonedFrom(placed!) == summoned && IsInPlay(summoned) && summoned.Controller == player;
                 if (StillHere())
                 {
-                    Step(() => FireAfter(TriggerEvent.MinionPlayed, summoned));
+                    Step(() => FireAfterTogether((TriggerEvent.MinionPlayed, summoned), (TriggerEvent.AfterPlay, card)));
                     // Potion of Polymorph turned it into a Sheep: you didn't summon the Sheep.
                     if (StillHere())
                         Step(() => FireAfter(TriggerEvent.MinionSummoned, summoned));
                 }
+                else
+                    Step(() => FireAfter(TriggerEvent.AfterPlay, card));
 
                 break;
             }
@@ -169,7 +217,10 @@ public sealed partial class Game
                     ReplaceHero(player, definition, setHealth: false, replaceHeroPower: false);
                     for (var i = 0; i < battlecries; i++)
                         RunEffects(played.OnPlay, new EffectContext(this, player, player.Hero, target));
-                    if (definition.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
+                    player.CyclingHeroPowers = definition.RotatingHeroPowers;
+                    if (player.CyclingHeroPowers.Count > 0)
+                        ReplaceHeroPower(player, Cards.Get(Rng.Pick(player.CyclingHeroPowers)));
+                    else if (definition.HeroPowerId is { } heroPowerId && Cards.TryGet(heroPowerId, out var heroPower))
                         ReplaceHeroPower(player, heroPower);
                 });
                 EndOfPhase();
@@ -181,12 +232,8 @@ public sealed partial class Game
                 if (!card.IsCountered)
                 {
                     player.SpellsCastThisGame++;
+                    player.SpellsCastThisTurn++;
                     player.SpellsCast.Add(definition);
-                    if (target is Minion ownMinion && ownMinion.Controller == player)
-                    {
-                        player.SpellsCastOnOwnMinions.Add(definition);
-                        ownMinion.SpellsCastOnThis.Add(definition);
-                    }
 
                     // Spell Text phase: first Spellbender and the like change the target, then the text.
                     Step(() =>
@@ -196,6 +243,7 @@ public sealed partial class Game
                         target = CurrentSpellTarget;
                         CurrentSpellTarget = null;
                         card.CastOn = target;
+                        RememberTargetedSpell(player, definition, target);
 
                         if (definition.HasKeyword(Keyword.Secret))
                         {
@@ -218,13 +266,22 @@ public sealed partial class Game
 
                 // After Spell phase: after the spell's deaths and Deathrattles. Until patch 11.2 it
                 // runs for a countered spell too (V1).
-                if (!card.IsCountered || Rules.AfterSpellTriggersOnCounteredSpell)
-                    Step(() => FireAfter(TriggerEvent.AfterSpellCast, card));
+                Step(() =>
+                {
+                    if (!card.IsCountered || Rules.AfterSpellTriggersOnCounteredSpell)
+                        FireAfterTogether((TriggerEvent.AfterSpellCast, card), (TriggerEvent.AfterPlay, card));
+                    else
+                        FireAfter(TriggerEvent.AfterPlay, card);
+                });
+                RepeatSpell(card, played, target);
                 break;
             }
             default:
                 throw new InvalidOperationException($"Can't play a card of type {definition.Type}.");
         }
+
+        if (definition.Type is CardType.Weapon or CardType.Hero)
+            Step(() => FireAfter(TriggerEvent.AfterPlay, card));
 
         // Added after the card resolves, so "Combo" means "you played another card before this one".
         player.CardsPlayedThisTurn.Add(definition);
@@ -236,7 +293,7 @@ public sealed partial class Game
         // fresh printed cards, not copies of hand buffs or one-card cost changes.
         // In the modelled 2018 rules their cost may reach zero (no 16.0 floor).
         if (Phase == GamePhase.Playing)
-            Step(() => FireAfter(TriggerEvent.AfterCardPlayed, card));
+            Step(() => FireAfter(TriggerEvent.AfterCardPlayed, card, sequenceStart));
 
         var innateEcho = (definition.Keywords | card.ExtraKeywords).HasFlag(Keyword.Echo);
         // Before patch 12.2, Glinda did not correctly echo Choose One minions that transformed.
@@ -486,6 +543,7 @@ public sealed partial class Game
             return ActionResult.Fail("Not enough mana.");
         if (definition.Quest is not null && player.Quest is not null)
             return ActionResult.Fail("You already have a Quest.");
+        // A full board blocked Magnetic as well until patch 26.2.
         if ((definition.Type == CardType.Minion || NeedsBoardSpace(definition)) && player.IsBoardFull)
             return ActionResult.Fail("Your board is full.");
         if (definition.HasKeyword(Keyword.Secret))

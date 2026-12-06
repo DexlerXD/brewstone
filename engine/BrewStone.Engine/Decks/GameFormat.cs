@@ -38,6 +38,12 @@ public sealed record GameFormat
     /// and the server's default list (<see cref="BuiltIn"/>).</summary>
     public bool IsInDevelopment { get; init; }
 
+    /// <summary>A playable historical snapshot requires this entire expansion in its imported data.</summary>
+    public string? RequiredCardSet { get; init; }
+    public int RequiredCollectibleCards { get; init; }
+    public int RequiredDeckableCards { get; init; }
+    public int RequiredImplementedCards { get; init; }
+
     /// <summary>The rules of the format's patch.</summary>
     /// <exception cref="NotSupportedException">The engine doesn't model that patch's rules.</exception>
     public RuleSet Rules => RuleSet.For(RuleSet.ParsePatch(Patch));
@@ -103,6 +109,9 @@ public sealed record GameFormat
             .Where(name => name.Contains(".Data.Formats.") && name.EndsWith(".json", StringComparison.Ordinal))
             .OrderBy(name => name, StringComparer.Ordinal)
             .Select(name => Parse(CardDatabase.ReadResource(assembly, name)))
+            .OrderBy(format => format.Sets.Count == 0) // Standard snapshots chronologically, then Wild.
+            .ThenBy(format => format.Date, StringComparer.Ordinal)
+            .ThenBy(format => format.Id, StringComparer.Ordinal)
             .ToList();
     }
 }

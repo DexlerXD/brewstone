@@ -5,10 +5,11 @@ using BrewStone.Engine.Events;
 using BrewStone.Engine.Hosting;
 using BrewStone.Net;
 
-if (args.Length != 1) { Console.Error.WriteLine("Usage: WitchwoodNetwork <converted 23966 data.json>"); return 2; }
-var format = GameFormat.Get("standard-witchwood-release");
+if (args.Length is < 1 or > 2) { Console.Error.WriteLine("Usage: WitchwoodNetwork <converted data.json> [format-id]"); return 2; }
+var format = GameFormat.Get(args.Length == 2 ? args[1] : "standard-witchwood-release");
+if (format.Id is not ("standard-witchwood-release" or "standard-witchwood-final")) throw new ArgumentException("Choose a Witchwood format.");
 var cards = CardDatabase.ForFormat(format).WithCardData(("data.json", File.ReadAllText(args[0]))).Database;
-if (cards.DataBuild != format.Build) throw new ArgumentException("Expected converted build 23966 data.");
+FormatCardData.Validate(cards, format);
 var recipes = DeckSource.WitchwoodRecipes.Keys.ToList();
 foreach (var first in recipes)
 foreach (var second in recipes)
@@ -55,9 +56,9 @@ foreach (var second in recipes)
                     if (pending == i) pending = null;
                     pauseUntil = DateTime.UtcNow.AddMilliseconds(8);
                 }
-                if (views[i]!.Phase == GamePhase.Over) done = true;
             }
         }
+        done = views.All(v => v?.Phase == GamePhase.Over);
         if (!chosen && clients.All(c => c.Seat is not null)) { a.ChooseDeck(new DeckSource(first)); b.ChooseDeck(new DeckSource(second)); chosen = true; }
         if (chosen && !ready && a.Lobby?.Seats[0].HeroClass is not null && b.Lobby?.Seats[1].HeroClass is not null) { a.SetReady(true); b.SetReady(true); ready = true; }
         if (!done && pending is null && DateTime.UtcNow >= pauseUntil)
@@ -95,10 +96,13 @@ foreach (var second in recipes)
         await Task.Delay(2);
     }
     if (!done) throw new Exception($"TCP match timed out: {first} vs {second}");
+    if (clients.Any(c => c.Match is not { } match || match.FormatId != format.Id || match.Build != format.Build)
+        || views[0]!.Winner != views[1]!.Winner || views[0]!.Turn != views[1]!.Turn)
+        throw new Exception("Clients disagree on the historical snapshot or result.");
     var expectedReveals = (first.Contains("tempo") ? 0 : 1) + (second.Contains("tempo") ? 0 : 1);
     if (reveals.Any(n => n != expectedReveals) || mulligans.Any(m => !m)) throw new Exception("Missing or spurious starting presentation.");
     Console.WriteLine($"OK TCP: {first} vs {second}; starting reveals {reveals[0]}/{reveals[1]}; mulligans {mulligans[0]}/{mulligans[1]}");
 }
-Console.WriteLine("All 9 TCP matches completed.");
+Console.WriteLine($"All 9 TCP matches completed in {format.Id}.");
 return 0;
 static int? Target(Targeting targeting) => targeting.TakesTarget && targeting.Targets.Count > 0 ? targeting.Targets[0] : null;

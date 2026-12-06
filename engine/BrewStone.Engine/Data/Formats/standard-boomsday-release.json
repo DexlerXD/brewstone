@@ -1,0 +1,22 @@
+// The Boomsday Project release snapshot; opened August 7, 2018
+{
+  "id": "standard-boomsday-release",
+  "name": "Standard: The Boomsday Project (August 2018)",
+  "patch": "12.0.0.25770",
+  "date": "2018-08-02",
+  "build": "25770",
+  "requiredCardSet": "BOOMSDAY",
+  "requiredCollectibleCards": 135,
+  "requiredDeckableCards": 1044,
+  "requiredImplementedCards": 1043,
+  "isInDevelopment": false,
+  // Year of the Raven: CORE, EXPERT1 + Journey to Un'Goro, Knights of the Frozen Throne,
+  // Kobolds & Catacombs, The Witchwood, The Boomsday Project
+  "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS", "BOOMSDAY"],
+  "banned": [
+    // 2017 Hall of Fame
+    "EX1_284", "EX1_016", "EX1_298", "EX1_316", "CS2_031", "EX1_128",
+    // 2018 Hall of Fame
+    "EX1_050", "EX1_295", "EX1_620"
+  ]
+}

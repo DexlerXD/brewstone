@@ -63,6 +63,16 @@ public sealed class Card : Entity
     /// <summary>Keywords at commitment to a hand play, including transient hand auras.</summary>
     internal Keyword? KeywordsWhenPlayed { get; set; }
 
+    /// <summary>The card occupied the rightmost hand slot when its hand play was committed.</summary>
+    internal bool WasRightmostWhenPlayed { get; set; }
+    internal int SpellDamageBonus { get; set; }
+    internal bool CastsTwice { get; set; }
+    internal bool SuppressSpellLifesteal { get; set; }
+    internal bool CopiesLastMinionPlayed { get; set; }
+    internal CardDefinition? LastMinionCopyTemplate { get; set; }
+    internal int? DiscardAtTurnEndOf { get; set; }
+    internal bool DestroyMinionAtTurnEnd { get; set; }
+
     /// <summary>For a spell: the character it was cast on (Voraxx, The Last Kaleidosaur, Spellbender).</summary>
     public Character? CastOn { get; internal set; }
 
@@ -217,6 +227,8 @@ public sealed class Hero : Character
 
 public sealed class Minion : Character
 {
+    /// <summary>A Magnetic attachment is a play-event subject, never a physical target in play.</summary>
+    internal bool IsMagneticPlay { get; init; }
     public CardDefinition Definition { get; }
 
     public Keyword Keywords { get; internal set; }
@@ -274,7 +286,8 @@ public sealed class Minion : Character
         && !IsDormant
         && !HasKeyword(Keyword.CantAttack)
         && (!IsSummoningSick || HasKeyword(Keyword.Charge) || HasKeyword(Keyword.Rush))
-        && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0);
+        && (IsSilenced || !Definition.AttacksOnlyAfterHero || Controller.Hero.AttacksThisTurn > 0)
+        && (IsSilenced || !Definition.AttacksOnlyAfterSpell || Controller.SpellsCastThisTurn > 0);
 
     /// <summary>Lightspawn: attack always equals health.</summary>
     public override int Attack =>
@@ -297,6 +310,9 @@ public sealed class Minion : Character
     /// </summary>
     public List<(TriggerSpec Trigger, Player Owner, long Order)> ExtraTriggers { get; } = new();
 
+    /// <summary>Magnetic attachments survive exact copies and are cleared by Silence.</summary>
+    internal List<MagneticUpgrade> MagneticUpgrades { get; } = new();
+
     /// <summary>Spells its controller cast on this minion (Primalfin Champion).</summary>
     public List<CardDefinition> SpellsCastOnThis { get; } = new();
 
@@ -304,9 +320,9 @@ public sealed class Minion : Character
     public Player? StolenAtTurnStartBy { get; internal set; }
 
     public IReadOnlyList<TriggerSpec> Triggers =>
-        IsSilenced ? Array.Empty<TriggerSpec>()
-        : IsDormant ? Definition.Triggers.Where(t => t.WhileDormant).ToList()
-        : Definition.Triggers.Where(t => !t.WhileDormant).ToList();
+        (IsSilenced ? Enumerable.Empty<TriggerSpec>() : Definition.Triggers)
+        .Concat(MagneticUpgrades.SelectMany(u => u.Definition.Triggers))
+        .Where(t => t.WhileDormant == IsDormant).ToList();
 
     public IReadOnlyList<AuraSpec> Auras =>
         IsSilenced || IsDormant ? Array.Empty<AuraSpec>() : Definition.Auras;

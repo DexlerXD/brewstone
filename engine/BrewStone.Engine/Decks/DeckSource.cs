@@ -20,13 +20,20 @@ public sealed record DeckSource(string Key, string Code = "")
         ["witchwood-tempo-mage"] = "AAECAf0EAr8IotMCDnG7ApUDqwS0BOYElgXsBbwIwcECmMQCj9MC++wCwvMCAA==",
     };
 
+    public static IReadOnlyDictionary<string, string> BoomsdayRecipes { get; } = new Dictionary<string, string>
+    {
+        ["boomsday-treants"] = "AAECAZICAiTF/QIO/QLtA/cD5gWxCIbBAqTCAuvCAtfvAsHzAt/7AuH7Ar/9AtWDAwA=",
+        ["boomsday-mech-paladin"] = "AAECAZ8FBvQFzwb6BrnBAvH+AqCAAwzcA48Js8EC48sCn/UCpfUC1v4C2f4C4f4CkYAD0YADzIEDAA==",
+        ["boomsday-mech-warrior"] = "AAECAQcEze8Cm/ACkvgCoIADDZEGzM0CuuwCnfACl/MCn/UCpfUC5PcCjvgCg/sCqPsCs/wCzIEDAA==",
+    };
+
     public const string CodeKey = "code";
 
     /// <summary>Every key, in menu order: a deck code, random decks of each class, starter decks.</summary>
     public static IReadOnlyList<string> Keys { get; } =
         new[] { CodeKey }
             .Concat(Enum.GetValues<CardClass>().Where(c => c != CardClass.Neutral).Select(c => $"random-{c}"))
-            .Concat(new[] { "mage", "warlock", "warrior" }).Concat(WitchwoodRecipes.Keys)
+            .Concat(new[] { "mage", "warlock", "warrior" }).Concat(WitchwoodRecipes.Keys).Concat(BoomsdayRecipes.Keys)
             .ToList();
 
     /// <summary>For a random deck, its class.</summary>
@@ -42,8 +49,15 @@ public sealed record DeckSource(string Key, string Code = "")
     {
         if (WitchwoodRecipes.TryGetValue(Key, out var recipe))
         {
-            if (format?.Id != "standard-witchwood-release") throw new ArgumentException("Choose the Witchwood release format for this deck.");
+            if (format?.Id is not ("standard-witchwood-release" or "standard-witchwood-final"))
+                throw new ArgumentException("Choose a Witchwood format for this deck.");
             return DeckCode.ToPlayerSetup(recipe, cards, playerName);
+        }
+        if (BoomsdayRecipes.TryGetValue(Key, out var boomsday))
+        {
+            if (format?.Id is not ("standard-boomsday-release" or "standard-boomsday-final"))
+                throw new ArgumentException("Choose a Boomsday format for this deck.");
+            return DeckCode.ToPlayerSetup(boomsday, cards, playerName);
         }
         if (IsRandom)
         {

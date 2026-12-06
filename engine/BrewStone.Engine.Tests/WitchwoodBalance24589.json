@@ -1,0 +1,90 @@
+[
+  {
+    "attack": 5,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 8,
+    "dbfId": 2910,
+    "health": 5,
+    "id": "LOE_038",
+    "mechanics": [
+      "AURA"
+    ],
+    "name": "Naga Sea Witch",
+    "rarity": "EPIC",
+    "set": "LOE",
+    "text": "Your cards cost (5).",
+    "type": "MINION"
+  },
+  {
+    "cardClass": "WARLOCK",
+    "collectible": true,
+    "cost": 1,
+    "dbfId": 43128,
+    "id": "LOOT_017",
+    "name": "Dark Pact",
+    "rarity": "COMMON",
+    "set": "LOOTAPALOOZA",
+    "text": "Destroy a friendly minion. Restore #4 Health to your hero.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "PALADIN",
+    "collectible": true,
+    "cost": 5,
+    "dbfId": 43384,
+    "id": "LOOT_093",
+    "name": "Call to Arms",
+    "rarity": "EPIC",
+    "set": "LOOTAPALOOZA",
+    "text": "[x]<b>Recruit</b> 3 minions that\n cost (2) or less.",
+    "type": "SPELL"
+  },
+  {
+    "attack": 2,
+    "cardClass": "WARLOCK",
+    "collectible": true,
+    "cost": 6,
+    "dbfId": 45820,
+    "health": 2,
+    "id": "LOOT_306",
+    "mechanics": [
+      "DEATHRATTLE"
+    ],
+    "name": "Possessed Lackey",
+    "rarity": "RARE",
+    "set": "LOOTAPALOOZA",
+    "text": "<b>Deathrattle:</b> <b>Recruit</b> a Demon.",
+    "type": "MINION"
+  },
+  {
+    "attack": 4,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 7,
+    "dbfId": 46551,
+    "health": 4,
+    "id": "LOOT_539",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Spiteful Summoner",
+    "rarity": "EPIC",
+    "set": "LOOTAPALOOZA",
+    "text": "[x]<b>Battlecry:</b> Reveal a spell\nfrom your deck. Summon\n a random minion with\nthe same Cost.",
+    "type": "MINION"
+  },
+  {
+    "cardClass": "ROGUE",
+    "cost": 5,
+    "dbfId": 41221,
+    "id": "UNG_067t1",
+    "mechanics": [
+      "RITUAL"
+    ],
+    "name": "Crystal Core",
+    "set": "UNGORO",
+    "text": "For the rest of the game, your minions are 4/4.",
+    "type": "SPELL"
+  }
+]

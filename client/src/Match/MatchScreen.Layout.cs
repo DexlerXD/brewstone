@@ -95,6 +95,8 @@ public partial class MatchScreen
         AddChild(_theirArrow);
         _myArrow = new AimArrow { Visible = false };
         AddChild(_myArrow);
+        _magneticBeam = new MagneticBeam();
+        AddChild(_magneticBeam);
 
         _previewLayer = new Control { Size = new Vector2(1920, 1080), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(_previewLayer);
@@ -257,7 +259,7 @@ public partial class MatchScreen
         var count = player.Board.Count;
         var spacing = choosingPosition ? 182f : 146f;
         // A minion card dragged over our board opens a gap where it would go.
-        var gap = player.Index == _viewer && !choosingPosition ? _dragSlot : null;
+        var gap = player.Index == _viewer && !choosingPosition && _drag?.Card.MagneticTargets.Count is not > 0 ? _dragSlot : null;
         var slots = count + (gap is null ? 0 : 1);
         var width = slots * spacing - (spacing - MinionWidget.TokenSize.X);
         var left = CenterX - width / 2;
@@ -284,7 +286,8 @@ public partial class MatchScreen
             var button = new Widget { Size = new Vector2(36, 150), Position = new Vector2(x - 18, centerY - 75) };
             button.AddChild(Palette.Decor(Vector2.Zero, button.Size, Palette.Box(new Color(1, 0.88f, 0.3f, 0.35f), Palette.Selected, 2, 10)));
             button.AddChild(Palette.Placed("▼", 22, Vector2.Zero, button.Size, Palette.Selected, Palette.Bold, 3));
-            button.TooltipText = "Поставить сюда";
+            button.TooltipText = slot < count && _pending?.MagneticTargets.Contains(player.Board[slot].Id) == true
+                ? "Магнетизм: прикрепить к механизму справа" : "Поставить отдельное существо";
             button.Clicked += mouse =>
             {
                 if (mouse == MouseButton.Left)
@@ -331,7 +334,7 @@ public partial class MatchScreen
             if (_drag is { Ghost: not null } dragged && dragged.Card.Id == card.Id)
                 widget.Visible = false; // it's under the mouse
             widget.Highlight(_pending is { Kind: ActionKind.PlayCard } pending && pending.SourceId == card.Id ? Palette.Selected
-                : CanAct && _mode == Mode.Idle && card.Playable ? Palette.Ready : null);
+                : CanAct && _mode == Mode.Idle && card.Playable ? (card.ConditionalEffectActive ? new Color(1f, 0.48f, 0.08f) : Palette.Ready) : null);
             if (_pending is { Kind: ActionKind.PlayCard } p && p.SourceId == card.Id)
             {
                 widget.Position -= new Vector2(0, 26);
@@ -363,6 +366,13 @@ public partial class MatchScreen
 
     private Color? CharacterGlow(CharacterView character)
     {
+        if (_dragMagneticTarget == character.Id)
+            return Palette.Selected;
+        if (_drag?.Card.MagneticTargets.Contains(character.Id) == true)
+            return Palette.Targetable;
+        if (_mode == Mode.ChoosingPosition && _pending?.MagneticTargets.Contains(character.Id) == true)
+            return Palette.Targetable;
+
         if (_mode == Mode.ChoosingTarget && _pending is not null)
         {
             if (_pending.Kind == ActionKind.Attack && _pending.SourceId == character.Id)
@@ -408,6 +418,9 @@ public partial class MatchScreen
         _hint.Text = _crash is not null ? "Движок упал — подробности в журнале."
             : view.Phase == GamePhase.Over ? ""
             : _prompt is not null && (_prompt.Player != _viewer || !_config.IsHuman(_prompt.Player)) ? $"Ждём выбора: {view.Players[_prompt.Player].Name}"
+            : _dragMagneticTarget is not null ? "Отпустите карту — магнетизм"
+            : _drag?.Card.MagneticTargets.Count > 0 ? "На механизм или слева от него — слияние; справа — отдельное существо"
+            : _mode == Mode.ChoosingPosition && _pending?.MagneticTargets.Count > 0 ? "Выберите место или механизм для слияния  (ПКМ — отмена)"
             : _mode == Mode.ChoosingPosition ? "Выберите место на столе  (ПКМ — отмена)"
             : _mode == Mode.ChoosingTarget && _pending?.Kind == ActionKind.Attack ? "Кого атаковать?  (ПКМ — отмена)"
             : _mode == Mode.ChoosingTarget ? "Выберите цель  (ПКМ — отмена)"

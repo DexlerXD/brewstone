@@ -71,6 +71,7 @@ public sealed class EventLog
             StartingHeroPowerChanged h => $"{P(h.PlayerIndex)}: {C(h.SourceCardId)} — сила героя {C(h.AfterPowerId)}, стоимость {h.AfterCost}.",
             HeroPowerReplaced h => $"{P(h.PlayerIndex)}: новая сила героя {C(h.HeroPowerId)}.",
             ManaCrystalsGained m => $"{P(m.PlayerIndex)} получает {m.Amount} кристалл(а) маны.",
+            ManaGained m => $"{P(m.PlayerIndex)} получает {m.Amount} маны.",
             ManaCrystalsDestroyed m => $"{P(m.PlayerIndex)} теряет {m.Amount} кристалл(а) маны.",
             MulliganDone m => $"{P(m.PlayerIndex)} меняет карт: {m.ReplacedCardIds.Count}.",
             ChoiceMade c when Sees(c.PlayerIndex) && c.Chosen >= 0 && c.Chosen < c.Options.Count => $"{P(c.PlayerIndex)} выбирает {C(c.Options[c.Chosen])}.",

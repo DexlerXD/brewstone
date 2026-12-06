@@ -1,0 +1,21 @@
+// Final balance snapshot before Rastakhan's Rumble; includes October 18, 2018 nerfs.
+{
+  "id": "standard-boomsday-final",
+  "name": "Standard: The Boomsday Project (October 2018)",
+  "patch": "12.2.0.27358",
+  "date": "2018-10-18",
+  "build": "27358",
+  "requiredCardSet": "BOOMSDAY",
+  "requiredCollectibleCards": 135,
+  "requiredDeckableCards": 1044,
+  "requiredImplementedCards": 1043,
+  "isInDevelopment": false,
+  // Same sets as the release, but with nerfed card versions.
+  "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS", "BOOMSDAY"],
+  "banned": [
+    // 2017 Hall of Fame
+    "EX1_284", "EX1_016", "EX1_298", "EX1_316", "CS2_031", "EX1_128",
+    // 2018 Hall of Fame
+    "EX1_050", "EX1_295", "EX1_620"
+  ]
+}

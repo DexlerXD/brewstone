@@ -165,7 +165,7 @@ public partial class MatchScreen
     }
 
     private static bool HasAnimations(EventsUpdate update) =>
-        update.Events.Any(e => e is CardPlayed or WeaponDestroyed or CharacterFrozen or CharacterThawed or MinionSilenced
+        update.Events.Any(e => e is CardPlayed or MinionMagnetized or WeaponDestroyed or CharacterFrozen or CharacterThawed or MinionSilenced
             or StealthLost or FatigueDamage or GameOver or DivineShieldLost or MinionSummoned or CardDiscarded or CardBuffedInHand or CardAddedToHand or CardCastWhenDrawn or CardBurned or CardDestroyed or CardShuffledIntoDeck or MinionTransformed or AttackDeclared or DamageDealt or Healed or MinionDied or HeroPowerUsed
             or StartingHeroPowerChanged or SecretRevealed or SpellCastByEffect or BattlecryRepeated or ArmorGained or CharacterBuffed or SpellCountered);
 
@@ -224,7 +224,9 @@ public partial class MatchScreen
                 switch (events[i])
                 {
                     case CardPlayed played:
-                        await PlayCardStep(played, views);
+                        var fusion = events.OfType<MinionMagnetized>().FirstOrDefault(m => m.MagneticCardId == played.CardId);
+                        if (fusion is not null) await MagneticPlayStep(fusion);
+                        else await PlayCardStep(played, views);
                         break;
                     case MinionSummoned summoned:
                         await SummonStep(summoned, views);
@@ -431,6 +433,34 @@ public partial class MatchScreen
     }
 
     #region Steps
+
+    private async Task MagneticPlayStep(MinionMagnetized fusion)
+    {
+        if (!_characterWidgets.TryGetValue(fusion.TargetMinionId, out var target)) return;
+        var definition = Definition(fusion.CardDefinitionId);
+        if (definition is null) return;
+        var face = CardFace.Create(CardInfo.From(definition), 0.65f);
+        var size = CardFace.BaseSize * 0.65f;
+        face.Size = size;
+        face.PivotOffset = size / 2;
+        var destination = target.GetGlobalRect().GetCenter();
+        _handWidgets.TryGetValue(fusion.MagneticCardId, out var hand);
+        face.Position = (hand?.GetGlobalRect().GetCenter() ?? HeroCenter(fusion.PlayerIndex) ?? destination) - size / 2;
+        if (hand is not null) hand.Visible = false;
+        _floats.AddChild(face);
+        try
+        {
+            var tween = Animate(face);
+            tween.TweenProperty(face, "position", destination - new Vector2(size.X * 1.15f, size.Y / 2), 0.22);
+            tween.TweenProperty(face, "position", destination - size / 2, 0.28).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            tween.Parallel().TweenProperty(face, "scale", Vector2.One * 0.15f, 0.28);
+            tween.Parallel().TweenProperty(face, "modulate:a", 0.0f, 0.28);
+            await Wait(0.5);
+            Burst(destination, new Color(1f, 0.65f, 0.12f), 24, 0.8f);
+            await Wait(0.12);
+        }
+        finally { if (IsInstanceValid(face)) face.QueueFree(); }
+    }
 
     private async Task PlayCardStep(CardPlayed played, IReadOnlyList<GameView> views)
     {

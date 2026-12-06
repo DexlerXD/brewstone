@@ -79,6 +79,9 @@ public enum Keyword
 
     /// <summary>Playing this card creates a fresh copy that expires at turn end.</summary>
     Echo = 1 << 12,
+
+    /// <summary>Can be played as a normal minion or merged with a friendly Mech to its left (Boomsday).</summary>
+    Magnetic = 1 << 13,
 }
 
 /// <summary>
@@ -156,6 +159,9 @@ public enum Selector
 
     /// <summary>The minion summoned most recently (Noble Sacrifice's defender).</summary>
     LastSummoned,
+
+    /// <summary>The chosen target and the caster's hero, affected in one step (Spirit Bomb).</summary>
+    TargetAndFriendlyHero,
 }
 
 /// <summary>Which player an effect like "draw a card" applies to.</summary>
@@ -262,6 +268,12 @@ public enum TriggerEvent
 
     /// <summary>After a hand play has resolved, including its deaths, and has entered turn history.</summary>
     AfterCardPlayed,
+
+    /// <summary>A card was shuffled into a deck; cause identifies the player doing the shuffling.</summary>
+    CardShuffled,
+
+    /// <summary>The After Play phase of a hand play, together with MinionPlayed or AfterSpellCast.</summary>
+    AfterPlay,
 }
 
 /// <summary>

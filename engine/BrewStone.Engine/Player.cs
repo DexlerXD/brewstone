@@ -51,10 +51,19 @@ public sealed class Player
     /// <summary>Minions of this player that died this game, in order (Bloodreaver Gul'dan, N'Zoth).</summary>
     public List<CardDefinition> Graveyard { get; } = new();
 
+    /// <summary>Frozen Mech deaths with only the upgrades eligible for Magnetic resurrection.</summary>
+    internal List<MechDeath> MechDeaths { get; } = new();
+
     /// <summary>Cards this player discarded this game (Cruel Dinomancer).</summary>
     public List<CardDefinition> Discarded { get; } = new();
 
     public int SpellsCastThisGame { get; internal set; }
+    public int SpellsCastThisTurn { get; internal set; }
+    public int HeroDamageTakenThisTurn { get; internal set; }
+    internal int NextSpellDamage { get; set; }
+    internal bool NextSpellTwice { get; set; }
+    internal IReadOnlyList<string> CyclingHeroPowers { get; set; } = Array.Empty<string>();
+    internal int TemporaryManaCrystals { get; set; }
 
     /// <summary>Every spell this player cast this game, in order (Dragoncaller Alanna).</summary>
     public List<CardDefinition> SpellsCast { get; } = new();

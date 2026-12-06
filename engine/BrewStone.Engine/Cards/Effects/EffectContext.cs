@@ -40,7 +40,13 @@ public sealed record EffectContext(Game Game, Player Controller, Entity Source, 
     public string? EnchantmentCardId { get; init; }
 
     /// <summary>Keywords the damage of this effect carries, when they aren't the source's own.</summary>
-    internal Keyword? DamageKeywords => IsHeroPower ? Controller.HeroPower.Keywords : null;
+    internal Keyword? DamageKeywords => IsHeroPower ? Controller.HeroPower.Keywords
+        : Source is Card { Definition.Type: CardType.Spell } spell
+            ? spell.Definition.Keywords | spell.ExtraKeywords
+              | (!spell.SuppressSpellLifesteal && Game.HasFlag(Controller, PlayerFlag.SpellLifesteal) ? Keyword.Lifesteal : Keyword.None)
+            : null;
+
+    public int SpellDamage => Controller.SpellDamage + (Source is Card card ? card.SpellDamageBonus : 0);
 
     /// <summary>Spell effects get bonus damage from Spell Damage.</summary>
     public bool IsSpell => Source is Card { Definition.Type: CardType.Spell };

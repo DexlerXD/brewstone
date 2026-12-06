@@ -20,7 +20,7 @@ public sealed class DamageEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
-                     + (ctx.IsSpell ? ctx.Controller.SpellDamage : 0);
+                     + (ctx.IsSpell ? ctx.SpellDamage : 0);
         var multiplier = ctx.Game.SpellMultiplier(ctx);
         foreach (var target in Selectors.Resolve(To, ctx).ToList())
         {
@@ -53,7 +53,7 @@ public sealed class SplitDamageEffect : EffectSpec
 
     protected override void Run(EffectContext ctx)
     {
-        var spellDamage = ctx.IsSpell && AmountFrom is null ? ctx.Controller.SpellDamage : 0;
+        var spellDamage = ctx.IsSpell && AmountFrom is null ? ctx.SpellDamage : 0;
         var amount = AmountFrom is { } from ? Amounts.Of(from, ctx) : Amount;
         var missiles = Each is null ? amount + spellDamage : amount;
         var damage = (Each is { } each ? each + spellDamage : 1) * ctx.Game.SpellMultiplier(ctx);
@@ -1064,7 +1064,7 @@ public sealed class DiscoverEffect : EffectSpec
             // Nothing for this class (Hydrologist for a class without Secrets): the card's own class.
             if (pool.Count == 0 && Classes.Count == 0 && !OpponentClass && SourceClass(ctx) is { } own and not CardClass.Neutral)
                 pool = InClasses(all, new[] { own });
-            offered = PickDistinct(game, pool);
+            offered = game.DiscoverOptions(pool, OptionCount, player.Hero.Definition.Class);
         }
 
         if (offered.Count == 0)
@@ -1499,7 +1499,10 @@ public sealed class CopyCardsEffect : EffectSpec
             {
                 var card = ctx.Game.Rng.Pick(cards);
                 cards.Remove(card);
-                ctx.Game.AddToHand(ctx.Controller, card.Definition);
+                if (ctx.Game.Rules.CopiesRetainEnchantmentsByZone)
+                    ctx.Game.CopyCardToHand(ctx.Controller, card);
+                else
+                    ctx.Game.AddToHand(ctx.Controller, card.Definition);
             }
         }
     }
@@ -1525,8 +1528,11 @@ public sealed class SummonFromDeckCopyEffect : EffectSpec
             if (minions.Count == 0)
                 continue;
 
-            var copy = ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(minions).Definition);
-            if (copy is not null && (Attack is not null || Health is not null))
+            var original = ctx.Game.Rng.Pick(minions);
+            var copy = ctx.Game.Rules.CopiesRetainEnchantmentsByZone
+                ? ctx.Game.SummonCardCopy(ctx.Controller, original, Attack, Health)
+                : ctx.Game.Summon(ctx.Controller, original.Definition);
+            if (!ctx.Game.Rules.CopiesRetainEnchantmentsByZone && copy is not null && (Attack is not null || Health is not null))
                 ctx.Game.SetStats(copy, Attack, Health);
         }
     }

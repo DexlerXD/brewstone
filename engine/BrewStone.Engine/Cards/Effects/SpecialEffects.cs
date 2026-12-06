@@ -230,6 +230,8 @@ public sealed class UpgradeHeroPowerEffect : EffectSpec
                 yield return $"card '{id}' must be a HeroPower";
             else if (!allowMissingCards && card.IsAwaitingData)
                 yield return $"Hero Power '{id}' has no card data";
+            else if (!allowMissingCards && card.IsBehaviourOnly && !card.IsImplemented)
+                yield return $"Hero Power '{id}' has incomplete behaviour";
         }
     }
 }

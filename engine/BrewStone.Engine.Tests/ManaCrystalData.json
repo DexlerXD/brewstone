@@ -1,0 +1,83 @@
+[
+  {
+    "attack": 1,
+    "cardClass": "DRUID",
+    "collectible": true,
+    "cost": 4,
+    "dbfId": 46107,
+    "durability": 5,
+    "id": "LOOT_392",
+    "mechanics": [
+      "DEATHRATTLE"
+    ],
+    "name": "Twig of the World Tree",
+    "rarity": "LEGENDARY",
+    "set": "LOOTAPALOOZA",
+    "text": "<b>Deathrattle:</b> Gain 10 Mana Crystals.",
+    "type": "WEAPON"
+  },
+  {
+    "attack": 3,
+    "cardClass": "NEUTRAL",
+    "collectible": true,
+    "cost": 2,
+    "dbfId": 906,
+    "health": 2,
+    "id": "EX1_066",
+    "mechanics": [
+      "BATTLECRY"
+    ],
+    "name": "Acidic Swamp Ooze",
+    "rarity": "FREE",
+    "set": "CORE",
+    "text": "<b>Battlecry:</b> Destroy your opponent's weapon.",
+    "type": "MINION"
+  },
+  {
+    "cardClass": "DRUID",
+    "collectible": true,
+    "cost": 5,
+    "dbfId": 95,
+    "id": "EX1_164",
+    "mechanics": [
+      "CHOOSE_ONE"
+    ],
+    "name": "Nourish",
+    "rarity": "RARE",
+    "set": "EXPERT1",
+    "text": "<b>Choose One -</b> Gain 2 Mana Crystals; or Draw 3 cards.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "DRUID",
+    "cost": 0,
+    "dbfId": 451,
+    "id": "EX1_164a",
+    "name": "Nourish",
+    "set": "EXPERT1",
+    "text": "Gain 2 Mana Crystals.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "DRUID",
+    "cost": 0,
+    "dbfId": 325,
+    "id": "EX1_164b",
+    "name": "Nourish",
+    "set": "EXPERT1",
+    "text": "Draw 3 cards.",
+    "type": "SPELL"
+  },
+  {
+    "cardClass": "DRUID",
+    "collectible": true,
+    "cost": 1,
+    "dbfId": 47887,
+    "id": "BOT_054",
+    "name": "Biology Project",
+    "rarity": "COMMON",
+    "set": "BOOMSDAY",
+    "text": "Each player gains 2 Mana Crystals.",
+    "type": "SPELL"
+  }
+]

@@ -60,7 +60,10 @@ public sealed partial class Game
         }
 
         if (target is Hero damagedHero)
+        {
             damagedHero.Controller.HeroDamagedThisTurn = true;
+            damagedHero.Controller.HeroDamageTakenThisTurn += amount;
+        }
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 
@@ -85,6 +88,8 @@ public sealed partial class Game
     /// <summary>Restores health, up to the maximum. Returns the amount actually healed.</summary>
     public int Heal(Entity? source, Character target, int amount)
     {
+        if (ControllerOf(source) is { } owner)
+            amount *= 1 << CountFlag(owner, PlayerFlag.DoubleHealing);
         // Auchenai Soulpriest, Embrace the Shadow: healing hurts instead. That damage isn't Lifesteal
         // damage, so a Lifesteal heal turned into damage hurts the hero once instead of looping
         // (like in Hearthstone since patch 9.0).
@@ -275,6 +280,7 @@ public sealed partial class Game
 
     public void ReplaceHeroPower(Player player, CardDefinition heroPower)
     {
+        if (!player.CyclingHeroPowers.Contains(heroPower.Id)) player.CyclingHeroPowers = Array.Empty<string>();
         player.HeroPower = heroPower;
         player.CurrentHeroPowerCost = null;
         player.HeroPowerOrder = NextOrder();
@@ -282,10 +288,17 @@ public sealed partial class Game
         if (!StartingPowerChangesPending) Raise(new HeroPowerReplaced(player.Index, heroPower.Id));
     }
 
-    public void GiveKeywords(Minion minion, Keyword keywords)
+    public void GiveKeywords(Minion minion, Keyword keywords, int? expiresAtStartOf = null)
     {
         minion.Keywords |= keywords;
-        Enchant(minion.Enchantments, keywords: keywords);
+        if (expiresAtStartOf is { } player)
+            minion.Enchantments.Add(new Enchantment
+            {
+                SourceCardId = CurrentEffectCardId() ?? minion.Definition.Id,
+                Keywords = keywords, ExpiresAtStartOf = player,
+            });
+        else
+            Enchant(minion.Enchantments, keywords: keywords);
         Raise(new KeywordsGained(minion.Id, keywords.ToString()));
     }
 
@@ -330,6 +343,8 @@ public sealed partial class Game
         minion.DestroyAtTurnStartOf = null;
         minion.ExtraDeathrattles.Clear();
         minion.ExtraTriggers.Clear();
+        minion.SpellsCastOnThis.Clear();
+        minion.MagneticUpgrades.Clear();
         minion.BonusSpellDamage = 0;
         minion.IsSilenced = true;
         Raise(new MinionSilenced(minion.Id));
@@ -350,50 +365,64 @@ public sealed partial class Game
 
     /// <summary>
     /// Draws the top card and resolves the draw (Advanced rulebook, Drawing a Card): the card enters
-    /// the hand, "whenever you draw" triggers resolve, then the card's own effect when drawn ("Casts
-    /// When Drawn": it's cast, then another card is drawn). An empty deck deals fatigue damage instead.
+    /// the hand, "whenever you draw" triggers resolve, then the card's own effect when drawn.
+    /// From patch 12.2, Casts When Drawn also replaces the cast card. An empty deck deals fatigue damage.
     /// A full hand burns the card: it isn't drawn and its effect doesn't happen.
-    /// Returns the card if it reached the hand.
+    /// Returns the original draw if it reached the hand, even when a replacement was drawn.
     /// </summary>
-    public Card? DrawCard(Player player)
+    public Card? DrawCard(Player player, bool discardAtTurnEnd = false)
+    {
+        discardAtTurnEnd |= EffectSources.TryPeek(out var context)
+            && context.Source is Card { Definition.CastWhenDrawn: true, DiscardAtTurnEndOf: not null };
+        var (drawn, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
+        while (drawReplacement)
+            (_, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
+        return drawn;
+    }
+
+    private (Card? Drawn, bool DrawReplacement) DrawTopCard(Player player, bool discardAtTurnEnd = false)
     {
         if (player.Deck.Count == 0)
         {
             player.Fatigue++;
             Raise(new FatigueDamage(player.Index, player.Fatigue));
             Step(() => DealDamage(null, player.Hero, player.Fatigue));
-            return null;
+            return (null, false);
         }
 
         var card = player.Deck[0];
         player.Deck.RemoveAt(0);
+        return ResolveDraw(player, card, castWhenDrawn: true, discardAtTurnEnd);
+    }
 
+    private (Card? Drawn, bool DrawReplacement) ResolveDraw(Player player, Card card, bool castWhenDrawn, bool discardAtTurnEnd = false)
+    {
         if (player.IsHandFull)
         {
             Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
-            return null;
+            return (null, false);
         }
 
+        if (discardAtTurnEnd) card.DiscardAtTurnEndOf = player.Index;
         player.Hand.Add(card);
         Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
         card = Identify(card);
         if (Phase != GamePhase.Playing)
-            return card;
+            return (card, false);
 
         if (Turn > 0)
             Step(() => Fire(TriggerEvent.CardDrawn, card));
 
-        // "Cast this when drawn": cast for free. The replacement draw is part of the card's own text
-        // in 2017 ("Summon a 4/4 Spider. Draw a card. Cast this when drawn."; it became a keyword
-        // rule only in patch 12.2), so it's in the card's effects.
-        if (card.Definition.CastWhenDrawn && player.Hand.Contains(card))
-        {
-            player.Hand.Remove(card);
-            Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
-            Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
-        }
+        if (!castWhenDrawn || !card.Definition.CastWhenDrawn || !player.Hand.Contains(card))
+            return (card, false);
 
-        return card;
+        player.Hand.Remove(card);
+        Raise(new CardCastWhenDrawn(player.Index, card.Id, card.Definition.Id));
+        PrepareSpell(card);
+        player.SpellsCastThisTurn++;
+        Step(() => RunEffects(card.Definition.OnPlay, new EffectContext(this, player, card, Target: null)));
+        RepeatSpell(card, card.Definition, null);
+        return (card, Rules.CastsWhenDrawnDrawsNext && Phase == GamePhase.Playing);
     }
 
     /// <summary>Creates a new card in hand (The Coin, generated cards). Lost if the hand is full.</summary>
@@ -448,7 +477,8 @@ public sealed partial class Game
     /// <param name="fireSummoned">
     /// False when a minion is played from hand: "after you summon" triggers fire only after its battlecry.
     /// </param>
-    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true)
+    private Minion SummonFromCard(Card card, int position, bool fireSummoned = true,
+        IReadOnlyList<MagneticUpgrade>? magneticUpgrades = null, Action<Minion>? prepare = null)
     {
         var player = card.Owner;
         // The minion keeps the card's id, so "card 12" becomes "minion 12".
@@ -460,7 +490,11 @@ public sealed partial class Game
         // Deathrattles the card got in hand enter play with it, after it.
         foreach (var deathrattle in card.ExtraDeathrattles)
             minion.ExtraDeathrattles.Add((deathrattle, NextOrder()));
+        if (magneticUpgrades is not null)
+            foreach (var upgrade in magneticUpgrades)
+                ApplyMagneticUpgrade(minion, upgrade);
         minion.IsDormant = card.Definition.StartsDormant;
+        prepare?.Invoke(minion);
         if (player.MinionsAreFiveFive)
         {
             // Crystal Core.
@@ -478,6 +512,8 @@ public sealed partial class Game
             minion.BuffHealth = 0;
         }
 
+        if (card.DestroyMinionAtTurnEnd)
+            DoomAtTurnEnd(minion, player);
         player.Board.Insert(position, minion);
         minion.SummonStats = (minion.Attack, minion.Health); // before board auras (V15)
         _summonEvents.Add(minion);
@@ -519,6 +555,7 @@ public sealed partial class Game
     public Minion BecomeCopy(Minion minion, Minion original)
     {
         var copy = Transform(minion, original.Definition);
+        copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
@@ -533,6 +570,7 @@ public sealed partial class Game
         copy.Damage = original.Damage;
         copy.Keywords = original.Keywords;
         copy.IsSilenced = original.IsSilenced;
+        copy.SpellsCastOnThis.AddRange(original.SpellsCastOnThis);
         return copy;
     }
 
@@ -540,8 +578,9 @@ public sealed partial class Game
     public void TriggerDeathrattle(Minion minion)
     {
         var index = minion.Controller.Board.IndexOf(minion);
-        Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
-            position: index >= 0 ? index + 1 : null);
+        for (var i = 0; i < (HasFlag(minion.Controller, PlayerFlag.DoubleDeathrattles) ? 2 : 1); i++)
+            Enqueue("deathrattle", minion, minion.Controller, minion.Deathrattle, minion,
+                position: index >= 0 ? index + 1 : null, requiresSourceInPlay: index >= 0);
     }
 
     /// <summary>The minion that took this one's place if it was transformed, or the minion itself.</summary>
@@ -676,7 +715,7 @@ public sealed partial class Game
     }
 
     /// <summary>Replaces a card in hand with another card in the same place (a Spellstone upgrading).</summary>
-    public Card? TransformInHand(Card card, CardDefinition into, Card? copyFrom = null)
+    public Card? TransformInHand(Card card, CardDefinition into, Card? copyFrom = null, bool preserveProperties = true)
     {
         var player = card.Owner;
         var index = player.Hand.IndexOf(card);
@@ -684,11 +723,10 @@ public sealed partial class Game
             return null;
 
         var replacement = Register(new Card(NextId(), into, player) { CreatedBy = card.CreatedBy });
+        if (preserveProperties)
+            CopyCardProperties(copyFrom ?? card, replacement);
         if (copyFrom is not null)
-        {
-            CopyCardProperties(copyFrom, replacement);
             replacement.StartedInDeck = card.StartedInDeck;
-        }
         player.Hand[index] = replacement;
         _handTransformedInto[card] = replacement;
         Raise(new CardTransformedInHand(player.Index, card.Id, replacement.Id, into.Id));
@@ -708,19 +746,51 @@ public sealed partial class Game
     }
 
     /// <summary>A minion attacks outside the normal rules: no attack is used up, no taunt check.</summary>
-    public void ForceAttack(Minion attacker, Character defender)
+    public void ForceAttack(Minion attacker, Character defender, bool deferDeaths = false)
     {
-        if (!attacker.Controller.Board.Contains(attacker) || attacker.IsMortallyWounded)
+        if (!IsInPlay(attacker) || attacker.IsMortallyWounded || !IsInPlay(defender) || defender.IsMortallyWounded)
             return;
-
-        Raise(new AttackDeclared(attacker.Id, defender.Id));
-        var damageToDefender = attacker.Attack;
-        var damageToAttacker = defender is Hero ? 0 : defender.Attack;
-        Step(() =>
+        var previousAttack = CurrentAttack;
+        var previousSequence = _sequenceStart;
+        var previousHand = _handAtSequenceStart;
+        StartSequence();
+        try
         {
-            DealDamage(attacker, defender, damageToDefender);
-            DealDamage(defender, attacker, damageToAttacker);
-        }, keepOrder: true);
+            if (attacker.HasStealth) RemoveStealth(attacker);
+            Raise(new AttackDeclared(attacker.Id, defender.Id));
+            CurrentAttack = (attacker, defender);
+            Step(() =>
+            {
+                for (var i = 0; i < MaxRedirects; i++)
+                {
+                    var proposed = CurrentAttack.Value.Defender;
+                    Step(() => FireTogether((TriggerEvent.ProposedAttack, attacker, proposed),
+                        (TriggerEvent.ProposedAttacked, proposed, attacker)));
+                    if (CurrentAttack.Value.Defender == proposed) break;
+                }
+                var final = CurrentAttack.Value.Defender;
+                Step(() => FireTogether((TriggerEvent.Attack, attacker, final), (TriggerEvent.Attacked, final, attacker)));
+            });
+            defender = CurrentAttack.Value.Defender;
+            if (!deferDeaths) EndOfPhase();
+            if (!IsInPlay(attacker) || !IsInPlay(defender) || attacker.IsMortallyWounded || defender.IsMortallyWounded) return;
+            var damageToDefender = attacker.Attack;
+            var damageToAttacker = defender is Hero ? 0 : defender.Attack;
+            Step(() =>
+            {
+                DealDamage(attacker, defender, damageToDefender);
+                DealDamage(defender, attacker, damageToAttacker);
+            }, keepOrder: true);
+            CurrentAttack = (attacker, defender);
+            Step(() => FireAfter(TriggerEvent.AfterAttack, attacker));
+            if (!deferDeaths) EndOfPhase();
+        }
+        finally
+        {
+            CurrentAttack = previousAttack;
+            _sequenceStart = previousSequence;
+            _handAtSequenceStart = previousHand;
+        }
     }
 
     public void DestroySecrets(Player player)
@@ -741,6 +811,7 @@ public sealed partial class Game
         if (copy is null)
             return null;
 
+        copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
@@ -755,6 +826,7 @@ public sealed partial class Game
         copy.Damage = original.Damage;
         copy.Keywords = original.Keywords;
         copy.IsSilenced = original.IsSilenced;
+        copy.SpellsCastOnThis.AddRange(original.SpellsCastOnThis);
         RefreshAuras();
         return copy;
     }
@@ -788,19 +860,10 @@ public sealed partial class Game
         }
         var card = Rng.Pick(matching);
         player.Deck.Remove(card);
-
-        if (player.IsHandFull)
-        {
-            Raise(new CardBurned(player.Index, card.Id, card.Definition.Id));
-            return null;
-        }
-
-        player.Hand.Add(card);
-        Raise(new CardDrawn(player.Index, card.Id, card.Definition.Id));
-        card = Identify(card);
-        if (Phase == GamePhase.Playing && Turn > 0)
-            Step(() => Fire(TriggerEvent.CardDrawn, card));
-        return card;
+        var (drawn, drawReplacement) = ResolveDraw(player, card, castWhenDrawn: Rules.CastsWhenDrawnDrawsNext);
+        if (drawReplacement)
+            DrawCard(player);
+        return drawn;
     }
 
     /// <summary>Summons a random minion matching the filter from the player's deck (Recruit).</summary>
@@ -824,25 +887,37 @@ public sealed partial class Game
     public void ShuffleIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition);
 
     /// <summary>Shuffles a new card into the deck and returns it (to give it bonuses, like Kingsbane).</summary>
-    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition)
+    public Card ShuffleCardIntoDeck(Player player, CardDefinition definition) => ShuffleCardIntoDeck(player, definition, true);
+
+    // Elekk's additional copies are shuffles for the event log, but cannot trigger more copies.
+    internal Card ShuffleCardIntoDeck(Player player, CardDefinition definition, bool triggerShuffle)
     {
         var card = Register(new Card(NextId(), definition, player) { CreatedBy = CurrentEffectCardId() });
         player.Deck.Insert(Rng.Next(player.Deck.Count + 1), card);
         Raise(new CardShuffledIntoDeck(player.Index, card.Id, definition.Id));
+        if (triggerShuffle)
+            Fire(TriggerEvent.CardShuffled, card, EffectSources.TryPeek(out var context) ? context.Controller.Hero : player.Hero);
         return card;
     }
 
-    /// <summary>Gains mana crystals; empty ones fill up next turn. Capped at 10.</summary>
+    /// <summary>Gains mana crystals; filled crystals also restore spent mana at the crystal cap.</summary>
     public void GainManaCrystals(Player player, int amount, bool empty)
     {
-        var gained = Math.Min(amount, Player.MaxManaCrystals - player.MaxMana);
-        if (gained <= 0)
+        if (amount <= 0)
             return;
 
+        var gained = Math.Min(amount, Player.MaxManaCrystals - player.MaxMana);
+        var before = player.Mana;
         player.MaxMana += gained;
         if (!empty)
-            player.Mana = Math.Min(player.Mana + gained, Player.MaxManaCrystals);
-        Raise(new ManaCrystalsGained(player.Index, gained, empty));
+            player.Mana = Math.Min(player.Mana + amount, Player.MaxManaCrystals);
+        if (gained > 0)
+            Raise(new ManaCrystalsGained(player.Index, gained, empty));
+
+        // New crystals account for part of the available mana; report only the additional refill.
+        var restored = player.Mana - before - (empty ? 0 : gained);
+        if (restored > 0)
+            Raise(new ManaGained(player.Index, restored));
     }
 
     #region Heroes
@@ -1115,12 +1190,14 @@ public sealed partial class Game
 
     #endregion
 
-    private static Keyword KeywordsOf(Entity? source) => source switch
+    private Keyword KeywordsOf(Entity? source) => source switch
     {
         Minion minion => minion.AllKeywords,
         Hero hero => hero.Controller.Weapon?.Keywords ?? Keyword.None,
         Weapon weapon => weapon.Keywords,
-        Card card => card.Definition.Keywords,
+        Card card => card.Definition.Keywords | card.ExtraKeywords
+            | (card.Definition.Type == CardType.Spell && !card.SuppressSpellLifesteal
+                && HasFlag(card.Owner, PlayerFlag.SpellLifesteal) ? Keyword.Lifesteal : Keyword.None),
         _ => Keyword.None,
     };
 
