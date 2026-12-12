@@ -220,7 +220,13 @@ public sealed class CardDatabase
                     continue;
                 }
 
-                if (ours.Type != data.Type)
+                // Builds 27845 and 28855 describe Druid Choose One options as minions.
+                // Keep the executable choice as a spell. The transform target has its own stats.
+                var formOption = Patch >= new Version(13, 0) && !data.Collectible
+                    && data.Type == CardType.Minion && ours.Type == CardType.Spell
+                    && ours.OnPlay is [Effects.TransformEffect]
+                    && _cards.Values.Any(parent => parent.Type == CardType.Minion && parent.ChooseOne.Contains(data.Id));
+                if (ours.Type != data.Type && !formOption)
                 {
                     errors.Add($"{name}: {data.Id} ({data.Name}) is a {data.Type} in the data, but our behaviour is for a {ours.Type}");
                     continue;
@@ -249,7 +255,7 @@ public sealed class CardDatabase
                         : data.Keywords & DataKeywords | ours.Keywords & ~DataKeywords,
                     Text = data.Text,
                     Collectible = data.Collectible,
-                    IsVanilla = data.IsVanilla,
+                    IsVanilla = !formOption && data.IsVanilla,
                     HasImportedData = true,
                     IsImplemented = !ours.IsDataOnly || IsVanillaPlayable(data),
                 };

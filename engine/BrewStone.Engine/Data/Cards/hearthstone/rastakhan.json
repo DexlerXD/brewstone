@@ -1,0 +1,8 @@
+{
+  "behaviourOnly": true,
+  "set": "TROLL",
+  "cards": [
+    { "id": "TRL_535", "name": "Snapjaw Shellfighter", "type": "minion",
+      "versions": [{ "patch": "13.0", "interceptsAdjacentDamage": true }] }
+  ]
+}

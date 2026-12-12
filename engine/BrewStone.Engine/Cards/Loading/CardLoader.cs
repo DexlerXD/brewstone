@@ -36,7 +36,7 @@ internal sealed class CardLoader
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
           "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
-          "attacksOnlyAfterSpell", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
+          "attacksOnlyAfterSpell", "interceptsAdjacentDamage", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -419,6 +419,7 @@ internal sealed class CardLoader
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
             AttacksOnlyAfterSpell = f.Bool("attacksOnlyAfterSpell"),
+            InterceptsAdjacentDamage = f.Bool("interceptsAdjacentDamage"),
             IsTreant = f.Bool("isTreant"),
             CopiesLastMinionPlayed = f.Bool("copiesLastMinionPlayed"),
             DiscountsDeathrattlesWithDoom = f.Bool("discountsDeathrattlesWithDoom"),

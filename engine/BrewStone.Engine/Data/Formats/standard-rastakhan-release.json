@@ -1,0 +1,19 @@
+{
+  "id": "standard-rastakhan-release",
+  "name": "Standard: Rastakhan's Rumble (December 2018)",
+  "patch": "13.0.0.27845",
+  "date": "2018-11-29",
+  "build": "27845",
+  "requiredCardSet": "TROLL",
+  "requiredCollectibleCards": 135,
+  "requiredDeckableCards": 1183,
+  "requiredImplementedCards": 1182,
+  "isInDevelopment": true,
+  "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS", "BOOMSDAY", "TROLL"],
+  "banned": [
+    // 2017 Hall of Fame
+    "EX1_284", "EX1_016", "EX1_298", "EX1_316", "CS2_031", "EX1_128",
+    // 2018 Hall of Fame
+    "EX1_050", "EX1_295", "EX1_620"
+  ]
+}

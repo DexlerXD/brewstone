@@ -26,6 +26,8 @@ public sealed partial class Game
 
         if (IsUntouchable(target))
             return 0;
+        if (target is Minion hit)
+            target = ResolveDamageRecipient(hit);
         if (target is Hero endangered && !endangered.IsImmune && amount >= endangered.Health + endangered.Armor)
             RunFatalDamageSecrets(endangered);
         if (IsUntouchable(target))
@@ -77,6 +79,34 @@ public sealed partial class Game
 
         Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount);
         return amount;
+    }
+
+    // V21. Interception changes the recipient of one hit, never its source or keywords.
+    // The board is a line: excluding the previous position prevents every possible cycle.
+    private static Minion ResolveDamageRecipient(Minion hit)
+    {
+        var board = hit.Controller.Board;
+        var index = board.IndexOf(hit);
+        var previous = -1;
+        while (index >= 0 && !hit.IsImmune)
+        {
+            var next = -1;
+            for (var i = index - 1; i <= index + 1; i += 2)
+            {
+                if (i < 0 || i >= board.Count || i == previous)
+                    continue;
+                var candidate = board[i];
+                if (!candidate.IsSilenced && !candidate.IsDormant && candidate.Definition.InterceptsAdjacentDamage
+                    && (next < 0 || candidate.Order < board[next].Order))
+                    next = i;
+            }
+            if (next < 0)
+                break;
+            previous = index;
+            index = next;
+            hit = board[index];
+        }
+        return hit;
     }
 
     /// <summary>Immune, dormant, or a hero during its own turn with Violet Illusionist.</summary>
