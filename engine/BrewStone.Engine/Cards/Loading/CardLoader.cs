@@ -548,7 +548,7 @@ internal sealed class CardLoader
     {
         var errorsBefore = _errors.Count;
         var on = f.EnumOrNull<TriggerEvent>("on", required: true);
-        var scope = f.Enum("scope", TriggerScope.Friendly);
+        var scope = f.Enum("scope", on == TriggerEvent.Overkill ? TriggerScope.Any : TriggerScope.Friendly);
         var where = f.Has("where") ? ParseFilter(f.Child("where")) : null;
         PlayerSelector? by = f.Has("by") ? f.Enum("by", PlayerSelector.Friendly) : null;
         var effects = Effects(f, "effects");

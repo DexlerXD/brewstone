@@ -19,7 +19,10 @@ public sealed partial class Game
     /// Poisonous / Lifesteal / Freeze. Returns the damage actually dealt.
     /// </summary>
     /// <param name="keywords">Overrides the source's keywords (a Hero Power with Lifesteal).</param>
-    public int DealDamage(Entity? source, Character target, int amount, Keyword? keywords = null)
+    public int DealDamage(Entity? source, Character target, int amount, Keyword? keywords = null) =>
+        DealDamageCore(source, target, amount, keywords, null);
+
+    private int DealDamageCore(Entity? source, Character target, int amount, Keyword? keywords, Weapon? attackingWeapon)
     {
         if (amount <= 0)
             return 0;
@@ -66,6 +69,11 @@ public sealed partial class Game
             damagedHero.Controller.HeroDamagedThisTurn = true;
             damagedHero.Controller.HeroDamageTakenThisTurn += amount;
         }
+        // Snapshot before poison, healing and later hits in the same damage batch.
+        Entity? overkill = null;
+        if (target is Minion { IsMortallyWounded: false } && toHealth > target.Health
+            && ControllerOf(source) == CurrentPlayer)
+            overkill = attackingWeapon ?? source;
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 
@@ -77,7 +85,7 @@ public sealed partial class Game
         if (keywords.Value.HasFlag(Keyword.Freeze))
             Freeze(target);
 
-        Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount);
+        Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount, overkill: overkill);
         return amount;
     }
 

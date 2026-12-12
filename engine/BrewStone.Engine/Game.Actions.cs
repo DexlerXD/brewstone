@@ -402,7 +402,7 @@ public sealed partial class Game
         // triggers resolve first (Advanced rulebook, Combat).
         Step(() =>
         {
-            DealDamage(attacker, defender, damageToDefender);
+            DealDamageCore(attacker, defender, damageToDefender, null, attacker is Hero ? attacker.Controller.Weapon : null);
             DealDamage(defender, attacker, damageToAttacker);
 
             if (attacker is Hero && attacker.Controller.Weapon is { } weapon)

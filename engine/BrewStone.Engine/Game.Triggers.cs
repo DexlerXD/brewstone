@@ -147,21 +147,22 @@ public sealed partial class Game
     /// </summary>
     /// <param name="cause">What caused the event (the damage source), for triggers with "by".</param>
     /// <param name="amount">Damage dealt, health restored, armor gained ("deal that much damage").</param>
-    internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null, int? amount = null)
+    internal void Fire(TriggerEvent triggerEvent, Entity subject, Entity? cause = null, int? amount = null, Entity? overkill = null)
     {
         _frames.Peek().Events.Add(new FiredEvent(triggerEvent.ToString(), subject.Order,
-            () => InQueueOrder(Listeners(triggerEvent, subject, cause, amount))));
+            () => InQueueOrder(Listeners(triggerEvent, subject, cause, amount, overkill))));
     }
 
     /// <summary>Every trigger that listens to this event, in no particular order.</summary>
-    private List<Listener> Listeners(TriggerEvent triggerEvent, Entity subject, Entity? cause, int? amount)
+    private List<Listener> Listeners(TriggerEvent triggerEvent, Entity subject, Entity? cause, int? amount, Entity? overkill = null)
     {
         var subjectOwner = ControllerOf(subject);
         var causeOwner = ControllerOf(cause);
         var result = new List<Listener>();
 
         bool Listens(TriggerSpec trigger, Entity owner, Player ownerPlayer) =>
-            trigger.Event == triggerEvent
+            // Overkill shares the damage event queue and its play-order sorting.
+            (trigger.Event == triggerEvent || (trigger.Event == TriggerEvent.Overkill && overkill == owner))
             && Matches(trigger.Scope, owner, ownerPlayer, subject, subjectOwner)
             && SubjectMatches(trigger.Where, subject, triggerEvent)
             && (trigger.By is not { } by || (causeOwner is not null && by switch

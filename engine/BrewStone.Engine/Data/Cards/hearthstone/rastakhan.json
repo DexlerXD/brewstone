@@ -3,6 +3,15 @@
   "set": "TROLL",
   "cards": [
     { "id": "TRL_535", "name": "Snapjaw Shellfighter", "type": "minion",
-      "versions": [{ "patch": "13.0", "interceptsAdjacentDamage": true }] }
+      "versions": [{ "patch": "13.0", "interceptsAdjacentDamage": true }] },
+    {"id": "TRL_010", "name": "Half-Time Scavenger", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "gainArmor", "amount": 3}]}]},
+    {"id": "TRL_015", "name": "Ticket Scalper", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "draw", "count": 2}]}]},
+    {"id": "TRL_020", "name": "Sightless Ranger", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summon", "card": "TRL_020t", "count": 2}]}]},
+    {"id": "TRL_232", "name": "Ironhide Direhorn", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summon", "card": "TRL_232t"}]}]},
+    {"id": "TRL_304", "name": "Farraki Battleaxe", "type": "weapon", "triggers": [{"on": "overkill", "effects": [{"do": "buffHand", "attack": 2, "health": 2, "random": 1}]}]},
+    {"id": "TRL_506", "name": "Gurubashi Chicken", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "buff", "attack": 5, "to": "self"}]}]},
+    {"id": "TRL_521", "name": "Arena Patron", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summon", "card": "TRL_521"}]}]},
+    {"id": "TRL_528", "name": "Linecracker", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "doubleAttack", "to": "self"}]}]},
+    {"id": "TRL_542", "name": "Oondasta", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summonFromHand", "where": {"race": "beast"}}]}]}
   ]
 }

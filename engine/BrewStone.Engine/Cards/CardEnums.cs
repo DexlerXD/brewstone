@@ -274,6 +274,9 @@ public enum TriggerEvent
 
     /// <summary>The After Play phase of a hand play, together with MinionPlayed or AfterSpellCast.</summary>
     AfterPlay,
+
+    /// <summary>Source-specific listener on a damage event with excess lethal damage.</summary>
+    Overkill,
 }
 
 /// <summary>
