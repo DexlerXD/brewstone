@@ -136,6 +136,12 @@ public static class CardScripts
     private static readonly Dictionary<string, Action<EffectContext>> Scripts =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["akali"] = ctx =>
+            {
+                var drawn = ctx.Game.DrawMatching(ctx.Controller, new Filter { Type = CardType.Minion, Keywords = Keyword.Rush });
+                if (drawn is not null)
+                    ctx.Game.BuffInHand(drawn, 5, 5);
+            },
             ["totemicCall"] = BuiltInScripts.TotemicCall,
             ["defile"] = BuiltInScripts.Defile,
             ["forbiddenRitual"] = BuiltInScripts.ForbiddenRitual,

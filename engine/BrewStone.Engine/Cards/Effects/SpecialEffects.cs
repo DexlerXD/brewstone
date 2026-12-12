@@ -13,7 +13,13 @@ public sealed class ExtraAttackEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         foreach (var character in Selectors.Resolve(To, ctx))
-            character.AttacksThisTurn = Math.Max(0, character.AttacksThisTurn - 1);
+        {
+            // An extra swing must not erase the fact that the hero attacked.
+            if (character is Hero hero)
+                hero.ExtraAttacksThisTurn++;
+            else
+                character.AttacksThisTurn = Math.Max(0, character.AttacksThisTurn - 1);
+        }
     }
 
     internal override IEnumerable<Selector> UsedSelectors => new[] { To.From };

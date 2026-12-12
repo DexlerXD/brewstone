@@ -12,6 +12,19 @@
     {"id": "TRL_506", "name": "Gurubashi Chicken", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "buff", "attack": 5, "to": "self"}]}]},
     {"id": "TRL_521", "name": "Arena Patron", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summon", "card": "TRL_521"}]}]},
     {"id": "TRL_528", "name": "Linecracker", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "doubleAttack", "to": "self"}]}]},
-    {"id": "TRL_542", "name": "Oondasta", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summonFromHand", "where": {"race": "beast"}}]}]}
+    {"id": "TRL_542", "name": "Oondasta", "type": "minion", "triggers": [{"on": "overkill", "effects": [{"do": "summonFromHand", "where": {"race": "beast"}}]}]},
+    {"id": "TRL_012", "name": "Totemic Smash", "type": "spell", "target": "anyCharacter",
+      "effects": [{"do": "damage", "amount": 2, "to": "target"}],
+      "triggers": [{"on": "overkill", "effects": [{"do": "summonOneOf", "cards": ["CS2_050", "CS2_051", "NEW1_009", "CS2_052"]}]}]},
+    {"id": "TRL_317", "name": "Blast Wave", "type": "spell",
+      "effects": [{"do": "damage", "amount": 2, "to": "allMinions"}],
+      "triggers": [{"on": "overkill", "effects": [{"do": "addRandomToHand", "where": {"class": "mage", "type": "spell"}}]}]},
+    {"id": "TRL_325", "name": "Sul'thraze", "type": "weapon",
+      "triggers": [{"on": "overkill", "effects": [{"do": "extraAttack", "to": "friendlyHero"}]}]},
+    {"id": "TRL_329", "name": "Akali, the Rhino", "type": "minion",
+      "triggers": [{"on": "overkill", "effects": [{"do": "script", "name": "akali"}]}]},
+    {"id": "TRL_347", "name": "Baited Arrow", "type": "spell", "target": "anyCharacter",
+      "effects": [{"do": "damage", "amount": 3, "to": "target"}],
+      "triggers": [{"on": "overkill", "effects": [{"do": "summon", "card": "TRL_347t"}]}]}
   ]
 }

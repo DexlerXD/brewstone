@@ -197,6 +197,15 @@ public sealed partial class Game
             }
         }
 
+        // The spell is no longer in hand and never enters play. Only the card
+        // responsible for this particular hit can contribute its Overkill effects.
+        if (overkill is Card { Definition.Type: CardType.Spell } spell)
+        {
+            foreach (var trigger in spell.Definition.Triggers)
+                if (trigger.Event == TriggerEvent.Overkill && Listens(trigger, spell, spell.Owner))
+                    Add("trigger", spell, spell.Owner, trigger, InPlay, spell.Order);
+        }
+
         foreach (var minion in AllMinions.ToList())
         {
             // Drakkari Enchanter: end of turn effects twice.

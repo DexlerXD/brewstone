@@ -396,6 +396,7 @@ public sealed partial class Game
         player.CardsPlayedLastTurn = player.CardsPlayedThisTurn;
         player.CardsPlayedThisTurn = new List<CardDefinition>();
 
+        player.Hero.ExtraAttacksThisTurn = 0;
         foreach (var character in player.Characters)
             character.AttacksThisTurn = 0;
         foreach (var minion in player.Board)

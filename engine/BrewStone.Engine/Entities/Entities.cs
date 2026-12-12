@@ -214,9 +214,11 @@ public sealed class Hero : Character
     public override int Attack =>
         Math.Max(0, (Controller.Weapon?.Attack ?? 0) + BuffAttack + TemporaryAttack);
 
+    internal int ExtraAttacksThisTurn { get; set; }
+
     public override int MaxAttacksPerTurn =>
         Controller.Weapon?.Definition.UnlimitedAttacks == true ? int.MaxValue
-        : Controller.Weapon?.HasKeyword(Keyword.Windfury) == true ? 2 : 1;
+        : ExtraAttacksThisTurn + (Controller.Weapon?.HasKeyword(Keyword.Windfury) == true ? 2 : 1);
 
     internal Hero(int id, Player controller, CardDefinition definition) : base(id, controller)
     {
