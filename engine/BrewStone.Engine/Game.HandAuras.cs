@@ -10,7 +10,7 @@ public sealed partial class Game
         && m.Definition.PlayerAuras.Contains(PlayerFlag.HandMinionsHaveEcho));
 
     /// <summary>Keywords in the current zone; hand auras do not grant a keyword to a minion in play.</summary>
-    public Keyword GetCardKeywords(Card card) => card.Definition.Keywords | card.ExtraKeywords
+    public Keyword GetCardKeywords(Card card) => card.Definition.Keywords | card.ExtraKeywords | card.TemporaryWeaponKeywords
         | (card.Definition.Type == CardType.Minion && card.Owner.Hand.Contains(card) && EchoAuraSources(card.Owner).Any()
             ? Keyword.Echo : Keyword.None);
 

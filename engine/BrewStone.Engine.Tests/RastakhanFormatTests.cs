@@ -16,7 +16,7 @@ public class RastakhanFormatTests
         var format = GameFormat.Get(id);
         Assert.Contains(format, GameFormat.InDevelopment);
         Assert.DoesNotContain(format, GameFormat.BuiltIn);
-        Assert.Throws<NotSupportedException>(() => format.Rules);
+        Assert.Equal(Version.Parse(patch), format.Rules.Patch);
         Assert.Equal((patch, build, date), (format.Patch, format.Build, format.Date));
         Assert.Equal(previous.Sets.Append("TROLL"), format.Sets);
         Assert.Equal(previous.Banned, format.Banned);
@@ -28,8 +28,8 @@ public class RastakhanFormatTests
         // A choice and its separate transform target are both MINION in the 13.x data.
         var data = HearthstoneJsonConverter.Convert("""
             [
-              {"id":"GIL_188a","name":"Dire Panther Form","type":"MINION","attack":4,"health":2,"cost":3},
-              {"id":"GIL_188t","name":"Panther","type":"MINION","attack":4,"health":2,"cost":3}
+              {"id":"GIL_188a","name":"Choice","type":"MINION","attack":4,"health":2,"cost":3},
+              {"id":"GIL_188t","name":"Form","type":"MINION","attack":4,"health":2,"cost":3}
             ]
             """, build: build);
         var cards = CardDatabase.ForFormat(format).WithCardData(("forms.json", data.Json)).Database;

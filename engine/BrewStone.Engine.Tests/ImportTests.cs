@@ -298,7 +298,7 @@ public class DeckTests
 
     [Theory]
     [InlineData("9.2.0.21517", "9.2: \"after\" triggers")]
-    [InlineData("13.0.0.27845", "13.0: damage redirection chains")]
+    [InlineData("13.4.0.29349", "13.4: mulliganed cards")]
     [InlineData("22.0", "22.0: enchantment priority")]
     public void FormatsOfOtherPatches_NameTheRuleChangesNotModelled(string patch, string missing)
     {

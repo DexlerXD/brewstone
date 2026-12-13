@@ -30,6 +30,11 @@ internal static partial class BuiltInScripts
     private static void VividNightmare(EffectContext ctx)
     {
         if (ctx.Target is not Minion target || ctx.Game.SummonCopy(target) is not { } copy) return;
+        if (ctx.Game.Rules.CopyWithSetHealthIsUndamaged)
+        {
+            ctx.Game.SetStats(copy, null, 1);
+            return;
+        }
         // Before 13.2 a copy with one remaining Health is damaged, not a new 1-Health base.
         copy.Damage = copy.MaxHealth - 1;
         ctx.Game.Raise(new CharacterBuffed(copy.Id, 0, 0, false));

@@ -5,7 +5,6 @@ namespace BrewStone.Engine.Tests;
 
 public class RastakhanOverkillCompletionTests
 {
-    // Use both patch-specific databases with the supported test rules until 13.x opens.
     private static readonly Dictionary<string, CardDatabase> Snapshots = new[] { "release", "final" }
         .ToDictionary(key => key, key =>
         {
@@ -32,7 +31,7 @@ public class RastakhanOverkillCompletionTests
     public void Wave_rewards_both_sides_but_not_exact_lethal_or_shield(string key)
     {
         var cards = Snapshots[key];
-        var g = TestGame.Start(cards: cards);
+        var g = TestGame.Start(cards: cards, format: GameFormat.Get("standard-rastakhan-" + key));
         var p = g.P1();
         g.Summon(p, TestCards.Mote);
         g.Summon(g.P2(), TestCards.Mote);
@@ -55,7 +54,7 @@ public class RastakhanOverkillCompletionTests
     public void Targeted_spells_require_excess_and_use_the_correct_tokens(string key)
     {
         var cards = Snapshots[key];
-        var g = TestGame.Start(cards: cards);
+        var g = TestGame.Start(cards: cards, format: GameFormat.Get("standard-rastakhan-" + key));
         var p = g.P1();
         g.Play(cards.Get("TRL_347"), g.Summon(g.P2(), TestCards.Mote with { Health = 3 })).AssertOk();
         Assert.Empty(p.Board);
@@ -72,7 +71,7 @@ public class RastakhanOverkillCompletionTests
     public void Extra_swings_preserve_attack_history_and_expire(string key)
     {
         var cards = Snapshots[key];
-        var g = TestGame.Start(cards: cards);
+        var g = TestGame.Start(cards: cards, format: GameFormat.Get("standard-rastakhan-" + key));
         var p = g.P1();
         g.EquipWeapon(p, cards.Get("TRL_325"));
         for (var i = 1; i <= 2; i++)
@@ -95,7 +94,7 @@ public class RastakhanOverkillCompletionTests
     {
         var cards = Snapshots[key];
         var runner = cards.Get("TRL_329");
-        var g = TestGame.Start(TestGame.Motes(12).Append(runner), cards: cards);
+        var g = TestGame.Start(TestGame.Motes(12).Append(runner), cards: cards, format: GameFormat.Get("standard-rastakhan-" + key));
         var p = g.P1();
         var source = g.Summon(p, runner)!;
         var before = p.Hand.Count;
@@ -113,7 +112,7 @@ public class RastakhanOverkillCompletionTests
     public void Spell_damage_counts_and_overkill_uses_the_redirected_recipient(string key)
     {
         var cards = Snapshots[key];
-        var g = TestGame.Start(cards: cards);
+        var g = TestGame.Start(cards: cards, format: GameFormat.Get("standard-rastakhan-" + key));
         var p = g.P1();
         g.PutOnBoard(p, TestCards.Brute with { SpellDamage = 1 });
         var target = g.PutOnBoard(g.P2(), TestCards.Brute);

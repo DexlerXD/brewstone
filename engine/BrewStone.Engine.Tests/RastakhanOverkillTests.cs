@@ -5,7 +5,6 @@ namespace BrewStone.Engine.Tests;
 
 public class RastakhanOverkillTests
 {
-    // Exercise the new definitions in a supported rules harness while 13.x remains closed.
     private static readonly CardDatabase Cards = TestCards.On(
         CardDatabase.ForFormat(GameFormat.Get("standard-rastakhan-release")).WithCardData(("fixture.json", """
         {"build":"27845","cards":[
@@ -29,7 +28,7 @@ public class RastakhanOverkillTests
     [InlineData(6, 3)]
     public void Excess_is_measured_per_hit_before_poison_and_deferred_triggers(int damage, int armor)
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         var source = g.Summon(g.P1(), Cards.Get("TRL_010"))!;
         var target = g.Summon(g.P2(), TestCards.Brute)!;
         g.DealDamage(source, target, damage, Keyword.Poisonous);
@@ -41,7 +40,7 @@ public class RastakhanOverkillTests
     [Fact]
     public void Shield_silence_and_opponents_turn_prevent_rewards()
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         var source = g.Summon(g.P1(), Cards.Get("TRL_010"))!;
         var target = g.Summon(g.P2(), Cards.Get("TRL_010"))!;
         target.Keywords |= Keyword.DivineShield;
@@ -61,7 +60,7 @@ public class RastakhanOverkillTests
     [InlineData("TRL_521", "TRL_521", 1)]
     public void Combat_summons(string id, string token, int count)
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         var source = g.Summon(g.P1(), Cards.Get(id))!;
         g.ForceAttack(source, g.Summon(g.P2(), TestCards.Mote)!);
         g.Settle();
@@ -71,7 +70,7 @@ public class RastakhanOverkillTests
     [Fact]
     public void Last_swing_buffs_one_card()
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         g.EquipWeapon(g.P1(), Cards.Get("TRL_304"));
         var target = g.Summon(g.P2(), TestCards.Mote)!;
         g.Attack(g.P1().Hero.Id, target.Id).AssertOk();
@@ -85,7 +84,7 @@ public class RastakhanOverkillTests
     [InlineData("TRL_528", 10)]
     public void Attack_bonus_applies_only_to_source(string id, int expected)
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         var source = g.Summon(g.P1(), Cards.Get(id))!;
         var other = g.Summon(g.P1(), Cards.Get(id))!;
         g.DealDamage(source, g.Summon(g.P2(), TestCards.Mote)!, 2);
@@ -97,7 +96,7 @@ public class RastakhanOverkillTests
     [Fact]
     public void Draw_and_summon_from_hand()
     {
-        var g = TestGame.Start(cards: Cards);
+        var g = TestGame.Start(cards: Cards, format: GameFormat.Get("standard-rastakhan-release"));
         var p = g.P1();
         var count = p.Hand.Count;
         g.ForceAttack(g.Summon(p, Cards.Get("TRL_015"))!, g.Summon(g.P2(), TestCards.Mote)!);

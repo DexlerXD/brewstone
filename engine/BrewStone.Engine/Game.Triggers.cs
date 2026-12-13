@@ -590,9 +590,11 @@ public sealed partial class Game
         var dead = AllMinions
             .Where(m => m.IsMortallyWounded)
             .Cast<Entity>()
+            .Concat(_replacedWeapons)
             .Concat(Players.Select(p => p.Weapon).Where(w => w is { IsBroken: true }).Cast<Entity>())
             .OrderBy(e => e.Order)
             .ToList();
+        _replacedWeapons.Clear();
         if (dead.Count == 0)
         {
             UpdateOtherAuras();
@@ -618,7 +620,8 @@ public sealed partial class Game
             else if (entity is Weapon weapon)
             {
                 positions.Add(-1);
-                weapon.Owner.Weapon = null;
+                if (weapon.Owner.Weapon == weapon)
+                    weapon.Owner.Weapon = null;
                 weapon.Owner.DestroyedWeapons.Add(weapon.Definition);
                 Raise(new WeaponDestroyed(weapon.Owner.Index, weapon.Id, weapon.Definition.Id));
             }

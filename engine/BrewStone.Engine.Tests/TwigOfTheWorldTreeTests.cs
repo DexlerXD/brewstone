@@ -13,6 +13,7 @@ public sealed class TwigOfTheWorldTreeTests
         "standard-2017-12", "wild-2017-12", "standard-2018-03",
         "standard-witchwood-release", "standard-witchwood-final",
         "standard-boomsday-release", "standard-boomsday-final",
+        "standard-rastakhan-release", "standard-rastakhan-final",
     };
 
     private static readonly Dictionary<string, CardDatabase> Databases = Formats.ToDictionary(id => id, id =>

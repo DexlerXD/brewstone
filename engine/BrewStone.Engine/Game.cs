@@ -464,6 +464,19 @@ public sealed partial class Game
             minion.CantAttackHeroesThisTurn = false;
         foreach (var each in Players)
         {
+            if (each.Weapon is { } weapon)
+            {
+                weapon.TemporaryWeaponKeywords = Keyword.None;
+                weapon.Enchantments.RemoveAll(e => e.ThisTurn);
+            }
+            // Kingsbane can be back in hand or deck when the turn ends.
+            foreach (var card in each.Hand.Concat(each.Deck))
+            {
+                if (card.TemporaryWeaponKeywords == Keyword.None)
+                    continue;
+                card.TemporaryWeaponKeywords = Keyword.None;
+                card.Enchantments.RemoveAll(e => e.ThisTurn);
+            }
             each.TemporaryFlags.Clear();
             each.TurnTriggers.Clear();
             each.NextSpellDamage = 0;

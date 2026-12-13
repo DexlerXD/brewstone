@@ -1686,12 +1686,13 @@ public sealed class ForceAttackEffect : EffectSpec
 /// <summary>{"do": "giveWeaponKeywords", "keywords": ["poisonous"]} — Envenom Weapon, Leeching Poison.</summary>
 public sealed class GiveWeaponKeywordsEffect : EffectSpec
 {
+    public bool ThisTurn { get; init; }
     public required Keyword Keywords { get; init; }
 
     protected override void Run(EffectContext ctx)
     {
         if (ctx.Controller.Weapon is { } weapon)
-            ctx.Game.GiveWeaponKeywords(weapon, Keywords);
+            ctx.Game.GiveWeaponKeywords(weapon, Keywords, ThisTurn);
     }
 }
 

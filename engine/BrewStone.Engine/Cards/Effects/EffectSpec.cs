@@ -711,6 +711,7 @@ internal static partial class BuiltInScripts
             return;
         card.BuffAttack = weapon.BaseAttack - weapon.Definition.Attack;
         card.ExtraKeywords = weapon.ExtraKeywords;
+        card.TemporaryWeaponKeywords = weapon.TemporaryWeaponKeywords;
         card.Enchantments.AddRange(weapon.Enchantments.Select(e => e.Copy()));
     }
 

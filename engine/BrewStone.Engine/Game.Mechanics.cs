@@ -12,6 +12,9 @@ namespace BrewStone.Engine;
 /// </summary>
 public sealed partial class Game
 {
+    // V20: detached weapons wait for the next death batch, including multiple replacements.
+    private readonly List<Weapon> _replacedWeapons = new();
+
     #region Damage and healing
 
     /// <summary>
@@ -1129,10 +1132,13 @@ public sealed partial class Game
         Raise(new WeaponChanged(weapon.Id, weapon.Attack, weapon.Durability));
     }
 
-    public void GiveWeaponKeywords(Weapon weapon, Keyword keywords)
+    public void GiveWeaponKeywords(Weapon weapon, Keyword keywords, bool thisTurn = false)
     {
-        weapon.ExtraKeywords |= keywords;
-        Enchant(weapon.Enchantments, keywords: keywords);
+        if (thisTurn)
+            weapon.TemporaryWeaponKeywords |= keywords;
+        else
+            weapon.ExtraKeywords |= keywords;
+        Enchant(weapon.Enchantments, keywords: keywords, thisTurn: thisTurn);
     }
 
     /// <summary>Equips a new weapon, destroying the old one.</summary>
@@ -1155,6 +1161,7 @@ public sealed partial class Game
         weapon.Attack += card.BuffAttack;
         weapon.Durability += card.BuffHealth;
         weapon.ExtraKeywords = card.ExtraKeywords;
+        weapon.TemporaryWeaponKeywords = card.TemporaryWeaponKeywords;
         weapon.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
         return weapon;
     }
@@ -1170,7 +1177,11 @@ public sealed partial class Game
         player.Weapon = weapon;
         Raise(new WeaponEquipped(player.Index, weapon.Id, weapon.Definition.Id));
         Fire(TriggerEvent.WeaponEquipped, weapon);
-        if (old is not null)
+        if (old is null)
+            return;
+        if (Rules.ReplacedWeaponDeathrattleWithDeaths)
+            _replacedWeapons.Add(old);
+        else
             DestroyWeapon(old);
     }
 

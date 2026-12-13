@@ -931,7 +931,7 @@ internal sealed class CardLoader
                 All = f.Bool("all"),
                 If = condition,
             },
-            "giveWeaponKeywords" => new GiveWeaponKeywordsEffect { Keywords = f.Keywords("keywords"), If = condition },
+            "giveWeaponKeywords" => new GiveWeaponKeywordsEffect { Keywords = f.Keywords("keywords"), ThisTurn = f.Bool("thisTurn"), If = condition },
             "returnNextTurn" => new ReturnNextTurnEffect { If = condition },
             "transformRandom" => new TransformRandomEffect
             {

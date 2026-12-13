@@ -70,7 +70,9 @@
         { "do": "damage", "amount": 2, "to": "target", "if": { "not": "combo" } }
       ] },
     { "id": "ICC_221", "name": "Leeching Poison", "type": "spell", "requires": { "weapon": true },
-      "effects": [ { "do": "giveWeaponKeywords", "keywords": ["lifesteal"] } ] },
+      "effects": [ { "do": "giveWeaponKeywords", "keywords": ["lifesteal"] } ],
+      "versions": [ { "patch": "13.0.3.28329",
+        "effects": [ { "do": "giveWeaponKeywords", "keywords": ["lifesteal"], "thisTurn": true } ] } ] },
     { "id": "EX1_126", "name": "Betrayal", "type": "spell", "target": "enemyMinion",
       "effects": [ { "do": "script", "name": "betrayal", "to": "target" } ] },
     { "id": "OG_330", "name": "Undercity Huckster", "type": "minion",

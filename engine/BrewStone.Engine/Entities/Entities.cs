@@ -51,6 +51,7 @@ public sealed class Card : Entity
 
     /// <summary>Keywords a weapon card keeps (Kingsbane shuffled back with its poisons).</summary>
     public Keyword ExtraKeywords { get; internal set; }
+    internal Keyword TemporaryWeaponKeywords { get; set; }
 
     /// <summary>Stat bonuses the card got in hand (Grimestreet Outfitter); the minion keeps them.</summary>
     public int BuffAttack { get; internal set; }
@@ -429,8 +430,9 @@ public sealed class Weapon : Entity
 
     /// <summary>Keywords given to the weapon (Leeching Poison, Envenom Weapon).</summary>
     public Keyword ExtraKeywords { get; internal set; }
+    internal Keyword TemporaryWeaponKeywords { get; set; }
 
-    public Keyword Keywords => Definition.Keywords | ExtraKeywords;
+    public Keyword Keywords => Definition.Keywords | ExtraKeywords | TemporaryWeaponKeywords;
 
     public bool HasKeyword(Keyword keyword) => (Keywords & keyword) == keyword;
 

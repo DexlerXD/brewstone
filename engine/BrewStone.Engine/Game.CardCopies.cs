@@ -13,6 +13,7 @@ public sealed partial class Game
         copy.BuffAttack = original.BuffAttack;
         copy.BuffHealth = original.BuffHealth;
         copy.ExtraKeywords = original.ExtraKeywords;
+        copy.TemporaryWeaponKeywords = original.TemporaryWeaponKeywords;
         copy.Progress = original.Progress;
         copy.MimicsEnemyHand = original.MimicsEnemyHand;
         copy.ReflectsPlays = original.ReflectsPlays;

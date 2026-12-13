@@ -16,8 +16,8 @@ public sealed record RuleSet
     /// <summary>Patch 10.0 (Kobolds &amp; Catacombs, build 22611, 2017-12-07).</summary>
     public static readonly Version Earliest = new(10, 0, 0, 22611);
 
-    /// <summary>Patch 13.0 (2018-11-29), the first patch with a rule change the engine doesn't model.</summary>
-    public static readonly Version ModelledBefore = new(13, 0);
+    /// <summary>Patch 13.4, the first patch with a rule change the engine doesn't model.</summary>
+    public static readonly Version ModelledBefore = new(13, 4);
 
     /// <summary>Rule changes in earlier patches that the engine doesn't model (it plays by the newer rules).</summary>
     private const string EarlierChanges =
@@ -28,8 +28,7 @@ public sealed record RuleSet
 
     /// <summary>Rule changes in later patches that the engine doesn't model yet.</summary>
     private const string LaterChanges =
-        "13.0: damage redirection chains (V21); 13.2: a copy with "
-        + "set Health isn't \"damaged\" (V23); 13.4: mulliganed cards started in the deck (V24); 16.6: Yogg-Saron "
+        "13.4: mulliganed cards started in the deck (V24); 16.6: Yogg-Saron "
         + "keeps casting after it's gone (V2); 22.0: enchantment priority categories (V11)";
 
     /// <summary>
@@ -125,4 +124,7 @@ public sealed record RuleSet
     /// resolved immediately when replaced.
     /// </summary>
     public bool ReplacedWeaponDeathrattleWithDeaths => Patch >= new Version(12, 4);
+
+    /// <summary>V23: set a copy's Health instead of marking it as damaged.</summary>
+    public bool CopyWithSetHealthIsUndamaged => Patch >= new Version(13, 2);
 }
