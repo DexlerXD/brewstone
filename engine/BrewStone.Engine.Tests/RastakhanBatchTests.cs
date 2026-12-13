@@ -1,0 +1,228 @@
+using BrewStone.Engine.Cards;
+using BrewStone.Engine.Cards.Import;
+using BrewStone.Engine.Decks;
+
+namespace BrewStone.Engine.Tests;
+
+public class RastakhanBatchTests
+{
+    private static readonly Dictionary<string, CardDatabase> Databases = new[] {
+        "standard-rastakhan-release", "standard-rastakhan-final"
+    }.ToDictionary(id => id, id =>
+    {
+        var format = GameFormat.Get(id);
+        using var stream = typeof(RastakhanBatchTests).Assembly.GetManifestResourceStream("BrewStone.Engine.Tests.RastakhanBatch.json")!;
+        var data = HearthstoneJsonConverter.Convert(new StreamReader(stream).ReadToEnd(), build: format.Build!);
+        return TestCards.On(CardDatabase.ForFormat(format).WithCardData(("batch.json", data.Json)).Database)
+            .With(("pool.json", """
+            {"set":"CORE","cards":[
+              {"id":"POOL_D","name":"D","type":"minion","race":"demon","cost":1,"attack":1,"health":1},
+              {"id":"OUT_D","name":"X","type":"minion","race":"demon","set":"OG","cost":1,"attack":1,"health":1}
+            ]}
+            """));
+    });
+
+    public static IEnumerable<object[]> Formats => Databases.Keys.Select(id => new object[] { id });
+    private static Game Start(string id, IEnumerable<CardDefinition>? deck = null) =>
+        TestGame.Start(deck, cards: Databases[id], format: GameFormat.Get(id));
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
+    {
+        var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
+        Assert.Equal(33, cards.Count);
+        Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
+        var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
+        foreach (var card in cards)
+            Assert.False(DeckRules.IsDeckable(old.Get(card.Id)));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Icicle_checks_frozen_status_even_on_lethal_damage(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var spell = g.Cards.Get("EX1_179");
+        var before = p.Hand.Count;
+        var target = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(spell, target).AssertOk();
+        Assert.Equal(2, target.Damage);
+        Assert.Equal(before, p.Hand.Count);
+        var frozen = g.PutOnBoard(g.P2(), TestCards.Mote);
+        g.Freeze(frozen);
+        g.Play(spell, frozen).AssertOk();
+        Assert.DoesNotContain(frozen, g.P2().Board);
+        Assert.Equal(before + 1, p.Hand.Count);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Generation_respects_class_tribe_and_rotation(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        CardDefinition Generate(string spell)
+        {
+            var n = p.Hand.Count;
+            g.Play(g.Cards.Get(spell)).AssertOk();
+            Assert.Equal(n + 1, p.Hand.Count);
+            return p.Hand.Last().Definition;
+        }
+        var mage = Generate("EX1_180");
+        Assert.Equal((CardClass.Mage, CardType.Spell), (mage.Class, mage.Type));
+        Assert.Equal("POOL_D", Generate("EX1_181").Id);
+        Assert.Equal(CardClass.Warlock, Generate("EX1_182").Class);
+        var dragons = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_362")).AssertOk();
+        Assert.Equal(dragons + 2, p.Hand.Count);
+        Assert.All(p.Hand.Skip(dragons), c => Assert.Equal(Race.Dragon, c.Definition.Race));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Token_summons_and_overload(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_151")).AssertOk();
+        Assert.Equal("TRL_151t", p.Board.Last().Definition.Id);
+        g.Play(g.Cards.Get("TRL_351")).AssertOk();
+        Assert.Equal(3, p.Overload);
+        Assert.Equal(3, p.Board.Count(m => m.Definition.Id == "TRL_351t" && m.HasKeyword(Keyword.Taunt)));
+        var egg = g.PutOnBoard(p, g.Cards.Get("TRL_503"));
+        g.Destroy(egg);
+        g.Settle();
+        Assert.Equal(2, p.Board.Count(m => m.Definition.Id == "TRL_503t"));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Healing_damage_and_target_filters(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_546")).AssertOk();
+        g.Play(g.Cards.Get("TRL_543")).AssertOk();
+        Assert.Equal(20, p.Hero.Health);
+        g.Play(g.Cards.Get("TRL_128"), p.Hero).AssertOk();
+        var before = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_307"), p.Hero).AssertOk();
+        Assert.Equal(27, p.Hero.Health);
+        Assert.Equal(before + 1, p.Hand.Count);
+        var target = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_321"), target).AssertFails();
+        g.Play(g.Cards.Get("TRL_512"), target).AssertOk();
+        Assert.Equal(28, p.Hero.Health);
+        g.Play(g.Cards.Get("TRL_157"), target).AssertFails();
+        g.Play(g.Cards.Get("TRL_321"), target).AssertOk();
+        Assert.Empty(g.P2().Board);
+        g.Play(g.Cards.Get("TRL_157"), g.PutOnBoard(g.P2(), TestCards.Brute)).AssertOk();
+        Assert.Empty(g.P2().Board);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hand_buffs_bananas_and_copy(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_509")).AssertOk();
+        var bananas = p.Hand.Where(c => c.Definition.Id == "TRL_509t").ToList();
+        Assert.Equal(2, bananas.Count);
+        p.SetMana(1);
+        g.PlayCard(bananas[0].Id, p.Board[0].Id).AssertOk();
+        Assert.Equal(3, p.Board[0].Attack);
+        g.Play(g.Cards.Get("TRL_097"), p.Board[0]).AssertOk();
+        var copy = p.Hand.Last();
+        Assert.Equal("TRL_509", copy.Definition.Id);
+        g.Play(g.Cards.Get("TRL_517")).AssertOk();
+        Assert.Equal((1, 1), (copy.BuffAttack, copy.BuffHealth));
+        Assert.Equal(0, bananas[1].BuffAttack);
+        g.Play(g.Cards.Get("TRL_504")).AssertOk();
+        Assert.Equal("GAME_005", g.P2().Hand.Last().Definition.Id);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Start_and_end_triggers(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var thug = g.PutOnBoard(p, g.Cards.Get("TRL_508"));
+        g.DealDamage(null, thug, 3);
+        g.PutOnBoard(p, g.Cards.Get("TRL_057"));
+        var offering = g.PutOnBoard(p, g.Cards.Get("TRL_516"));
+        g.EndTurn().AssertOk();
+        Assert.Equal(28, g.P2().Hero.Health);
+        g.EndTurn().AssertOk();
+        Assert.Equal(1, thug.Damage);
+        Assert.DoesNotContain(offering, p.Board);
+        Assert.Equal(8, p.Hero.Armor);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hero_attack_and_weapon_break(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_507")).AssertOk();
+        g.Play(g.Cards.Get("TRL_243")).AssertOk();
+        g.Attack(p.Hero.Id, g.P2().Hero.Id).AssertOk();
+        Assert.Equal("TRL_507t", p.Board.Last().Definition.Id);
+        g.EquipWeapon(p, g.Cards.Get("TRL_074"));
+        g.DestroyWeapon(p);
+        g.Settle();
+        Assert.All(p.Board, m => Assert.True(m.HasKeyword(Keyword.Rush)));
+        g.EndTurn().AssertOk();
+        Assert.Equal(0, p.Hero.Attack);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Raiding_party_draws_a_weapon_only_with_combo(string id)
+    {
+        foreach (var combo in new[] { false, true })
+        {
+            var pirate = TestCards.Brute with { Race = Race.Pirate };
+            var g = Start(id, TestGame.Motes(12).Concat(new[] { pirate, pirate, TestCards.Greataxe }));
+            if (combo)
+                g.Play(g.Cards.Get("TRL_243")).AssertOk();
+            g.Play(g.Cards.Get("TRL_124")).AssertOk();
+            Assert.Equal(2, g.P1().Hand.Count(c => c.Definition.Race == Race.Pirate));
+            Assert.Equal(combo, g.P1().Hand.Any(c => c.Definition.Type == CardType.Weapon));
+        }
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Deathrattles_draw_from_the_correct_pool_and_summon_the_breaker(string id)
+    {
+        var g = Start(id, TestGame.Motes(12).Append(Databases[id].Get("TRL_520")));
+        var p = g.P1();
+        var before = p.Hand.Count;
+        foreach (var card in new[] { "TRL_520", "TRL_525", "TRL_531" })
+        {
+            g.Destroy(g.PutOnBoard(p, g.Cards.Get(card)));
+            g.Settle();
+        }
+        Assert.Equal(before + 3, p.Hand.Count);
+        Assert.Single(p.Hand, c => c.Definition.Race == Race.Murloc);
+        Assert.Equal("TRL_531t", Assert.Single(p.Board).Definition.Id);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Dragon_battlecries_and_board_dependent_costs(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var bouncer = g.Give(p, g.Cards.Get("TRL_515"));
+        var bolt = g.Give(p, g.Cards.Get("TRL_555"));
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Give(p, g.Cards.Get("TRL_526"));
+        g.Play(g.Cards.Get("TRL_323")).AssertOk();
+        Assert.Equal(5, p.Hero.Armor);
+        g.Play(g.Cards.Get("TRL_526")).AssertOk();
+        Assert.Equal(1, enemy.Damage);
+        Assert.Equal(1, p.Board[0].Damage);
+        Assert.Equal(0, p.Board[1].Damage);
+        Assert.Equal(6, g.GetCost(bouncer));
+        Assert.Equal(6, g.GetCost(bolt));
+        p.SetMana(6);
+        g.PlayCard(bolt.Id, enemy.Id).AssertOk();
+        Assert.Empty(g.P2().Board);
+        Assert.Equal(7, g.GetCost(bouncer));
+    }
+}

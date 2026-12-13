@@ -1,0 +1,10 @@
+{
+  "behaviourOnly": true,
+  "set": "EXPERT1",
+  "cards": [
+    {"id": "EX1_179", "name": "Icicle", "type": "spell", "target": "anyMinion", "effects": [{"do": "damage", "amount": 2, "to": "target"}, {"do": "draw", "if": {"target": {"frozen": true}}}]},
+    {"id": "EX1_180", "name": "Tome of Intellect", "type": "spell", "effects": [{"do": "addRandomToHand", "where": {"class": "mage", "type": "spell"}}]},
+    {"id": "EX1_181", "name": "Call of the Void", "type": "spell", "effects": [{"do": "addRandomToHand", "where": {"type": "minion", "race": "demon"}}]},
+    {"id": "EX1_182", "name": "Pilfer", "type": "spell", "effects": [{"do": "addRandomToHand", "opponentClass": true}]}
+  ]
+}
