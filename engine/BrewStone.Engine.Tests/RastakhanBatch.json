@@ -106,5 +106,9 @@
   {"attack": 0, "cardClass": "HUNTER", "collectible": true, "cost": 3, "health": 3, "id": "TRL_901", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_901", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 0, "cardClass": "WARLOCK", "collectible": true, "cost": 2, "health": 3, "id": "TRL_251", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_251", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 0, "cardClass": "PRIEST", "collectible": true, "cost": 1, "health": 3, "id": "TRL_502", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_502", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
-  {"attack": 0, "cardClass": "SHAMAN", "collectible": true, "cost": 3, "health": 3, "id": "TRL_060", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_060", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 0, "cardClass": "SHAMAN", "collectible": true, "cost": 3, "health": 3, "id": "TRL_060", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_060", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 0, "cardClass": "ROGUE", "collectible": true, "cost": 4, "health": 3, "id": "TRL_092", "mechanics": ["AURA", "STEALTH"], "name": "TRL_092", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 0, "cardClass": "MAGE", "collectible": true, "cost": 2, "health": 3, "id": "TRL_319", "mechanics": ["AURA", "STEALTH"], "name": "TRL_319", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 0, "cardClass": "PALADIN", "collectible": true, "cost": 4, "health": 3, "id": "TRL_309", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_309", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "PALADIN", "cost": 1, "health": 1, "id": "TRL_309t", "name": "TRL_309t", "race": "BEAST", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

@@ -151,7 +151,9 @@ public sealed partial class Game
         EndOfPhase();
 
         // Murmuring Elemental: the next Battlecry this turn happens twice.
-        var battlecries = 1;
+        // Combo effects are part of OnPlay. Choose One uses the same pipeline but is not a Battlecry.
+        var battlecries = definition.Type == CardType.Minion && definition.ChooseOne.Count == 0
+            && HasFlag(player, PlayerFlag.DoubleMinionBattlecriesAndCombos) ? 2 : 1;
         if (!magnetize && !isSpell && played.OnPlay.Count > 0 && player.DoubleBattlecryTurn == Turn)
         {
             battlecries = 2;
@@ -476,9 +478,19 @@ public sealed partial class Game
         player.NextHeroPowerDamage = 0;
         player.NextHeroPowerFree = false;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
-        RunEffects(power.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true, HeroPowerDamageBonus = damageBonus });
-        if (target is not null && HasFlag(player, PlayerFlag.HeroPowerFreezes))
-            Freeze(target);
+        var context = new EffectContext(this, player, player.Hero, target)
+            { IsHeroPower = true, HeroPowerDamageBonus = damageBonus };
+        // Snapshot neighbours before the primary hit can remove or transform a minion.
+        var targets = target is Minion && HasFlag(player, PlayerFlag.HeroPowerHitsAdjacent)
+            ? Selectors.Resolve(Selector.TargetAndAdjacent, context).Cast<Character?>().ToArray()
+            : new[] { target };
+        foreach (var recipient in targets)
+        {
+            if (recipient is Minion m && (!IsInPlay(m) || m.IsDormant)) continue;
+            RunEffects(power.OnPlay, context with { Target = recipient });
+            if (recipient is not null && HasFlag(player, PlayerFlag.HeroPowerFreezes))
+                Freeze(recipient);
+        }
 
         Settle();
         return ActionResult.Ok();

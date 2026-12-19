@@ -6,6 +6,16 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("spiritOfTheTiger", ctx =>
+        {
+            if (ctx.EventSubject is not Card spell) return;
+            var tiger = ctx.ScriptCard(0);
+            ctx.Game.SummonPrepared(ctx.Controller, tiger, null, m =>
+            {
+                m.BaseAttack = spell.Cost;
+                m.BaseMaxHealth = spell.Cost;
+            });
+        }),
         ("spiritOfTheDead", ctx =>
         {
             if (ctx.EventSubject is not Minion dead) return;

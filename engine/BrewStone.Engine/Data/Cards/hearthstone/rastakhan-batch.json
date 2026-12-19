@@ -94,6 +94,10 @@
     {"id": "TRL_901", "name": "Spirit of the Lynx", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionSummoned", "scope": "friendlyMinion", "where": {"race": "beast"}, "effects": [{"do": "buff", "attack": 1, "health": 1, "to": "eventSubject"}]}]},
     {"id": "TRL_251", "name": "Spirit of the Bat", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionDied", "scope": "friendlyMinion", "effects": [{"do": "buffHand", "attack": 1, "health": 1, "random": 1}]}]},
     {"id": "TRL_502", "name": "Spirit of the Dead", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionDied", "scope": "friendlyMinion", "effects": [{"do": "script", "name": "spiritOfTheDead"}]}]},
-    {"id": "TRL_060", "name": "Spirit of the Frog", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "spellCast", "effects": [{"do": "script", "name": "spiritOfTheFrog"}]}]}
+    {"id": "TRL_060", "name": "Spirit of the Frog", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "spellCast", "effects": [{"do": "script", "name": "spiritOfTheFrog"}]}]},
+    {"id": "TRL_092", "name": "Spirit of the Shark", "type": "minion", "temporaryStealth": true, "playerAuras": ["doubleMinionBattlecriesAndCombos"]},
+    {"id": "TRL_319", "name": "Spirit of the Dragonhawk", "type": "minion", "temporaryStealth": true, "playerAuras": ["heroPowerHitsAdjacent"]},
+    {"id": "TRL_309", "name": "Spirit of the Tiger", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "afterSpellCast", "effects": [{"do": "script", "name": "spiritOfTheTiger", "cards": ["TRL_309t"]}]}]},
+    {"id": "TRL_309t", "name": "Tiger", "type": "minion"}
   ]
 }

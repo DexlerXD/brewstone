@@ -31,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(95, cards.Count);
+        Assert.Equal(98, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -890,5 +890,50 @@ public class RastakhanBatchTests
         var revealed = g.SummonCopy(copy)!;
         Assert.False(revealed.HasStealth);
         Assert.DoesNotContain(revealed.Enchantments, e => e.Keywords == Keyword.Stealth);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Dragonhawk_hits_both_neighbours_once_even_when_the_target_dies(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_319"));
+        var outside = g.PutOnBoard(g.P2(), TestCards.Brute);
+        var left = g.PutOnBoard(g.P2(), TestCards.Brute);
+        var victim = g.PutOnBoard(g.P2(), TestCards.Mote);
+        var right = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_390")).AssertOk();
+        p.SetMana(2);
+        g.UseHeroPower(victim.Id).AssertOk();
+        Assert.DoesNotContain(victim, g.P2().Board);
+        Assert.Equal((0, 3, 3), (outside.Damage, left.Damage, right.Damage));
+        Assert.Equal(0, p.Mana);
+        Assert.Equal(9, p.HeroPowerDamageThisGame);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Shark_doubles_minion_battlecries_without_stacking(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_092"));
+        g.PutOnBoard(p, g.Cards.Get("TRL_092"));
+        g.Give(p, g.Cards.Get("TRL_569"));
+        g.Play(g.Cards.Get("TRL_323")).AssertOk();
+        Assert.Equal(10, p.Hero.Armor);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Tiger_uses_spell_cost_and_a_zero_health_tiger_dies(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_309"));
+        g.Play(g.Cards.Get("TRL_307"), p.Hero).AssertOk();
+        var tiger = Assert.Single(p.Board, m => m.Definition.Id == "TRL_309t");
+        Assert.Equal((2, 2), (tiger.Attack, tiger.Health));
+        g.Play(g.Cards.Get("TRL_310")).AssertOk();
+        Assert.Equal(2, p.Board.Count);
+        Assert.Contains(p.Graveyard, c => c.Id == "TRL_309t");
     }
 }

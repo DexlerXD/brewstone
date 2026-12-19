@@ -232,6 +232,7 @@ public static class CardScripts
         {
             ["weaponsProject"] = (1, 0),
             ["halazzi"] = (1, 0),
+            ["spiritOfTheTiger"] = (1, 0),
             ["worgenFlip"] = (1, 0),
             ["totemicCall"] = (4, 0),
             ["koboldHermit"] = (4, 0),

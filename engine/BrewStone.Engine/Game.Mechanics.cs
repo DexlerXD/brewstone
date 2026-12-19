@@ -514,14 +514,17 @@ public sealed partial class Game
     #region Minions
 
     /// <summary>Summons a new minion that wasn't played from hand (tokens etc.).</summary>
-    public Minion? Summon(Player player, CardDefinition definition, int? position = null)
+    public Minion? Summon(Player player, CardDefinition definition, int? position = null) =>
+        SummonPrepared(player, definition, position, null);
+
+    internal Minion? SummonPrepared(Player player, CardDefinition definition, int? position, Action<Minion>? prepare)
     {
         if (player.IsBoardFull)
             return null;
 
         var card = Register(new Card(NextId(), definition, player));
         var boardPosition = Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count);
-        return SummonFromCard(card, boardPosition);
+        return SummonFromCard(card, boardPosition, prepare: prepare);
     }
 
     /// <param name="fireSummoned">

@@ -354,6 +354,8 @@ public enum PlayerFlag
 
     /// <summary>Clockwork Automaton: double only Hero Power damage and healing; stacks.</summary>
     DoubleHeroPower,
+    HeroPowerHitsAdjacent,
+    DoubleMinionBattlecriesAndCombos,
     DoubleHealing,
     DoubleDeathrattles,
     SpellLifesteal,
