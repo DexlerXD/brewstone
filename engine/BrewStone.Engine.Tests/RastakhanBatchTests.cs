@@ -31,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(82, cards.Count);
+        Assert.Equal(87, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -718,5 +718,59 @@ public class RastakhanBatchTests
         Assert.Equal(5, p.MaxMana);
         Assert.All(p.Deck, c => Assert.Equal((2, 2), (c.BuffAttack, c.BuffHealth)));
         Assert.All(p.Hand, c => Assert.Equal(0, c.BuffAttack));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hatchet_buffs_the_incoming_weapon_only_with_a_beast(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var axe = g.Cards.Get("TRL_111");
+        g.Play(axe).AssertOk();
+        var old = p.Weapon!;
+        Assert.Equal(2, old.Durability);
+        g.PutOnBoard(p, g.Cards.Get("TRL_546"));
+        g.Play(axe).AssertOk();
+        Assert.Equal(2, old.Durability);
+        Assert.Equal(3, p.Weapon!.Durability);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Roaster_requires_another_dragon_and_rally_buffs_survivors(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var target = g.PutOnBoard(g.P2(), TestCards.Brute);
+        var roaster = g.Cards.Get("TRL_569");
+        g.Play(roaster).AssertOk();
+        Assert.Equal(0, target.Damage);
+        g.Give(p, g.Cards.Get("TRL_323"));
+        g.Play(roaster, target).AssertOk();
+        Assert.Empty(g.P2().Board);
+        var sacrifice = g.PutOnBoard(p, TestCards.Mote);
+        g.Play(g.Cards.Get("TRL_249"), sacrifice).AssertOk();
+        Assert.Equal(2, p.Board.Count);
+        Assert.All(p.Board, m => Assert.Equal((8, 5), (m.Attack, m.Health)));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Thekal_converts_current_health_and_vendor_checks_each_actual_heal(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.DealDamage(null, p.Hero, 5);
+        g.GainArmor(p, 2);
+        g.Play(g.Cards.Get("TRL_308")).AssertOk();
+        Assert.Equal((1, 26), (p.Hero.Health, p.Hero.Armor));
+        var vendor = g.PutOnBoard(p, g.Cards.Get("TRL_570"));
+        var n = p.Hand.Count;
+        g.Heal(vendor, p.Hero, 2);
+        g.Settle();
+        g.Heal(vendor, p.Hero, 2);
+        g.Settle();
+        Assert.Equal(n, p.Hand.Count);
+        g.Heal(vendor, p.Hero, 3);
+        g.Settle();
+        Assert.Equal(n + 1, p.Hand.Count);
     }
 }

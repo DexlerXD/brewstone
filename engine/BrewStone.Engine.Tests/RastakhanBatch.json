@@ -93,5 +93,10 @@
   {"cardClass": "MAGE", "collectible": true, "cost": 0, "id": "TRL_310", "name": "TRL_310", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "SPELL"},
   {"cardClass": "SHAMAN", "collectible": true, "cost": 3, "id": "TRL_058", "name": "TRL_058", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
   {"cardClass": "PRIEST", "collectible": true, "cost": 3, "id": "TRL_500", "name": "TRL_500", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
-  {"attack": 4, "cardClass": "DRUID", "collectible": true, "cost": 7, "health": 9, "id": "TRL_241", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_241", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 4, "cardClass": "DRUID", "collectible": true, "cost": 7, "health": 9, "id": "TRL_241", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_241", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "HUNTER", "collectible": true, "cost": 2, "durability": 2, "id": "TRL_111", "mechanics": ["BATTLECRY"], "name": "TRL_111", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "WEAPON"},
+  {"attack": 7, "cardClass": "NEUTRAL", "collectible": true, "cost": 7, "health": 4, "id": "TRL_569", "mechanics": ["BATTLECRY"], "name": "TRL_569", "race": "DRAGON", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "WARLOCK", "collectible": true, "cost": 1, "id": "TRL_249", "name": "TRL_249", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 3, "cardClass": "PALADIN", "collectible": true, "cost": 3, "health": 4, "id": "TRL_308", "mechanics": ["BATTLECRY"], "name": "TRL_308", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 4, "id": "TRL_570", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_570", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

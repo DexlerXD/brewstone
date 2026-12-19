@@ -68,7 +68,7 @@ public sealed partial class Game
             if (!optionCheck.Success)
                 return optionCheck;
 
-            var targetCheck = ResolveTarget(played, player, targetId, out target);
+            var targetCheck = ResolveTarget(played, player, targetId, out target, card);
             if (!targetCheck.Success)
                 return targetCheck;
             target = RandomizeTarget(played, player, target);
@@ -686,14 +686,14 @@ public sealed partial class Game
         var card = CurrentPlayer.Hand.FirstOrDefault(c => c.Id == cardId);
         if (card is null || Phase != GamePhase.Playing)
             return Targeting.None;
-        return GetTargeting(card.Definition, CurrentPlayer, option);
+        return GetTargeting(card.Definition, CurrentPlayer, option, card);
     }
 
     /// <summary>Like <see cref="GetPlayTargeting"/>, for the current player's hero power.</summary>
     public Targeting GetHeroPowerTargeting(int? option = null) =>
         Phase == GamePhase.Playing ? GetTargeting(CurrentPlayer.HeroPower, CurrentPlayer, option) : Targeting.None;
 
-    private Targeting GetTargeting(CardDefinition definition, Player controller, int? option)
+    private Targeting GetTargeting(CardDefinition definition, Player controller, int? option, Entity? source = null)
     {
         if (ChoosesBoth(controller))
             option = null;
@@ -704,7 +704,7 @@ public sealed partial class Game
 
         var takesTarget = played.Target != TargetType.None
             && (played.TargetIf is null
-                || played.TargetIf.IsMet(new EffectContext(this, controller, controller.Hero, Target: null)));
+                || played.TargetIf.IsMet(new EffectContext(this, controller, source ?? controller.Hero, Target: null)));
         if (!takesTarget)
             return Targeting.None;
 
@@ -719,13 +719,13 @@ public sealed partial class Game
         definition.ChooseOne.Select(id => Cards.TryGet(id, out var option) ? option : null)
             .OfType<CardDefinition>().ToList();
 
-    private ActionResult ResolveTarget(CardDefinition definition, Player controller, int? targetId, out Character? target)
+    private ActionResult ResolveTarget(CardDefinition definition, Player controller, int? targetId, out Character? target, Entity? source = null)
     {
         target = null;
 
         var takesTarget = definition.Target != TargetType.None
             && (definition.TargetIf is null
-                || definition.TargetIf.IsMet(new EffectContext(this, controller, controller.Hero, Target: null)));
+                || definition.TargetIf.IsMet(new EffectContext(this, controller, source ?? controller.Hero, Target: null)));
         if (!takesTarget)
         {
             return targetId is null

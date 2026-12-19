@@ -6,6 +6,23 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("hatchetDurability", ctx =>
+        {
+            // The new weapon is still being played. The old weapon is equipped.
+            if (ctx.Source is Weapon weapon) weapon.Durability++;
+        }),
+        ("soupVendor", ctx =>
+        {
+            if (ctx.EventAmount >= 3) ctx.Game.DrawCard(ctx.Controller);
+        }),
+        ("highPriestThekal", ctx =>
+        {
+            var hero = ctx.Controller.Hero;
+            var converted = hero.Health - 1;
+            if (converted <= 0) return;
+            hero.Damage += converted;
+            ctx.Game.GainArmor(ctx.Controller, converted);
+        }),
         ("waterboy", ctx => ctx.Controller.NextHeroPowerFree = true),
         ("daringFireEater", ctx => ctx.Controller.NextHeroPowerDamage += 2),
         ("captainHooktusk", CaptainHooktusk), ("heavyMetal", HeavyMetal), ("cannonBarrage", CannonBarrage),
