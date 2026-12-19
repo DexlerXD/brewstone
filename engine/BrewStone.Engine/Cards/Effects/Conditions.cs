@@ -404,6 +404,13 @@ public sealed class EventOtherClassCondition : Condition
         && card.Definition.Class != CardClass.Neutral && card.Definition.Class != context.Controller.Hero.Definition.Class;
 }
 
+public sealed class CanCopyFriendlyMinionCondition : Condition
+{
+    public override bool IsMet(EffectContext context) =>
+        !context.Controller.IsBoardFull && context.EventSubject is Minion { IsMortallyWounded: false } minion
+        && context.Controller.Board.Contains(minion);
+}
+
 public sealed class HealthRestoredCondition : Condition
 {
     public required int Minimum { get; init; }

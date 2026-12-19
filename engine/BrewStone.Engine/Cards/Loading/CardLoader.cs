@@ -63,7 +63,7 @@ internal sealed class CardLoader
     private static readonly string[] SimpleConditions =
         { "targetDied", "hasWeapon", "enemyHasWeapon", "isEnemyTurn", "isMyTurn", "damaged", "noDuplicatesInDeck",
           "combo", "hasSecret", "overloaded", "enemyFrozen", "defenderDied", "attackedMinion", "attackedHero",
-          "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass", "eventWasRightmost" };
+          "canCopyFriendlyMinion", "selfAlive", "heroDamagedThisTurn", "minionDiedThisTurn", "heroHealedThisTurn", "hasSpellDamage", "eventStartedInDeck", "eventOtherClass", "eventWasRightmost" };
 
     private readonly List<string> _errors;
     private readonly Version? _patch;
@@ -1155,6 +1155,7 @@ internal sealed class CardLoader
                 "defenderDied" => new DefenderDiedCondition(),
                 "attackedMinion" => new AttackedCondition { Hero = false },
                 "attackedHero" => new AttackedCondition { Hero = true },
+                "canCopyFriendlyMinion" => new CanCopyFriendlyMinionCondition(),
                 "selfAlive" => new SelfAliveCondition(),
                 "heroHealedThisTurn" => new HeroHealedThisTurnCondition(),
                 "heroDamagedThisTurn" => new HeroDamagedThisTurnCondition(),

@@ -32,7 +32,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(103, cards.Count);
+        Assert.Equal(106, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -1034,5 +1034,59 @@ public class RastakhanBatchTests
         g.PlayCard(g.Give(p, mark).Id, target.Id, option: 0).AssertOk();
         Assert.Equal((5, 6, true), (target.Attack, target.Health, target.HasTaunt));
         Assert.Equal(2, p.Board.Count);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Jeklik_discard_creates_independent_buffed_copies(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var original = g.Give(p, g.Cards.Get("TRL_252"));
+        g.BuffInHand(original, 2, 1);
+        g.DiscardCard(original);
+        g.Settle();
+        var copies = p.Hand.Where(c => c.Definition.Id == "TRL_252").ToList();
+        Assert.Equal(2, copies.Count);
+        Assert.DoesNotContain(original, copies);
+        Assert.All(copies, c => Assert.Equal((2, 1), (c.BuffAttack, c.BuffHealth)));
+        g.BuffInHand(copies[0], 1, 1);
+        Assert.Equal(2, copies[1].BuffAttack);
+        Assert.Single(p.Discarded);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hysteria_forces_friendly_combat_and_skips_dead_attackers(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var large = g.PutOnBoard(p, TestCards.Brute);
+        g.PutOnBoard(p, TestCards.Mote);
+        var spell = g.Cards.Get("TRL_258");
+        g.Play(spell).AssertOk();
+        Assert.Same(large, Assert.Single(p.Board));
+        Assert.Equal(1, large.Damage);
+        g.Play(spell).AssertOk();
+        Assert.Equal(1, large.Damage);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Splitting_image_copies_before_combat_and_stays_hidden_on_a_full_board(string id)
+    {
+        foreach (var full in new[] { false, true })
+        {
+            var g = Start(id);
+            var p = g.P1();
+            var defender = g.PutOnBoard(p, TestCards.Brute);
+            if (full)
+                while (!p.IsBoardFull) g.PutOnBoard(p, TestCards.Mote);
+            g.Play(g.Cards.Get("TRL_400")).AssertOk();
+            g.EndTurn().AssertOk();
+            var attacker = g.PutOnBoard(g.P2(), TestCards.Mote);
+            g.Attack(attacker.Id, defender.Id).AssertOk();
+            Assert.Equal(1, defender.Damage);
+            Assert.Equal(full ? 1 : 0, p.Secrets.Count);
+            Assert.Equal(full ? 7 : 2, p.Board.Count);
+            if (!full) Assert.Equal(0, p.Board.Single(m => m != defender).Damage);
+        }
     }
 }

@@ -111,6 +111,9 @@
     {"id": "TRL_343at1", "name": "Ankylodon", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343at2", "to": "self"}]},
     {"id": "TRL_343bt1", "name": "Sabertusk", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343bt2", "to": "self"}]},
     {"id": "TRL_343ct1", "name": "Pterrordax", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343ct2", "to": "self"}]},
-    {"id": "TRL_343dt1", "name": "Ravasaur", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343dt2", "to": "self"}]}
+    {"id": "TRL_343dt1", "name": "Ravasaur", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343dt2", "to": "self"}]},
+    {"id": "TRL_252", "name": "High Priestess Jeklik", "type": "minion", "onDiscard": [{"do": "script", "name": "highPriestessJeklik"}]},
+    {"id": "TRL_258", "name": "Mass Hysteria", "type": "spell", "effects": [{"do": "script", "name": "massHysteria"}]},
+    {"id": "TRL_400", "name": "Splitting Image", "type": "spell", "triggers": [{"on": "proposedAttacked", "scope": "friendlyMinion", "if": "canCopyFriendlyMinion", "effects": [{"do": "summonCopy", "to": "eventSubject"}]}]}
   ]
 }

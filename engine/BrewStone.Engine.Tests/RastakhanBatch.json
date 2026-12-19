@@ -127,5 +127,8 @@
   {"attack": 1, "cardClass": "DRUID", "cost": 3, "health": 6, "id": "TRL_343at2", "mechanics": ["TAUNT"], "name": "TRL_343at2", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "", "type": "MINION"},
   {"attack": 4, "cardClass": "DRUID", "cost": 3, "health": 2, "id": "TRL_343bt2", "mechanics": ["RUSH"], "name": "TRL_343bt2", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "", "type": "MINION"},
   {"attack": 1, "cardClass": "DRUID", "cost": 3, "health": 2, "id": "TRL_343dt2", "mechanics": ["POISONOUS", "STEALTH"], "name": "TRL_343dt2", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "", "type": "MINION"},
-  {"attack": 4, "cardClass": "DRUID", "cost": 3, "health": 6, "id": "TRL_343et1", "mechanics": ["POISONOUS", "RUSH", "SPELLPOWER", "STEALTH", "TAUNT"], "name": "TRL_343et1", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "spellDamage": 1, "text": "", "type": "MINION"}
+  {"attack": 4, "cardClass": "DRUID", "cost": 3, "health": 6, "id": "TRL_343et1", "mechanics": ["POISONOUS", "RUSH", "SPELLPOWER", "STEALTH", "TAUNT"], "name": "TRL_343et1", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "spellDamage": 1, "text": "", "type": "MINION"},
+  {"attack": 3, "cardClass": "WARLOCK", "collectible": true, "cost": 4, "health": 4, "id": "TRL_252", "mechanics": ["LIFESTEAL", "TAUNT", "InvisibleDeathrattle"], "name": "TRL_252", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "PRIEST", "collectible": true, "cost": 5, "id": "TRL_258", "name": "TRL_258", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"cardClass": "MAGE", "collectible": true, "cost": 3, "id": "TRL_400", "mechanics": ["SECRET"], "name": "TRL_400", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"}
 ]

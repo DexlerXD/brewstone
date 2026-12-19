@@ -6,6 +6,13 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("massHysteria", MassHysteria),
+        ("highPriestessJeklik", ctx =>
+        {
+            if (ctx.Source is not Card discarded) return;
+            for (var i = 0; i < 2; i++)
+                ctx.Game.CopyCardToHand(ctx.Controller, discarded, fromDiscard: true);
+        }),
         ("timeOut", ctx => ctx.Controller.HeroImmuneUntilNextTurn = true),
         ("spiritOfTheTiger", ctx =>
         {
@@ -205,6 +212,22 @@ internal static partial class BuiltInScripts
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void MassHysteria(EffectContext ctx)
+    {
+        // Fix the attacking order once. Each attack sees the survivors of previous fights.
+        var game = ctx.Game;
+        var attackers = game.AllMinions.Where(m => !m.IsDormant && !m.IsMortallyWounded).ToList();
+        game.Rng.Shuffle(attackers);
+        foreach (var attacker in attackers)
+        {
+            if (!Game.IsInPlay(attacker) || attacker.IsDormant || attacker.IsMortallyWounded || attacker.Attack <= 0)
+                continue;
+            var targets = game.AllMinions.Where(m => m != attacker && !m.IsDormant && !m.IsMortallyWounded).ToList();
+            if (targets.Count > 0)
+                game.ForceAttack(attacker, game.Rng.Pick(targets), deferDeaths: true);
+        }
     }
 
     private static void CannonBarrage(EffectContext ctx)

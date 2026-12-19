@@ -29,7 +29,10 @@ public sealed partial class Game
     }
 
     /// <summary>Adds a copy to hand, with enchantments if the format and source zone allow it.</summary>
-    public Card? CopyCardToHand(Player player, Card original)
+    public Card? CopyCardToHand(Player player, Card original) =>
+        CopyCardToHand(player, original, fromDiscard: false);
+
+    internal Card? CopyCardToHand(Player player, Card original, bool fromDiscard)
     {
         var copy = Register(new Card(NextId(), original.Definition, player) { CreatedBy = CurrentEffectCardId() });
         if (player.IsHandFull)
@@ -38,7 +41,7 @@ public sealed partial class Game
             return null;
         }
         // The destination is hand. From patch 12.0, only a source in hand or deck retains its properties.
-        if (!Rules.CopiesRetainEnchantmentsByZone || original.Owner.Hand.Contains(original) || original.Owner.Deck.Contains(original))
+        if (fromDiscard || !Rules.CopiesRetainEnchantmentsByZone || original.Owner.Hand.Contains(original) || original.Owner.Deck.Contains(original))
             CopyCardProperties(original, copy);
         // Shifter Zerus's ongoing transformation belongs to the original, not its copied form.
         if (Rules.CopiesRetainEnchantmentsByZone)
