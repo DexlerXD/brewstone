@@ -213,7 +213,8 @@ public static class CardScripts
     static CardScripts()
     {
         foreach (var (name, script) in BuiltInScripts.Rare.Concat(BuiltInScripts.Witchwood).Concat(BuiltInScripts.WitchwoodFinal)
-                     .Concat(BuiltInScripts.Boomsday).Concat(BuiltInScripts.BoomsdayCompletion))
+                     .Concat(BuiltInScripts.Boomsday).Concat(BuiltInScripts.BoomsdayCompletion)
+                     .Concat(BuiltInScripts.Rastakhan))
             Scripts[name] = script;
     }
 

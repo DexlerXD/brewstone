@@ -43,6 +43,16 @@
     {"id": "TRL_406", "name": "Dozing Marksman", "type": "minion", "auras": [{"attack": 4, "to": "self", "while": "damaged"}]},
     {"id": "TRL_514", "name": "Belligerent Gnome", "type": "minion", "highlightIf": {"enemyControls": {"min": 2}}, "battlecry": [{"do": "buff", "attack": 1, "to": "self", "if": {"enemyControls": {"min": 2}}}]},
     {"id": "TRL_523", "name": "Firetree Witchdoctor", "type": "minion", "highlightIf": {"holding": {"race": "dragon"}}, "battlecry": [{"do": "discover", "where": {"type": "spell"}, "if": {"holding": {"race": "dragon"}}}]},
-    {"id": "TRL_524", "name": "Shieldbreaker", "type": "minion", "target": {"type": "enemyMinion", "where": {"keywords": ["taunt"]}}, "battlecry": [{"do": "silence", "to": "target"}]}
+    {"id": "TRL_524", "name": "Shieldbreaker", "type": "minion", "target": {"type": "enemyMinion", "where": {"keywords": ["taunt"]}}, "battlecry": [{"do": "silence", "to": "target"}]},
+    {"id": "TRL_244", "name": "Predatory Instincts", "type": "spell", "effects": [{"do": "script", "name": "predatoryInstincts"}]},
+    {"id": "TRL_245", "name": "Shriek", "type": "spell", "effects": [{"do": "script", "name": "discardLowestCost"}, {"do": "damage", "amount": 2, "to": "allMinions"}]},
+    {"id": "TRL_247", "name": "Soulwarden", "type": "minion", "battlecry": [{"do": "script", "name": "soulwarden"}]},
+    {"id": "TRL_255", "name": "Stampeding Roar", "type": "spell", "effects": [{"do": "script", "name": "stampedingRoar"}]},
+    {"id": "TRL_328", "name": "War Master Voone", "type": "minion", "battlecry": [{"do": "script", "name": "warMasterVoone"}]},
+    {"id": "TRL_345", "name": "Krag'wa, the Frog", "type": "minion", "battlecry": [{"do": "script", "name": "kragwa"}]},
+    {"id": "TRL_348", "name": "Springpaw", "type": "minion", "battlecry": [{"do": "addToHand", "card": "TRL_348t"}]},
+    {"id": "TRL_501", "name": "Auchenai Phantasm", "type": "minion", "battlecry": [{"do": "thisTurnRule", "rule": "healingDamages"}]},
+    {"id": "TRL_505", "name": "Helpless Hatchling", "type": "minion", "deathrattle": [{"do": "script", "name": "helplessHatchling"}]},
+    {"id": "TRL_551", "name": "Reckless Diretroll", "type": "minion", "battlecry": [{"do": "script", "name": "discardLowestCost"}]}
   ]
 }
