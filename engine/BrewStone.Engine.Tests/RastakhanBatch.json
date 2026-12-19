@@ -38,5 +38,20 @@
   {"attack": 1, "cardClass": "NEUTRAL", "cost": 1, "health": 1, "id": "TRL_503t", "name": "TRL_503t", "race": "BEAST", "set": "TROLL", "type": "MINION"},
   {"attack": 1, "cardClass": "NEUTRAL", "cost": 1, "health": 1, "id": "TRL_507t", "name": "TRL_507t", "race": "PIRATE", "set": "TROLL", "type": "MINION"},
   {"attack": 3, "cardClass": "NEUTRAL", "cost": 2, "health": 2, "id": "TRL_531t", "name": "TRL_531t", "set": "TROLL", "type": "MINION"},
-  {"cardClass": "NEUTRAL", "cost": 0, "id": "GAME_005", "name": "GAME_005", "set": "CORE", "text": "Effect", "type": "SPELL"}
+  {"cardClass": "NEUTRAL", "cost": 0, "id": "GAME_005", "name": "GAME_005", "set": "CORE", "text": "Effect", "type": "SPELL"},
+  {"attack": 1, "cardClass": "WARLOCK", "collectible": true, "cost": 8, "health": 1, "id": "TRL_253", "mechanics": ["BATTLECRY"], "name": "TRL_253", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 5, "cardClass": "WARLOCK", "collectible": true, "cost": 7, "health": 8, "id": "TRL_257", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_257", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 3, "id": "TRL_312", "name": "TRL_312", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 4, "cardClass": "DRUID", "collectible": true, "cost": 5, "health": 4, "id": "TRL_341", "mechanics": ["BATTLECRY"], "name": "TRL_341", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "SHAMAN", "collectible": true, "cost": 2, "durability": 3, "id": "TRL_352", "mechanics": ["AURA"], "name": "TRL_352", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "WEAPON"},
+  {"attack": 2, "cardClass": "WARRIOR", "collectible": true, "cost": 3, "durability": 4, "id": "TRL_360", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_360", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "WEAPON"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 1, "health": 3, "id": "TRL_363", "mechanics": ["DEATHRATTLE"], "name": "TRL_363", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 3, "health": 4, "id": "TRL_405", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_405", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 0, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 4, "id": "TRL_406", "mechanics": ["ENRAGED"], "name": "TRL_406", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 4, "id": "TRL_514", "mechanics": ["BATTLECRY", "TAUNT"], "name": "TRL_514", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 2, "id": "TRL_523", "mechanics": ["BATTLECRY"], "name": "TRL_523", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 1, "id": "TRL_524", "mechanics": ["BATTLECRY"], "name": "TRL_524", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 5, "cardClass": "DRUID", "cost": 5, "health": 5, "id": "TRL_341t", "name": "TRL_341t", "set": "TROLL", "type": "MINION"},
+  {"attack": 0, "cardClass": "NEUTRAL", "cost": 1, "health": 3, "id": "TRL_363t", "mechanics": ["TAUNT"], "name": "TRL_363t", "set": "TROLL", "type": "MINION"},
+  {"attack": 2, "cardClass": "DRUID", "cost": 2, "health": 2, "id": "EX1_158t", "name": "EX1_158t", "set": "EXPERT1", "type": "MINION"}
 ]

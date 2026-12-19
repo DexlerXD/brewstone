@@ -106,6 +106,7 @@ var game = new Game(new GameSetup { ..., Cards = cards });
 | `keywords` | существа, оружие, заклинания | список: `taunt`, `charge`, `rush`, `echo`, `divineShield`, `windfury`, `stealth`, `poisonous`, `lifesteal`, `freeze`, `cantAttack`, `elusive` (нельзя выбрать целью заклинаний и сил героя), `secret` (заклинание — секрет) |
 | `overload` | все | Перегрузка: столько кристаллов будет заблокировано на следующий ход |
 | `spellDamage` | существа | +N к урону заклинаний |
+| `spellDamageWhileDamaged` | существа | дополнительный урон заклинаний, пока существо ранено. Немота и спячка отключают бонус |
 | `text` | все | текст для показа игроку, на правила не влияет |
 | `collectible` | все | `false` для токенов, сил героя, героев |
 | `target` | заклинания, силы героя, боевые кличи | кого выбирает игрок: `anyCharacter`, `anyMinion`, `enemyCharacter`, `enemyMinion`, `friendlyCharacter`, `friendlyMinion`. С фильтром: `{ "type": "anyMinion", "where": { "race": "murloc" } }`. С условием — цель выбирается, только если оно выполнено: `{ "type": "anyCharacter", "if": "combo" }` (SI:7 Agent) |

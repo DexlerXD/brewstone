@@ -136,6 +136,11 @@ public static class CardScripts
     private static readonly Dictionary<string, Action<EffectContext>> Scripts =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            ["untamedBeastmaster"] = ctx =>
+            {
+                if (ctx.EventSubject is Card card && ctx.Controller.Hand.Contains(card))
+                    ctx.Game.BuffInHand(card, 2, 2);
+            },
             ["akali"] = ctx =>
             {
                 var drawn = ctx.Game.DrawMatching(ctx.Controller, new Filter { Type = CardType.Minion, Keywords = Keyword.Rush });

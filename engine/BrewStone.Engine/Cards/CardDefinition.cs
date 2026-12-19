@@ -164,6 +164,7 @@ public sealed record CardDefinition
     /// <summary>Silithid Swarmer: can only attack if your hero attacked this turn.</summary>
     public bool AttacksOnlyAfterHero { get; init; }
     public bool AttacksOnlyAfterSpell { get; init; }
+    public int SpellDamageWhileDamaged { get; init; }
     public bool InterceptsAdjacentDamage { get; init; }
     public bool IsTreant { get; init; }
     public bool CopiesLastMinionPlayed { get; init; }
@@ -215,7 +216,7 @@ public sealed record CardDefinition
     /// <summary>Whether the card has any behaviour beyond stats and keywords.</summary>
     public bool HasBehaviour =>
         OnPlay.Count > 0 || Deathrattle.Count > 0 || Triggers.Count > 0 || HandTriggers.Count > 0 || DeckTriggers.Count > 0 || Auras.Count > 0
-        || InterceptsAdjacentDamage || ChooseOne.Count > 0
+        || SpellDamageWhileDamaged != 0 || InterceptsAdjacentDamage || ChooseOne.Count > 0
         || OnDiscard.Count > 0 || CostModifiers.Count > 0 || CostAuras.Count > 0
         || HeroPowerId is not null || Target != TargetType.None;
 

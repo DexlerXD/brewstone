@@ -36,7 +36,7 @@ internal sealed class CardLoader
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
           "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
           "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
-          "attacksOnlyAfterSpell", "interceptsAdjacentDamage", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
+          "attacksOnlyAfterSpell", "interceptsAdjacentDamage", "spellDamageWhileDamaged", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
 
     private static readonly string[] DataFields =
         { "cost", "attack", "health", "durability", "text", "spellDamage", "rarity", "race", "dbfId", "collectible", "classes", "armor", "overload" };
@@ -419,6 +419,7 @@ internal sealed class CardLoader
             PlayerAuras = f.EnumList<PlayerFlag>("playerAuras"),
             AttacksOnlyAfterHero = f.Bool("attacksOnlyAfterHero"),
             AttacksOnlyAfterSpell = f.Bool("attacksOnlyAfterSpell"),
+            SpellDamageWhileDamaged = f.Int("spellDamageWhileDamaged"),
             InterceptsAdjacentDamage = f.Bool("interceptsAdjacentDamage"),
             IsTreant = f.Bool("isTreant"),
             CopiesLastMinionPlayed = f.Bool("copiesLastMinionPlayed"),
@@ -446,6 +447,8 @@ internal sealed class CardLoader
             f.Error("spells and hero powers use 'effects', not 'battlecry'");
         if (!isMinion && !isWeapon && f.Has("deathrattle"))
             f.Error("only minions and weapons can have a 'deathrattle'");
+        if (!isMinion && f.Has("spellDamageWhileDamaged"))
+            f.Error("only minions can have conditional spell damage");
         if (!isMinion && f.Has("spellDamage"))
             f.Error("only minions can have 'spellDamage'");
         if (!isMinion && !isWeapon && f.Has("auras"))

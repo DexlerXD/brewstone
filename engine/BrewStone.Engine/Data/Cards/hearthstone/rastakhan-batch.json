@@ -31,6 +31,18 @@
     {"id": "TRL_531", "name": "Rumbletusk Shaker", "type": "minion", "deathrattle": [{"do": "summon", "card": "TRL_531t", "count": 1}]},
     {"id": "TRL_543", "name": "Bloodclaw", "type": "weapon", "battlecry": [{"do": "damage", "amount": 5, "to": "friendlyHero"}]},
     {"id": "TRL_546", "name": "Ornery Tortoise", "type": "minion", "battlecry": [{"do": "damage", "amount": 5, "to": "friendlyHero"}]},
-    {"id": "TRL_555", "name": "Demonbolt", "type": "spell", "target": "anyMinion", "effects": [{"do": "destroy", "to": "target"}], "costModifiers": [{"amount": -1, "per": "friendlyMinions"}]}
+    {"id": "TRL_555", "name": "Demonbolt", "type": "spell", "target": "anyMinion", "effects": [{"do": "destroy", "to": "target"}], "costModifiers": [{"amount": -1, "per": "friendlyMinions"}]},
+    {"id": "TRL_253", "name": "Hir'eek, the Bat", "type": "minion", "battlecry": [{"do": "summonCopy", "to": "self", "count": 6}]},
+    {"id": "TRL_257", "name": "Blood Troll Sapper", "type": "minion", "triggers": [{"on": "minionDied", "scope": "friendlyMinion", "effects": [{"do": "damage", "amount": 2, "to": "enemyHero"}]}]},
+    {"id": "TRL_312", "name": "Spellzerker", "type": "minion", "spellDamageWhileDamaged": 2},
+    {"id": "TRL_341", "name": "Treespeaker", "type": "minion", "battlecry": [{"do": "transform", "card": "TRL_341t", "to": {"from": "friendlyMinions", "where": {"isTreant": true}}}]},
+    {"id": "TRL_352", "name": "Likkim", "type": "weapon", "auras": [{"attack": 2, "while": "overloaded"}]},
+    {"id": "TRL_360", "name": "Overlord's Whip", "type": "weapon", "triggers": [{"on": "minionPlayed", "scope": "friendlyMinion", "effects": [{"do": "damage", "amount": 1, "to": "eventSubject"}]}]},
+    {"id": "TRL_363", "name": "Saronite Taskmaster", "type": "minion", "deathrattle": [{"do": "summon", "card": "TRL_363t", "player": "enemy"}]},
+    {"id": "TRL_405", "name": "Untamed Beastmaster", "type": "minion", "triggers": [{"on": "cardDrawn", "scope": "friendly", "where": {"race": "beast"}, "effects": [{"do": "script", "name": "untamedBeastmaster"}]}]},
+    {"id": "TRL_406", "name": "Dozing Marksman", "type": "minion", "auras": [{"attack": 4, "to": "self", "while": "damaged"}]},
+    {"id": "TRL_514", "name": "Belligerent Gnome", "type": "minion", "highlightIf": {"enemyControls": {"min": 2}}, "battlecry": [{"do": "buff", "attack": 1, "to": "self", "if": {"enemyControls": {"min": 2}}}]},
+    {"id": "TRL_523", "name": "Firetree Witchdoctor", "type": "minion", "highlightIf": {"holding": {"race": "dragon"}}, "battlecry": [{"do": "discover", "where": {"type": "spell"}, "if": {"holding": {"race": "dragon"}}}]},
+    {"id": "TRL_524", "name": "Shieldbreaker", "type": "minion", "target": {"type": "enemyMinion", "where": {"keywords": ["taunt"]}}, "battlecry": [{"do": "silence", "to": "target"}]}
   ]
 }

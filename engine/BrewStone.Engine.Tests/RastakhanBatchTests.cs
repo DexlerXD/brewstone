@@ -30,7 +30,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(33, cards.Count);
+        Assert.Equal(45, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -224,5 +224,130 @@ public class RastakhanBatchTests
         g.PlayCard(bolt.Id, enemy.Id).AssertOk();
         Assert.Empty(g.P2().Board);
         Assert.Equal(7, g.GetCost(bouncer));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Whip_only_hits_played_minions_and_damage_bonuses_expire(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_360")).AssertOk();
+        var marksman = g.PutOnBoard(p, g.Cards.Get("TRL_406"));
+        Assert.Equal(0, marksman.Damage);
+        g.Play(g.Cards.Get("TRL_312")).AssertOk();
+        var caster = p.Board.Last();
+        Assert.Equal(1, caster.Damage);
+        Assert.Equal(2, p.SpellDamage);
+        g.Play(g.Cards.Get("EX1_179"), marksman).AssertOk();
+        Assert.DoesNotContain(marksman, p.Board);
+        g.Heal(null, caster, 1);
+        Assert.Equal(0, p.SpellDamage);
+        g.DealDamage(null, caster, 1);
+        g.Silence(caster);
+        Assert.Equal(0, p.SpellDamage);
+        g.Play(g.Cards.Get("TRL_406")).AssertOk();
+        var second = p.Board.Last();
+        Assert.Equal(4, second.Attack);
+        g.Heal(null, second, 1);
+        g.Settle();
+        Assert.Equal(0, second.Attack);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Likkim_counts_both_pending_and_locked_mana(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_352")).AssertOk();
+        Assert.Equal(1, p.Hero.Attack);
+        p.SetMana(6);
+        g.Play(g.Cards.Get("TRL_351")).AssertOk();
+        Assert.Equal(3, p.Hero.Attack);
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.Equal(3, p.LockedMana);
+        Assert.Equal(3, p.Hero.Attack);
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.Equal(1, p.Hero.Attack);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Beastmaster_buffs_only_drawn_beasts_and_bat_copies_hand_buffs(string id)
+    {
+        var g = Start(id, TestGame.Motes(4).Append(Databases[id].Get("TRL_253")).Concat(TestGame.Motes(5)));
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_405"));
+        var added = g.Give(p, g.Cards.Get("TRL_253"));
+        Assert.Equal(0, added.BuffAttack);
+        var bat = g.DrawMatching(p, new BrewStone.Engine.Cards.Effects.Filter { Race = Race.Beast })!;
+        Assert.Equal((2, 2), (bat.BuffAttack, bat.BuffHealth));
+        Assert.Equal(0, g.DrawCard(p)!.BuffAttack);
+        p.SetMana(8);
+        g.PlayCard(bat.Id).AssertOk();
+        Assert.Equal(7, p.Board.Count);
+        Assert.All(p.Board.Skip(1), m => Assert.Equal(("TRL_253", 3, 3), (m.Definition.Id, m.Attack, m.Health)));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Taskmaster_summons_for_opponent_and_sapper_only_counts_friendly_deaths(string id)
+    {
+        var g = Start(id);
+        g.PutOnBoard(g.P1(), g.Cards.Get("TRL_257"));
+        g.Destroy(g.PutOnBoard(g.P1(), g.Cards.Get("TRL_363")));
+        g.Settle();
+        var token = Assert.Single(g.P2().Board);
+        Assert.Equal("TRL_363t", token.Definition.Id);
+        Assert.True(token.HasKeyword(Keyword.Taunt));
+        Assert.Equal(28, g.P2().Hero.Health);
+        g.Destroy(token);
+        g.Settle();
+        Assert.Equal(28, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Treespeaker_only_transforms_friendly_treants(string id)
+    {
+        var g = Start(id);
+        var tree = g.Cards.Get("EX1_158t");
+        g.PutOnBoard(g.P1(), tree);
+        g.PutOnBoard(g.P1(), TestCards.Brute);
+        g.PutOnBoard(g.P1(), tree);
+        g.PutOnBoard(g.P2(), tree);
+        g.Play(g.Cards.Get("TRL_341")).AssertOk();
+        Assert.Equal(new[] { "TRL_341t", TestCards.Brute.Id, "TRL_341t", "TRL_341" },
+            g.P1().Board.Select(m => m.Definition.Id));
+        Assert.Same(tree, Assert.Single(g.P2().Board).Definition);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Gnome_checks_enemy_count_and_shieldbreaker_requires_enemy_taunt(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_514")).AssertOk();
+        Assert.Equal(1, p.Board[0].Attack);
+        var taunt = g.PutOnBoard(g.P2(), g.Cards.Get("TRL_514"));
+        g.Play(g.Cards.Get("TRL_514")).AssertOk();
+        Assert.Equal(2, p.Board[1].Attack);
+        g.Play(g.Cards.Get("TRL_524"), enemy).AssertFails();
+        g.Play(g.Cards.Get("TRL_524"), p.Board[0]).AssertFails();
+        g.Play(g.Cards.Get("TRL_524"), taunt).AssertOk();
+        Assert.True(taunt.IsSilenced);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Witchdoctor_requires_a_dragon_in_hand(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var count = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_523")).AssertOk();
+        Assert.Equal(count, p.Hand.Count);
+        g.Give(p, g.Cards.Get("TRL_323"));
+        g.Play(g.Cards.Get("TRL_523")).AssertOk();
+        Assert.Equal(count + 2, p.Hand.Count);
+        Assert.Equal(CardType.Spell, p.Hand.Last().Definition.Type);
     }
 }

@@ -299,7 +299,8 @@ public sealed class Minion : Character
     /// <summary>Spell Damage given by other cards (Tuskarr Fisherman, Ancient Mage).</summary>
     public int BonusSpellDamage { get; internal set; }
 
-    public int SpellDamage => IsSilenced || IsDormant ? 0 : Definition.SpellDamage + BonusSpellDamage;
+    public int SpellDamage => IsSilenced || IsDormant ? 0
+        : Definition.SpellDamage + BonusSpellDamage + (IsDamaged ? Definition.SpellDamageWhileDamaged : 0);
 
     /// <summary>
     /// Dormant (The Darkness, Sherazin's seed) or permanent (Nether Portal): in a board slot,
