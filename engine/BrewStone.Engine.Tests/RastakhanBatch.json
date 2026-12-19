@@ -110,5 +110,8 @@
   {"attack": 0, "cardClass": "ROGUE", "collectible": true, "cost": 4, "health": 3, "id": "TRL_092", "mechanics": ["AURA", "STEALTH"], "name": "TRL_092", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 0, "cardClass": "MAGE", "collectible": true, "cost": 2, "health": 3, "id": "TRL_319", "mechanics": ["AURA", "STEALTH"], "name": "TRL_319", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 0, "cardClass": "PALADIN", "collectible": true, "cost": 4, "health": 3, "id": "TRL_309", "mechanics": ["STEALTH", "TRIGGER_VISUAL"], "name": "TRL_309", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
-  {"attack": 1, "cardClass": "PALADIN", "cost": 1, "health": 1, "id": "TRL_309t", "name": "TRL_309t", "race": "BEAST", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 1, "cardClass": "PALADIN", "cost": 1, "health": 1, "id": "TRL_309t", "name": "TRL_309t", "race": "BEAST", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 7, "cardClass": "PALADIN", "collectible": true, "cost": 25, "health": 5, "id": "TRL_300", "mechanics": ["DIVINE_SHIELD", "LIFESTEAL", "RUSH"], "name": "TRL_300", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "PALADIN", "collectible": true, "cost": 3, "id": "TRL_302", "name": "TRL_302", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 4, "cardClass": "PALADIN", "collectible": true, "cost": 4, "health": 4, "id": "TRL_545", "mechanics": ["BATTLECRY"], "name": "TRL_545", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

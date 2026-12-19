@@ -154,6 +154,8 @@ public sealed partial class Game
             return 0;
 
         target.Damage -= healed;
+        if (ControllerOf(source) is { } restoringPlayer)
+            restoringPlayer.HealthRestoredThisGame += healed;
         if (target is Hero hero)
             hero.Controller.HeroHealedThisTurn = true;
         Raise(new Healed(source?.Id, target.Id, healed));

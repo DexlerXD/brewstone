@@ -1183,6 +1183,7 @@ internal sealed class CardLoader
             "deckCostParity" => ParseDeckCostParity(f.Child(key)),
             "playedThisTurn" => ParsePlayedThisTurn(f.Child(key)),
             "chance" => new ChanceCondition { Percent = f.Int(key) },
+            "healthRestoredAtLeast" => new HealthRestoredCondition { Minimum = f.Int(key, required: true) },
             "heroPowerDamageAtLeast" => new HeroPowerDamageCondition { Minimum = f.Int(key, required: true) },
             "armor" => ParseRange(f.Child(key), (min, max) => new ArmorCondition { Min = min, Max = max }),
             "weaponAttack" => ParseRange(f.Child(key), (min, max) => new WeaponAttackCondition { Min = min, Max = max }),

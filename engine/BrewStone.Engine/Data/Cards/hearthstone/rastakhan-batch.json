@@ -98,6 +98,9 @@
     {"id": "TRL_092", "name": "Spirit of the Shark", "type": "minion", "temporaryStealth": true, "playerAuras": ["doubleMinionBattlecriesAndCombos"]},
     {"id": "TRL_319", "name": "Spirit of the Dragonhawk", "type": "minion", "temporaryStealth": true, "playerAuras": ["heroPowerHitsAdjacent"]},
     {"id": "TRL_309", "name": "Spirit of the Tiger", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "afterSpellCast", "effects": [{"do": "script", "name": "spiritOfTheTiger", "cards": ["TRL_309t"]}]}]},
-    {"id": "TRL_309t", "name": "Tiger", "type": "minion"}
+    {"id": "TRL_309t", "name": "Tiger", "type": "minion"},
+    {"id": "TRL_300", "name": "Shirvallah, the Tiger", "type": "minion", "costModifiers": [{"amount": -1, "per": "manaSpentOnSpells"}]},
+    {"id": "TRL_302", "name": "Time Out!", "type": "spell", "effects": [{"do": "script", "name": "timeOut"}]},
+    {"id": "TRL_545", "name": "Zandalari Templar", "type": "minion", "highlightIf": {"healthRestoredAtLeast": 10}, "battlecry": [{"do": "buff", "attack": 4, "health": 4, "to": "self", "if": {"healthRestoredAtLeast": 10}}, {"do": "giveKeywords", "keywords": ["taunt"], "to": "self", "if": {"healthRestoredAtLeast": 10}}]}
   ]
 }

@@ -404,6 +404,13 @@ public sealed class EventOtherClassCondition : Condition
         && card.Definition.Class != CardClass.Neutral && card.Definition.Class != context.Controller.Hero.Definition.Class;
 }
 
+public sealed class HealthRestoredCondition : Condition
+{
+    public required int Minimum { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Controller.HealthRestoredThisGame >= Minimum;
+}
+
 public sealed class HeroPowerDamageCondition : Condition
 {
     public required int Minimum { get; init; }

@@ -59,6 +59,9 @@ public sealed class Player
     public List<CardDefinition> Discarded { get; } = new();
 
     public int SpellsCastThisGame { get; internal set; }
+    internal int ManaSpentOnSpells { get; set; }
+    internal int HealthRestoredThisGame { get; set; }
+    internal bool HeroImmuneUntilNextTurn { get; set; }
     internal int HeroPowerDamageThisGame { get; set; }
     internal int NextHeroPowerDamage { get; set; }
     internal bool NextHeroPowerFree { get; set; }

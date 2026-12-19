@@ -120,8 +120,12 @@ public abstract class Character : Entity
 {
     public Player Controller { get; internal set; }
 
-    /// <summary>Immune until the end of the turn: takes no damage (Ice Block).</summary>
-    public bool IsImmune { get; internal set; }
+    private bool _immuneThisTurn;
+    public bool IsImmune
+    {
+        get => _immuneThisTurn || (this is Hero && Controller.HeroImmuneUntilNextTurn);
+        internal set => _immuneThisTurn = value;
+    }
 
     public int BaseAttack { get; internal set; }
 

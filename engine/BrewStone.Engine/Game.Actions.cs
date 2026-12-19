@@ -88,7 +88,11 @@ public sealed partial class Game
         if (TakeHealthCost(card) is { } paysWithHealth)
             DealDamage(player.Hero, player.Hero, cost);
         else
+        {
             player.Mana -= cost;
+            if (definition.Type == CardType.Spell)
+                player.ManaSpentOnSpells += cost;
+        }
         ConsumeCostEffects(card);
         player.Hand.Remove(card);
         card.CastOn = target;

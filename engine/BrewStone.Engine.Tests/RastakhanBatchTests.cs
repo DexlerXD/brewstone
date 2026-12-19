@@ -31,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(98, cards.Count);
+        Assert.Equal(101, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -935,5 +935,62 @@ public class RastakhanBatchTests
         g.Play(g.Cards.Get("TRL_310")).AssertOk();
         Assert.Equal(2, p.Board.Count);
         Assert.Contains(p.Graveyard, c => c.Id == "TRL_309t");
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Shirvallah_counts_mana_paid_for_spells_before_and_after_entering_hand(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_302")).AssertOk();
+        var tiger = g.Give(p, g.Cards.Get("TRL_300"));
+        Assert.Equal(22, g.GetCost(tiger));
+        g.Play(TestCards.Mote).AssertOk();
+        var flash = g.Give(p, g.Cards.Get("TRL_307"));
+        g.ChangeCost(flash, -1);
+        p.SetMana(1);
+        g.PlayCard(flash.Id, p.Hero.Id).AssertOk();
+        Assert.Equal(21, g.GetCost(tiger));
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.Equal(21, g.GetCost(tiger));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Time_out_prevents_damage_through_the_opposing_turn_only(string id)
+    {
+        var g = Start(id);
+        var hero = g.P1().Hero;
+        g.Play(g.Cards.Get("TRL_302")).AssertOk();
+        Assert.True(hero.IsImmune);
+        g.DealDamage(null, hero, 4);
+        g.EndTurn().AssertOk();
+        Assert.True(hero.IsImmune);
+        g.DealDamage(null, hero, 5);
+        Assert.Equal(30, hero.Health);
+        g.EndTurn().AssertOk();
+        Assert.False(hero.IsImmune);
+        g.DealDamage(null, hero, 3);
+        Assert.Equal(27, hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Templar_counts_actual_healing_by_its_controller_across_characters(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var templar = g.Cards.Get("TRL_545");
+        var ally = g.PutOnBoard(p, TestCards.Brute);
+        g.DealDamage(null, p.Hero, 10);
+        g.Heal(g.P2().Hero, p.Hero, 1);
+        g.Heal(ally, p.Hero, 12);
+        g.Play(templar).AssertOk();
+        Assert.False(p.Board.Last().HasTaunt);
+        g.DealDamage(null, ally, 1);
+        g.Heal(p.Hero, ally, 1);
+        g.Play(templar).AssertOk();
+        var ready = p.Board.Last();
+        Assert.True(ready.HasTaunt);
+        Assert.Equal((8, 8), (ready.Attack, ready.Health));
     }
 }

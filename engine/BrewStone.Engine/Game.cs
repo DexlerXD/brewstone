@@ -365,6 +365,7 @@ public sealed partial class Game
 
     private void StartTurn(Player player)
     {
+        player.HeroImmuneUntilNextTurn = false;
         foreach (var owner in Players)
             owner.GraveyardAtTurnStart = owner.Graveyard.Count;
 

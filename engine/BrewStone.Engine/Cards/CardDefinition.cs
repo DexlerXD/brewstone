@@ -407,6 +407,7 @@ public enum CostCounter
 
     /// <summary>Spells you've cast this game (Arcane Giant).</summary>
     SpellsCastThisGame,
+    ManaSpentOnSpells,
 
     /// <summary>Your weapon's attack (Dread Corsair).</summary>
     WeaponAttack,

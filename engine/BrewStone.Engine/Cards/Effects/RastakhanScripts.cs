@@ -6,6 +6,7 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("timeOut", ctx => ctx.Controller.HeroImmuneUntilNextTurn = true),
         ("spiritOfTheTiger", ctx =>
         {
             if (ctx.EventSubject is not Card spell) return;
