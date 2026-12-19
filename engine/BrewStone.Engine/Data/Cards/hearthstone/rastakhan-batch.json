@@ -118,6 +118,9 @@
     {"id": "TRL_156", "name": "Stolen Steel", "type": "spell", "effects": [{"do": "script", "name": "stolenSteel"}]},
     {"id": "TRL_077", "name": "Gurubashi Hypemon", "type": "minion", "battlecry": [{"do": "script", "name": "gurubashiHypemon"}]},
     {"id": "TRL_305", "name": "A New Challenger...", "type": "spell", "effects": [{"do": "script", "name": "newChallenger"}]},
-    {"id": "TRL_096", "name": "Griftah", "type": "minion", "battlecry": [{"do": "script", "name": "griftah"}]}
+    {"id": "TRL_096", "name": "Griftah", "type": "minion", "battlecry": [{"do": "script", "name": "griftah"}]},
+    {"id": "TRL_339", "name": "Master's Call", "type": "spell", "effects": [{"do": "script", "name": "mastersCall"}]},
+    {"id": "TRL_082", "name": "Big Bad Voodoo", "type": "spell", "target": "friendlyMinion", "effects": [{"do": "giveDeathrattle", "to": "target", "effects": [{"do": "script", "name": "bigBadVoodoo"}]}]},
+    {"id": "TRL_537", "name": "Da Undatakah", "type": "minion", "battlecry": [{"do": "script", "name": "daUndatakah"}]}
   ]
 }

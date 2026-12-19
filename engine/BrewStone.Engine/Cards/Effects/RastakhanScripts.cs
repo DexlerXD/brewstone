@@ -10,6 +10,9 @@ internal static partial class BuiltInScripts
         ("gurubashiHypemon", GurubashiHypemon),
         ("newChallenger", NewChallenger),
         ("griftah", Griftah),
+        ("mastersCall", MastersCall),
+        ("bigBadVoodoo", BigBadVoodoo),
+        ("daUndatakah", DaUndatakah),
         ("massHysteria", MassHysteria),
         ("highPriestessJeklik", ctx =>
         {
@@ -253,6 +256,52 @@ internal static partial class BuiltInScripts
         if (ctx.Game.Rng.Next(2) == 1) (first, second) = (second, first);
         ctx.Game.AddToHand(ctx.Controller, first);
         ctx.Game.AddToHand(ctx.Controller.Opponent, second);
+    }
+
+    private static void MastersCall(EffectContext ctx)
+    {
+        var player = ctx.Controller;
+        // Sample actual cards so equal copies can be drawn together and keep deck buffs.
+        var pool = player.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList();
+        var offered = new List<Card>();
+        while (offered.Count < DiscoverEffect.OptionCount && pool.Count > 0)
+        {
+            var card = ctx.Game.Rng.Pick(pool);
+            pool.Remove(card);
+            offered.Add(card);
+        }
+        if (offered.Count == 0) return;
+        if (offered.Count == DiscoverEffect.OptionCount && offered.All(c => RastakhanBeast.Matches(c.Definition)))
+        {
+            foreach (var card in offered)
+                ctx.Game.DrawSpecific(player, card);
+            return;
+        }
+
+        var options = offered.Select(c => c.Definition).Distinct().ToList();
+        var pick = ctx.Game.Choose(player, new ChoiceRequest(ChoiceKind.Discover, options, ctx.Source));
+        ctx.Game.DrawSpecific(player, offered.First(c => c.Definition == pick));
+    }
+
+    private static void BigBadVoodoo(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion dead) return;
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = dead.Definition.Cost + 1 });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool), ctx.Position);
+    }
+
+    private static void DaUndatakah(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion self) return;
+        var deaths = ctx.Controller.Graveyard.Where(c => c.Deathrattle.Count > 0).ToList();
+        for (var i = 0; i < 3 && deaths.Count > 0; i++)
+        {
+            var index = ctx.Game.Rng.Next(deaths.Count);
+            var donor = deaths[index];
+            deaths.RemoveAt(index);
+            ctx.Game.GiveDeathrattle(self, donor.Deathrattle, donor);
+        }
     }
 
     private static void MassHysteria(EffectContext ctx)

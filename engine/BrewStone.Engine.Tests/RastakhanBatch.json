@@ -134,5 +134,8 @@
   {"cardClass": "ROGUE", "collectible": true, "cost": 2, "id": "TRL_156", "name": "TRL_156", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "SPELL"},
   {"attack": 5, "cardClass": "ROGUE", "collectible": true, "cost": 7, "health": 7, "id": "TRL_077", "mechanics": ["BATTLECRY"], "name": "TRL_077", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"cardClass": "PALADIN", "collectible": true, "cost": 7, "id": "TRL_305", "name": "TRL_305", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
-  {"attack": 4, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 5, "id": "TRL_096", "mechanics": ["BATTLECRY"], "name": "TRL_096", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 4, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 5, "id": "TRL_096", "mechanics": ["BATTLECRY"], "name": "TRL_096", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "HUNTER", "collectible": true, "cost": 3, "id": "TRL_339", "name": "TRL_339", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"cardClass": "SHAMAN", "collectible": true, "cost": 2, "id": "TRL_082", "name": "TRL_082", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 8, "cardClass": "NEUTRAL", "collectible": true, "cost": 8, "health": 5, "id": "TRL_537", "mechanics": ["BATTLECRY"], "name": "TRL_537", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

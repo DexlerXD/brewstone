@@ -32,7 +32,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(110, cards.Count);
+        Assert.Equal(113, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -1147,5 +1147,58 @@ public class RastakhanBatchTests
             Assert.True(gift.Definition.IsUsableBy(p.Hero.Definition.Class));
             Assert.False(gift.StartedInDeck);
         }
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Masters_call_draws_three_beasts_including_duplicates_but_only_one_from_mixed_options(string id)
+    {
+        var beast = Databases[id].Get("TRL_546");
+        var spell = Databases[id].Get("TRL_339");
+        foreach (var allBeasts in new[] { true, false })
+        {
+            var g = Start(id, TestGame.Motes(4).Concat(new[] { beast, spell, beast, allBeasts ? beast : TestCards.Brute }));
+            var p = g.P1();
+            var before = p.Hand.Count;
+            g.Play(spell).AssertOk();
+            Assert.Equal(before + (allBeasts ? 3 : 1), p.Hand.Count);
+            Assert.All(p.Hand.Skip(before), c => Assert.Equal(CardType.Minion, c.Definition.Type));
+            Assert.Contains(p.Deck, c => c.Definition == spell);
+            Assert.Equal(allBeasts ? 1 : 3, p.Deck.Count);
+        }
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Voodoo_summons_a_minion_one_cost_higher_only_on_death(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var target = g.PutOnBoard(p, TestCards.Mote);
+        g.Play(g.Cards.Get("TRL_082"), target).AssertOk();
+        Assert.Single(p.Board);
+        g.Destroy(target);
+        g.Settle();
+        Assert.Equal(target.Definition.Cost + 1, Assert.Single(p.Board).Definition.Cost);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Undatakah_inherits_separate_friendly_deaths_and_triggers_them(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var egg = g.Cards.Get("TRL_503");
+        foreach (var owner in new[] { p, p, g.P2() })
+        {
+            var donor = g.PutOnBoard(owner, egg);
+            g.Silence(donor);
+            g.Destroy(donor);
+            g.Settle();
+        }
+        g.Play(g.Cards.Get("TRL_537")).AssertOk();
+        var undertaker = Assert.Single(p.Board);
+        Assert.Equal(2, undertaker.ExtraDeathrattles.Count);
+        g.Destroy(undertaker);
+        g.Settle();
+        Assert.Equal(6, p.Board.Count);
+        Assert.All(p.Board, m => Assert.Equal("TRL_503t", m.Definition.Id));
     }
 }
