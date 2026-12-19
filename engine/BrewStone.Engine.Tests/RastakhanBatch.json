@@ -98,5 +98,8 @@
   {"attack": 7, "cardClass": "NEUTRAL", "collectible": true, "cost": 7, "health": 4, "id": "TRL_569", "mechanics": ["BATTLECRY"], "name": "TRL_569", "race": "DRAGON", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"cardClass": "WARLOCK", "collectible": true, "cost": 1, "id": "TRL_249", "name": "TRL_249", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "SPELL"},
   {"attack": 3, "cardClass": "PALADIN", "collectible": true, "cost": 3, "health": 4, "id": "TRL_308", "mechanics": ["BATTLECRY"], "name": "TRL_308", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
-  {"attack": 1, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 4, "id": "TRL_570", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_570", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 1, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 4, "id": "TRL_570", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_570", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "HUNTER", "collectible": true, "cost": 2, "id": "TRL_566", "name": "TRL_566", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 7, "cardClass": "PRIEST", "collectible": true, "cost": 8, "health": 5, "id": "TRL_259", "mechanics": ["BATTLECRY"], "name": "TRL_259", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "WARLOCK", "collectible": true, "cost": 8, "id": "TRL_246", "name": "TRL_246", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"}
 ]

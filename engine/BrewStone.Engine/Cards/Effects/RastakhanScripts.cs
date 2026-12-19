@@ -6,6 +6,31 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("revengeOfTheWild", ctx =>
+        {
+            var player = ctx.Controller;
+            var beasts = player.Graveyard.Skip(player.GraveyardAtTurnStart)
+                .Where(card => RastakhanBeast.Matches(card)).ToList();
+            foreach (var beast in beasts)
+            {
+                if (player.IsBoardFull) break;
+                ctx.Game.Summon(player, beast);
+            }
+        }),
+        ("princessTalanji", ctx =>
+        {
+            foreach (var card in ctx.Controller.Hand.Where(c => !c.StartedInDeck && c.Definition.Type == CardType.Minion).ToList())
+                ctx.Game.SummonFromHand(card);
+        }),
+        ("voidContract", ctx =>
+        {
+            foreach (var player in new[] { ctx.Controller, ctx.Controller.Opponent })
+            {
+                var count = player.Deck.Count / 2;
+                for (var i = 0; i < count; i++)
+                    ctx.Game.DestroyCardInHandOrDeck(ctx.Game.Rng.Pick(player.Deck));
+            }
+        }),
         ("hatchetDurability", ctx =>
         {
             // The new weapon is still being played. The old weapon is equipped.

@@ -86,6 +86,9 @@
     {"id": "TRL_569", "name": "Crowd Roaster", "type": "minion", "highlightIf": {"holding": {"race": "dragon"}}, "target": {"type": "enemyMinion", "if": {"holding": {"race": "dragon"}}}, "battlecry": [{"do": "damage", "amount": 7, "to": "target", "if": {"holding": {"race": "dragon"}}}]},
     {"id": "TRL_249", "name": "Grim Rally", "type": "spell", "target": "friendlyMinion", "effects": [{"do": "destroy", "to": "target"}, {"do": "buff", "attack": 1, "health": 1, "to": "friendlyMinions"}]},
     {"id": "TRL_308", "name": "High Priest Thekal", "type": "minion", "battlecry": [{"do": "script", "name": "highPriestThekal"}]},
-    {"id": "TRL_570", "name": "Soup Vendor", "type": "minion", "triggers": [{"on": "healed", "scope": "friendlyHero", "by": "friendly", "effects": [{"do": "script", "name": "soupVendor"}]}]}
+    {"id": "TRL_570", "name": "Soup Vendor", "type": "minion", "triggers": [{"on": "healed", "scope": "friendlyHero", "by": "friendly", "effects": [{"do": "script", "name": "soupVendor"}]}]},
+    {"id": "TRL_566", "name": "Revenge of the Wild", "type": "spell", "effects": [{"do": "script", "name": "revengeOfTheWild"}]},
+    {"id": "TRL_259", "name": "Princess Talanji", "type": "minion", "battlecry": [{"do": "script", "name": "princessTalanji"}]},
+    {"id": "TRL_246", "name": "Void Contract", "type": "spell", "effects": [{"do": "script", "name": "voidContract"}]}
   ]
 }

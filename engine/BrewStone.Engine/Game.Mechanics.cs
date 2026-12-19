@@ -1119,8 +1119,14 @@ public sealed partial class Game
         if (candidates.Count == 0)
             return null;
 
-        var card = Rng.Pick(candidates);
-        player.Hand.Remove(card);
+        return SummonFromHand(Rng.Pick(candidates));
+    }
+
+    internal Minion? SummonFromHand(Card card)
+    {
+        var player = card.Owner;
+        if (player.IsBoardFull || card.Definition.Type != CardType.Minion || !player.Hand.Remove(card))
+            return null;
         return SummonFromCard(card, player.Board.Count);
     }
 

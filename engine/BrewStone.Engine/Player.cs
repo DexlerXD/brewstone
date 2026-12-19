@@ -50,6 +50,7 @@ public sealed class Player
 
     /// <summary>Minions of this player that died this game, in order (Bloodreaver Gul'dan, N'Zoth).</summary>
     public List<CardDefinition> Graveyard { get; } = new();
+    internal int GraveyardAtTurnStart { get; set; }
 
     /// <summary>Frozen Mech deaths with only the upgrades eligible for Magnetic resurrection.</summary>
     internal List<MechDeath> MechDeaths { get; } = new();

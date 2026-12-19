@@ -31,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(87, cards.Count);
+        Assert.Equal(90, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -772,5 +772,54 @@ public class RastakhanBatchTests
         g.Heal(vendor, p.Hero, 3);
         g.Settle();
         Assert.Equal(n + 1, p.Hand.Count);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Revenge_reuses_only_friendly_beast_deaths_from_this_turn(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var beast = g.Cards.Get("TRL_546");
+        var spell = g.Cards.Get("TRL_566");
+        g.Destroy(g.PutOnBoard(g.P2(), beast));
+        g.Destroy(g.PutOnBoard(p, TestCards.Mote));
+        g.Destroy(g.PutOnBoard(p, beast));
+        g.Settle();
+        g.Play(spell).AssertOk();
+        g.Play(spell).AssertOk();
+        Assert.Equal(2, p.Board.Count);
+        Assert.All(p.Board, m => Assert.Equal(beast.Id, m.Definition.Id));
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        g.Play(spell).AssertOk();
+        Assert.Equal(2, p.Board.Count);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Talanji_preserves_buffs_and_leaves_original_cards_and_spells_in_hand(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var original = p.Hand.ToList();
+        var generated = g.Give(p, TestCards.Mote);
+        g.BuffInHand(generated, 2, 3);
+        var spell = g.Give(p, g.Cards.Get("TRL_566"));
+        g.Play(g.Cards.Get("TRL_259")).AssertOk();
+        Assert.Equal(original.Append(spell), p.Hand);
+        Assert.Equal(2, p.Board.Count);
+        Assert.Equal((3, 4), (p.Board[1].Attack, p.Board[1].Health));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Void_contract_halves_each_deck_independently_without_drawing(string id)
+    {
+        var g = Start(id, TestGame.Motes(11));
+        var p = g.P1();
+        var q = g.P2();
+        var before = (p.Hand.Count, q.Hand.Count);
+        var expected = ((p.Deck.Count + 1) / 2, (q.Deck.Count + 1) / 2);
+        g.Play(g.Cards.Get("TRL_246")).AssertOk();
+        Assert.Equal(expected, (p.Deck.Count, q.Deck.Count));
+        Assert.Equal(before, (p.Hand.Count, q.Hand.Count));
     }
 }

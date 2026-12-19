@@ -365,6 +365,9 @@ public sealed partial class Game
 
     private void StartTurn(Player player)
     {
+        foreach (var owner in Players)
+            owner.GraveyardAtTurnStart = owner.Graveyard.Count;
+
         CurrentPlayer = player;
         Turn++;
         foreach (var minion in AllMinions.ToList())
