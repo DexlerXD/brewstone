@@ -249,7 +249,7 @@ public sealed class CardDatabase
                     Durability = data.Durability,
                     Armor = data.Armor,
                     Overload = data.Overload,
-                    SpellDamage = data.SpellDamage,
+                    SpellDamage = data.SpellDamage != 0 ? data.SpellDamage : ours.FallbackSpellDamage,
                     Keywords = ours.IgnoreDataKeywords
                         ? ours.Keywords
                         : data.Keywords & DataKeywords | ours.Keywords & ~DataKeywords,

@@ -165,6 +165,9 @@ public sealed record CardDefinition
     public bool AttacksOnlyAfterHero { get; init; }
     public bool AttacksOnlyAfterSpell { get; init; }
     public int SpellDamageWhileDamaged { get; init; }
+
+    /// <summary>For forms whose printed Spell Damage is missing from the imported tags.</summary>
+    internal int FallbackSpellDamage { get; init; }
     public bool InterceptsAdjacentDamage { get; init; }
     public bool IsTreant { get; init; }
     public bool CopiesLastMinionPlayed { get; init; }

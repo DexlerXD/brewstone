@@ -101,6 +101,16 @@
     {"id": "TRL_309t", "name": "Tiger", "type": "minion"},
     {"id": "TRL_300", "name": "Shirvallah, the Tiger", "type": "minion", "costModifiers": [{"amount": -1, "per": "manaSpentOnSpells"}]},
     {"id": "TRL_302", "name": "Time Out!", "type": "spell", "effects": [{"do": "script", "name": "timeOut"}]},
-    {"id": "TRL_545", "name": "Zandalari Templar", "type": "minion", "highlightIf": {"healthRestoredAtLeast": 10}, "battlecry": [{"do": "buff", "attack": 4, "health": 4, "to": "self", "if": {"healthRestoredAtLeast": 10}}, {"do": "giveKeywords", "keywords": ["taunt"], "to": "self", "if": {"healthRestoredAtLeast": 10}}]}
+    {"id": "TRL_545", "name": "Zandalari Templar", "type": "minion", "highlightIf": {"healthRestoredAtLeast": 10}, "battlecry": [{"do": "buff", "attack": 4, "health": 4, "to": "self", "if": {"healthRestoredAtLeast": 10}}, {"do": "giveKeywords", "keywords": ["taunt"], "to": "self", "if": {"healthRestoredAtLeast": 10}}]},
+    {"id": "TRL_254", "name": "Mark of the Loa", "type": "spell", "chooseOne": ["TRL_254a", "TRL_254b"]},
+    {"id": "TRL_254a", "name": "Gonk's Resilience", "type": "spell", "target": "anyMinion", "effects": [{"do": "buff", "attack": 2, "health": 4, "to": "target"}, {"do": "giveKeywords", "keywords": ["taunt"], "to": "target"}]},
+    {"id": "TRL_254b", "name": "Raptor Pack", "type": "spell", "effects": [{"do": "summon", "card": "TRL_254t", "count": 2}]},
+    {"id": "TRL_254t", "name": "Raptor", "type": "minion"},
+    {"id": "TRL_343", "name": "Wardruid Loti", "type": "minion", "chooseOne": ["TRL_343at1", "TRL_343bt1", "TRL_343ct1", "TRL_343dt1"], "chooseBoth": [{"do": "transform", "card": "TRL_343et1", "to": "self"}]},
+    {"id": "TRL_343ct2", "name": "Wardruid Loti", "type": "minion", "fallbackSpellDamage": 1},
+    {"id": "TRL_343at1", "name": "Ankylodon", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343at2", "to": "self"}]},
+    {"id": "TRL_343bt1", "name": "Sabertusk", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343bt2", "to": "self"}]},
+    {"id": "TRL_343ct1", "name": "Pterrordax", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343ct2", "to": "self"}]},
+    {"id": "TRL_343dt1", "name": "Ravasaur", "type": "spell", "effects": [{"do": "transform", "card": "TRL_343dt2", "to": "self"}]}
   ]
 }

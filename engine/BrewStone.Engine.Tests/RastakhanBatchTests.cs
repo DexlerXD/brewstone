@@ -17,6 +17,7 @@ public class RastakhanBatchTests
             .With(("pool.json", """
             {"set":"CORE","cards":[
               {"id":"POOL_TEN","name":"Ten","type":"minion","cost":10,"attack":5,"health":5},
+              {"id":"POOL_BOTH","name":"Both","type":"minion","cost":1,"attack":1,"health":2,"playerAuras":["chooseBoth"]},
               {"id":"POOL_D","name":"D","type":"minion","race":"demon","cost":1,"attack":1,"health":1},
               {"id":"OUT_D","name":"X","type":"minion","race":"demon","set":"OG","cost":1,"attack":1,"health":1}
             ]}
@@ -31,7 +32,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(101, cards.Count);
+        Assert.Equal(103, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -992,5 +993,46 @@ public class RastakhanBatchTests
         var ready = p.Board.Last();
         Assert.True(ready.HasTaunt);
         Assert.Equal((8, 8), (ready.Attack, ready.Health));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Loti_transforms_into_each_beast_or_the_combined_form(string id)
+    {
+        var forms = new[] { ("at2", 1, 6), ("bt2", 4, 2), ("ct2", 1, 4), ("dt2", 1, 2), ("et1", 4, 6) };
+        for (var i = 0; i < forms.Length; i++)
+        {
+            var g = Start(id);
+            var p = g.P1();
+            if (i == 4) g.PutOnBoard(p, g.Cards.Get("POOL_BOTH"));
+            var loti = g.Give(p, g.Cards.Get("TRL_343"));
+            p.SetMana(3);
+            g.PlayCard(loti.Id, option: i == 4 ? null : i).AssertOk();
+            var m = p.Board.Last();
+            Assert.Equal(forms[i], (m.Definition.Id["TRL_343".Length..], m.Attack, m.Health));
+            Assert.Equal(Race.Beast, m.Definition.Race);
+            Assert.Equal(i is 0 or 4, m.HasTaunt);
+            Assert.Equal(i is 1 or 4, m.HasKeyword(Keyword.Rush));
+            Assert.Equal(i is 2 or 4 ? 1 : 0, p.SpellDamage);
+            Assert.Equal(i is 3 or 4, m.HasStealth);
+            Assert.Equal(i is 3 or 4, m.HasKeyword(Keyword.Poisonous));
+        }
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Mark_of_the_Loa_requires_a_target_only_for_the_buff(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var mark = g.Cards.Get("TRL_254");
+        var first = g.Give(p, mark);
+        p.SetMana(8);
+        g.PlayCard(first.Id, option: 0).AssertFails();
+        g.PlayCard(first.Id, option: 1).AssertOk();
+        Assert.Equal(2, p.Board.Count);
+        Assert.All(p.Board, m => Assert.Equal(("TRL_254t", 3, 2), (m.Definition.Id, m.Attack, m.Health)));
+        var target = p.Board[0];
+        g.PlayCard(g.Give(p, mark).Id, target.Id, option: 0).AssertOk();
+        Assert.Equal((5, 6, true), (target.Attack, target.Health, target.HasTaunt));
+        Assert.Equal(2, p.Board.Count);
     }
 }
