@@ -20,7 +20,7 @@ public sealed class DamageEffect : EffectSpec
     protected override void Run(EffectContext ctx)
     {
         var amount = Amount * ctx.Game.Count(Per, null, ctx.Controller, ctx.Source)
-                     + (ctx.IsSpell ? ctx.SpellDamage : 0);
+                     + (ctx.IsSpell ? ctx.SpellDamage : ctx.HeroPowerDamageBonus);
         var multiplier = ctx.Game.SpellMultiplier(ctx);
         foreach (var target in Selectors.Resolve(To, ctx).ToList())
         {

@@ -403,3 +403,10 @@ public sealed class EventOtherClassCondition : Condition
     public override bool IsMet(EffectContext context) => context.EventSubject is Entities.Card card
         && card.Definition.Class != CardClass.Neutral && card.Definition.Class != context.Controller.Hero.Definition.Class;
 }
+
+public sealed class HeroPowerDamageCondition : Condition
+{
+    public required int Minimum { get; init; }
+
+    public override bool IsMet(EffectContext context) => context.Controller.HeroPowerDamageThisGame >= Minimum;
+}

@@ -16,6 +16,7 @@ public class RastakhanBatchTests
         return TestCards.On(CardDatabase.ForFormat(format).WithCardData(("batch.json", data.Json)).Database)
             .With(("pool.json", """
             {"set":"CORE","cards":[
+              {"id":"POOL_TEN","name":"Ten","type":"minion","cost":10,"attack":5,"health":5},
               {"id":"POOL_D","name":"D","type":"minion","race":"demon","cost":1,"attack":1,"health":1},
               {"id":"OUT_D","name":"X","type":"minion","race":"demon","set":"OG","cost":1,"attack":1,"health":1}
             ]}
@@ -30,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(71, cards.Count);
+        Assert.Equal(82, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -595,5 +596,127 @@ public class RastakhanBatchTests
         g.Play(g.Cards.Get("TRL_349")).AssertOk();
         Assert.Equal(before + 1, p.Hand.Count);
         Assert.Equal(CardType.Spell, p.Hand.Last().Definition.Type);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hero_power_bonuses_survive_invalid_targets_and_only_power_kills_draw(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_315")).AssertOk();
+        g.Play(g.Cards.Get("TRL_407")).AssertOk();
+        g.Play(g.Cards.Get("TRL_390")).AssertOk();
+        var before = p.Hand.Count;
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Mote);
+        g.EquipWeapon(p, TestCards.Greataxe);
+        g.Attack(p.Hero.Id, enemy.Id).AssertOk();
+        Assert.Equal(before, p.Hand.Count);
+        Assert.Equal(0, p.HeroPowerDamageThisGame);
+        g.UseHeroPower().AssertFails();
+        Assert.Equal(0, g.GetHeroPowerCost(p));
+        var friendly = g.PutOnBoard(p, TestCards.Mote);
+        g.UseHeroPower(friendly.Id).AssertOk();
+        Assert.Equal(3, p.HeroPowerDamageThisGame);
+        Assert.Equal(before + 1, p.Hand.Count);
+        Assert.Equal(2, g.GetHeroPowerCost(p));
+        Assert.Equal(0, p.NextHeroPowerDamage);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Unused_power_bonuses_expire_and_Janalai_counts_damage_across_turns(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_407")).AssertOk();
+        g.Play(g.Cards.Get("TRL_390")).AssertOk();
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.Equal(2, g.GetHeroPowerCost(p));
+        for (var i = 0; i < 7; i++)
+        {
+            p.HeroPowerUsedThisTurn = false;
+            p.SetMana(2);
+            g.UseHeroPower(g.P2().Hero.Id).AssertOk();
+        }
+        var jan = g.Cards.Get("TRL_316");
+        g.Play(jan).AssertOk();
+        Assert.DoesNotContain(p.Board, m => m.Definition.Id == "TRL_316t");
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        g.UseHeroPower(g.P2().Hero.Id).AssertOk();
+        g.Play(jan).AssertOk();
+        var rag = Assert.Single(p.Board, m => m.Definition.Id == "TRL_316t");
+        Assert.True(rag.HasKeyword(Keyword.CantAttack));
+        g.EndTurn().AssertOk();
+        Assert.Equal(14, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hooktusk_recruits_three_and_barrage_counts_the_captain_too(string id)
+    {
+        var g = Start(id, TestGame.Motes(12).Concat(Enumerable.Repeat(Databases[id].Get("TRL_507"), 4)));
+        g.Play(g.Cards.Get("TRL_126")).AssertOk();
+        var pirates = g.P1().Board.Where(m => m.Definition.Id == "TRL_507").ToList();
+        Assert.Equal(3, pirates.Count);
+        Assert.All(pirates, m => Assert.True(m.HasKeyword(Keyword.Rush)));
+        g.Play(g.Cards.Get("TRL_127")).AssertOk();
+        Assert.Equal(15, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Heavy_metal_caps_cost_without_spending_armor(string id)
+    {
+        var g = Start(id);
+        g.GainArmor(g.P1(), 14);
+        g.Play(g.Cards.Get("TRL_324")).AssertOk();
+        Assert.Equal(10, Assert.Single(g.P1().Board).Definition.Cost);
+        Assert.Equal(14, g.P1().Hero.Armor);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Gonk_grants_another_hero_attack_after_a_kill(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_241")).AssertOk();
+        g.EquipWeapon(p, TestCards.Greataxe);
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Attack(p.Hero.Id, enemy.Id).AssertOk();
+        g.Attack(p.Hero.Id, g.P2().Hero.Id).AssertOk();
+        Assert.Equal(25, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Discounts_apply_only_to_the_next_matching_card(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var elemental = g.Give(p, g.Cards.Get("TRL_311"));
+        var spell = g.Give(p, g.Cards.Get("TRL_313"));
+        g.Play(g.Cards.Get("TRL_310")).AssertOk();
+        Assert.Equal(4, g.GetCost(elemental));
+        Assert.Equal(4, g.GetCost(spell));
+        var before = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_058")).AssertOk();
+        Assert.Equal(before + 1, p.Hand.Count);
+        Assert.Equal(CardType.Spell, p.Hand.Last().Definition.Type);
+        Assert.Equal(1, g.GetCost(spell));
+        Assert.Equal(4, g.GetCost(elemental));
+        g.Play(elemental.Definition).AssertOk();
+        Assert.Equal(6, g.GetCost(elemental));
+        g.Play(TestCards.Mote).AssertOk();
+        Assert.Equal(1, g.GetCost(spell));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Surrender_destroys_crystals_and_buffs_only_deck_minions(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        p.SetMana(8);
+        g.Play(g.Cards.Get("TRL_500")).AssertOk();
+        Assert.Equal(5, p.MaxMana);
+        Assert.All(p.Deck, c => Assert.Equal((2, 2), (c.BuffAttack, c.BuffHealth)));
+        Assert.All(p.Hand, c => Assert.Equal(0, c.BuffAttack));
     }
 }

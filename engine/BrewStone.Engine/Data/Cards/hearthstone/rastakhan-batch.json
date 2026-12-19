@@ -69,6 +69,18 @@
     {"id": "TRL_527", "name": "Drakkari Trickster", "type": "minion", "battlecry": [{"do": "script", "name": "drakkariTrickster"}]},
     {"id": "TRL_530", "name": "Masked Contender", "type": "minion", "highlightIf": "hasSecret", "battlecry": [{"do": "script", "name": "maskedContender", "if": "hasSecret"}]},
     {"id": "TRL_533", "name": "Ice Cream Peddler", "type": "minion", "highlightIf": {"control": {"frozen": true}}, "battlecry": [{"do": "gainArmor", "amount": 8, "if": {"control": {"frozen": true}}}]},
-    {"id": "TRL_900", "name": "Halazzi, the Lynx", "type": "minion", "battlecry": [{"do": "script", "name": "halazzi", "cards": ["TRL_348t"]}]}
+    {"id": "TRL_900", "name": "Halazzi, the Lynx", "type": "minion", "battlecry": [{"do": "script", "name": "halazzi", "cards": ["TRL_348t"]}]},
+    {"id": "TRL_407", "name": "Waterboy", "type": "minion", "battlecry": [{"do": "script", "name": "waterboy"}]},
+    {"id": "TRL_390", "name": "Daring Fire-Eater", "type": "minion", "battlecry": [{"do": "script", "name": "daringFireEater"}]},
+    {"id": "TRL_126", "name": "Captain Hooktusk", "type": "minion", "battlecry": [{"do": "script", "name": "captainHooktusk"}]},
+    {"id": "TRL_324", "name": "Heavy Metal!", "type": "spell", "effects": [{"do": "script", "name": "heavyMetal"}]},
+    {"id": "TRL_127", "name": "Cannon Barrage", "type": "spell", "effects": [{"do": "script", "name": "cannonBarrage"}]},
+    {"id": "TRL_315", "name": "Pyromaniac", "type": "minion", "triggers": [{"on": "heroPowerKilledMinion", "scope": "anyMinion", "by": "friendly", "effects": [{"do": "draw"}]}]},
+    {"id": "TRL_316", "name": "Jan'alai, the Dragonhawk", "type": "minion", "highlightIf": {"heroPowerDamageAtLeast": 8}, "battlecry": [{"do": "summon", "card": "TRL_316t", "if": {"heroPowerDamageAtLeast": 8}}]},
+    {"id": "TRL_316t", "name": "Ragnaros the Firelord", "type": "minion", "triggers": [{"on": "turnEnd", "effects": [{"do": "damage", "amount": 8, "to": "randomEnemyCharacter"}]}]},
+    {"id": "TRL_310", "name": "Elemental Evocation", "type": "spell", "effects": [{"do": "nextCost", "amount": -2, "where": {"type": "minion", "race": "elemental"}}]},
+    {"id": "TRL_058", "name": "Haunting Visions", "type": "spell", "effects": [{"do": "nextCost", "amount": -3, "where": {"type": "spell"}}, {"do": "discover", "where": {"type": "spell"}}]},
+    {"id": "TRL_500", "name": "Surrender to Madness", "type": "spell", "effects": [{"do": "destroyManaCrystals", "amount": 3}, {"do": "buffDeck", "attack": 2, "health": 2}]},
+    {"id": "TRL_241", "name": "Gonk, the Raptor", "type": "minion", "triggers": [{"on": "afterAttack", "scope": "friendlyHero", "effects": [{"do": "extraAttack", "to": "friendlyHero", "if": {"all": ["attackedMinion", "defenderDied"]}}]}]}
   ]
 }

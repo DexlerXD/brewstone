@@ -81,5 +81,17 @@
   {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 3, "health": 4, "id": "TRL_527", "mechanics": ["BATTLECRY"], "name": "TRL_527", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 3, "health": 4, "id": "TRL_530", "mechanics": ["BATTLECRY"], "name": "TRL_530", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"attack": 3, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 5, "id": "TRL_533", "mechanics": ["BATTLECRY"], "name": "TRL_533", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
-  {"attack": 3, "cardClass": "HUNTER", "collectible": true, "cost": 5, "health": 2, "id": "TRL_900", "mechanics": ["BATTLECRY"], "name": "TRL_900", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 3, "cardClass": "HUNTER", "collectible": true, "cost": 5, "health": 2, "id": "TRL_900", "mechanics": ["BATTLECRY"], "name": "TRL_900", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "NEUTRAL", "collectible": true, "cost": 2, "health": 1, "id": "TRL_407", "mechanics": ["BATTLECRY"], "name": "TRL_407", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "MAGE", "collectible": true, "cost": 1, "health": 1, "id": "TRL_390", "mechanics": ["BATTLECRY"], "name": "TRL_390", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 6, "cardClass": "ROGUE", "collectible": true, "cost": 8, "health": 3, "id": "TRL_126", "mechanics": ["BATTLECRY"], "name": "TRL_126", "race": "PIRATE", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "WARRIOR", "collectible": true, "cost": 6, "id": "TRL_324", "name": "TRL_324", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"cardClass": "ROGUE", "collectible": true, "cost": 6, "id": "TRL_127", "name": "TRL_127", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 3, "cardClass": "MAGE", "collectible": true, "cost": 3, "health": 4, "id": "TRL_315", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_315", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 4, "cardClass": "MAGE", "collectible": true, "cost": 7, "health": 4, "id": "TRL_316", "mechanics": ["BATTLECRY"], "name": "TRL_316", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 8, "cardClass": "NEUTRAL", "cost": 8, "health": 8, "id": "TRL_316t", "mechanics": ["CANT_ATTACK", "TRIGGER_VISUAL"], "name": "TRL_316t", "race": "ELEMENTAL", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "MAGE", "collectible": true, "cost": 0, "id": "TRL_310", "name": "TRL_310", "rarity": "COMMON", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"cardClass": "SHAMAN", "collectible": true, "cost": 3, "id": "TRL_058", "name": "TRL_058", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"cardClass": "PRIEST", "collectible": true, "cost": 3, "id": "TRL_500", "name": "TRL_500", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 4, "cardClass": "DRUID", "collectible": true, "cost": 7, "health": 9, "id": "TRL_241", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_241", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

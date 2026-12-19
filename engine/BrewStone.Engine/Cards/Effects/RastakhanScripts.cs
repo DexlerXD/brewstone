@@ -6,6 +6,9 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("waterboy", ctx => ctx.Controller.NextHeroPowerFree = true),
+        ("daringFireEater", ctx => ctx.Controller.NextHeroPowerDamage += 2),
+        ("captainHooktusk", CaptainHooktusk), ("heavyMetal", HeavyMetal), ("cannonBarrage", CannonBarrage),
         ("discardLowestCost", DiscardLowestCost),
         ("soulwarden", Soulwarden),
         ("predatoryInstincts", PredatoryInstincts),
@@ -120,5 +123,30 @@ internal static partial class BuiltInScripts
         var lynx = ctx.ScriptCard(0);
         while (!ctx.Controller.IsHandFull)
             ctx.Game.AddToHand(ctx.Controller, lynx);
+    }
+
+    private static void CaptainHooktusk(EffectContext ctx)
+    {
+        var pirates = new Filter { Race = Race.Pirate };
+        for (var i = 0; i < 3; i++)
+        {
+            if (ctx.Game.Recruit(ctx.Controller, pirates) is not { } pirate) break;
+            ctx.Game.GiveKeywords(pirate, Keyword.Rush);
+        }
+    }
+
+    private static void HeavyMetal(EffectContext ctx)
+    {
+        var cost = Math.Min(10, ctx.Controller.Hero.Armor);
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
+        if (pool.Count > 0)
+            ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void CannonBarrage(EffectContext ctx)
+    {
+        var pirates = new Filter { Race = Race.Pirate };
+        var hits = 1 + ctx.Controller.Board.Count(m => pirates.Matches(m));
+        new SplitDamageEffect { Amount = hits, Each = 3 }.Execute(ctx);
     }
 }

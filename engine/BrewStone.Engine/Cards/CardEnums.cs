@@ -277,6 +277,7 @@ public enum TriggerEvent
 
     /// <summary>Source-specific listener on a damage event with excess lethal damage.</summary>
     Overkill,
+    HeroPowerKilledMinion,
 }
 
 /// <summary>

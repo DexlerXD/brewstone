@@ -480,6 +480,8 @@ public sealed partial class Game
             each.TemporaryFlags.Clear();
             each.TurnTriggers.Clear();
             each.NextSpellDamage = 0;
+            each.NextHeroPowerDamage = 0;
+            each.NextHeroPowerFree = false;
             each.NextSpellTwice = false;
             each.MaxMana = Math.Max(0, each.MaxMana - each.TemporaryManaCrystals);
             each.TemporaryManaCrystals = 0;

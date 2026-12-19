@@ -472,8 +472,11 @@ public sealed partial class Game
         StartSequence();
         player.Mana -= cost;
         player.HeroPowerUsedThisTurn = true;
+        var damageBonus = player.NextHeroPowerDamage;
+        player.NextHeroPowerDamage = 0;
+        player.NextHeroPowerFree = false;
         Raise(new HeroPowerUsed(player.Index, heroPower.Id, target?.Id));
-        RunEffects(power.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true });
+        RunEffects(power.OnPlay, new EffectContext(this, player, player.Hero, target) { IsHeroPower = true, HeroPowerDamageBonus = damageBonus });
         if (target is not null && HasFlag(player, PlayerFlag.HeroPowerFreezes))
             Freeze(target);
 
@@ -640,7 +643,8 @@ public sealed partial class Game
         heroPower.OnPlay.Count == 0 && heroPower.ChooseOne.Count == 0 && heroPower.Target == TargetType.None;
 
     /// <summary>What the player's Hero Power costs right now (Raza the Chained changes it).</summary>
-    public int GetHeroPowerCost(Player player) => player.HeroPowerCost ?? player.CurrentHeroPowerCost ?? player.HeroPower.Cost;
+    public int GetHeroPowerCost(Player player) =>
+        player.NextHeroPowerFree ? 0 : player.HeroPowerCost ?? player.CurrentHeroPowerCost ?? player.HeroPower.Cost;
 
     /// <summary>Mayor Noggenfogger: a chosen target is replaced by a random valid one.</summary>
     private Character? RandomizeTarget(CardDefinition played, Player player, Character? target)

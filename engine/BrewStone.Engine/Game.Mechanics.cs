@@ -77,6 +77,7 @@ public sealed partial class Game
         if (target is Minion { IsMortallyWounded: false } && toHealth > target.Health
             && ControllerOf(source) == CurrentPlayer)
             overkill = attackingWeapon ?? source;
+        var aliveMinion = target is Minion { IsMortallyWounded: false };
         target.Damage += toHealth;
         Raise(new DamageDealt(source?.Id, target.Id, amount));
 
@@ -89,6 +90,14 @@ public sealed partial class Game
             Freeze(target);
 
         Fire(TriggerEvent.DamageTaken, target, cause: source, amount: amount, overkill: overkill);
+        // Hero attacks and hero powers share a source entity. Check the resolving effect.
+        if (source is Hero caster && EffectSources.TryPeek(out var effect)
+            && effect.IsHeroPower && effect.Source == source)
+        {
+            caster.Controller.HeroPowerDamageThisGame += amount;
+            if (aliveMinion && target.IsMortallyWounded)
+                Fire(TriggerEvent.HeroPowerKilledMinion, target, cause: caster, amount: amount);
+        }
         return amount;
     }
 
