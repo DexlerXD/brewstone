@@ -231,6 +231,7 @@ public static class CardScripts
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["weaponsProject"] = (1, 0),
+            ["halazzi"] = (1, 0),
             ["worgenFlip"] = (1, 0),
             ["totemicCall"] = (4, 0),
             ["koboldHermit"] = (4, 0),

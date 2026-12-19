@@ -30,7 +30,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(55, cards.Count);
+        Assert.Equal(71, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -464,5 +464,136 @@ public class RastakhanBatchTests
         g.EndTurn().AssertOk();
         g.Play(g.Cards.Get("TRL_128"), p.Hero).AssertOk();
         Assert.Equal(30, p.Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Elemental_last_turn_activates_scorch_and_arcanosaur(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var scorch = g.Give(p, g.Cards.Get("TRL_313"));
+        var original = g.PutOnBoard(p, TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_059"), original).AssertOk();
+        var returned = Assert.Single(p.Hand, c => c.Definition.Id == TestCards.Brute.Id);
+        Assert.Equal((2, 2), (returned.BuffAttack, returned.BuffHealth));
+        Assert.Equal(4, g.GetCost(scorch));
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.Equal(1, g.GetCost(scorch));
+        var target = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_311")).AssertOk();
+        Assert.Equal(3, target.Damage);
+        Assert.Equal("TRL_311", Assert.Single(p.Board).Definition.Id);
+        p.SetMana(1);
+        g.PlayCard(scorch.Id, target.Id).AssertOk();
+        Assert.Empty(g.P2().Board);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Spell_history_and_hero_attack_are_independent(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var horror = g.Give(p, g.Cards.Get("TRL_408"));
+        g.Play(g.Cards.Get("TRL_131")).AssertOk();
+        g.Play(g.Cards.Get("TRL_243")).AssertOk();
+        g.Play(g.Cards.Get("TRL_522")).AssertOk();
+        g.Play(g.Cards.Get("TRL_243")).AssertOk();
+        Assert.Equal(10, g.GetCost(horror));
+        Assert.Equal(2, p.Board.Count(m => m.Definition.Id == "TRL_131t" && m.HasKeyword(Keyword.Taunt)));
+        var target = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Play(g.Cards.Get("TRL_240"), target).AssertOk();
+        Assert.Equal(4, target.Damage);
+        g.Play(g.Cards.Get("TRL_522"), g.P2().Hero).AssertOk();
+        Assert.Equal(28, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Fill_hand_stops_before_burning_and_only_draws_one_cost_minions(string id)
+    {
+        var cards = Databases[id];
+        var g = Start(id, TestGame.Motes(12).Append(cards.Get("TRL_128"))
+            .Concat(Enumerable.Repeat(cards.Get("TRL_348"), 9)));
+        var p = g.P1();
+        var n = p.Hand.Count;
+        g.Play(cards.Get("TRL_260")).AssertOk();
+        Assert.True(p.IsHandFull);
+        Assert.All(p.Hand.Skip(n), c => Assert.Equal("TRL_348", c.Definition.Id));
+        Assert.Equal(9 - (10 - n), p.Deck.Count(c => c.Definition.Id == "TRL_348"));
+        Assert.Contains(p.Deck, c => c.Definition.Id == "TRL_128");
+        g = Start(id);
+        p = g.P1();
+        n = p.Hand.Count;
+        g.Play(cards.Get("TRL_900")).AssertOk();
+        Assert.True(p.IsHandFull);
+        Assert.All(p.Hand.Skip(n), c => Assert.Equal("TRL_348t", c.Definition.Id));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Trickster_copies_in_both_directions_without_drawing(string id)
+    {
+        var g = Start(id, Enumerable.Repeat(TestCards.Brute, 20));
+        var sizes = (g.P1().Deck.Count, g.P2().Deck.Count);
+        g.Play(g.Cards.Get("TRL_527")).AssertOk();
+        Assert.Equal(TestCards.Mote.Id, g.P1().Hand.Last().Definition.Id);
+        Assert.Equal(TestCards.Brute.Id, g.P2().Hand.Last().Definition.Id);
+        Assert.Equal(sizes, (g.P1().Deck.Count, g.P2().Deck.Count));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Contender_skips_active_secrets_and_requires_one_in_play(string id)
+    {
+        var first = TestCards.Coin with { Id = "SECRET_A", Keywords = Keyword.Secret };
+        var other = first with { Id = "SECRET_B" };
+        var g = Start(id, TestGame.Motes(12).Append(first).Append(other));
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_530")).AssertOk();
+        Assert.Empty(p.Secrets);
+        g.PutSecret(p, first);
+        g.Play(g.Cards.Get("TRL_530")).AssertOk();
+        Assert.Equal(new[] { first.Id, other.Id }, p.Secrets.Select(c => c.Definition.Id));
+        Assert.Contains(p.Deck, c => c.Definition.Id == first.Id);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Beast_attacks_immediately_and_howler_only_counts_other_friendly_pirates(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var beast = g.PutOnBoard(p, TestCards.Brute with { Race = Race.Beast });
+        var pirate = g.Cards.Get("TRL_071");
+        g.PutOnBoard(g.P2(), pirate);
+        g.Play(g.Cards.Get("TRL_071")).AssertOk();
+        Assert.Equal(1, p.Board.Last().Attack);
+        g.Play(pirate).AssertOk();
+        Assert.Equal((2, 2), (p.Board.Last().Attack, p.Board.Last().Health));
+        g.Play(g.Cards.Get("TRL_119"), beast).AssertOk();
+        Assert.Empty(g.P2().Board);
+        Assert.Equal((5, 6, 1), (beast.Attack, beast.MaxHealth, beast.Damage));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Conditional_battlecries_use_the_correct_zone(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Brute);
+        g.Freeze(enemy);
+        g.Play(g.Cards.Get("TRL_533")).AssertOk();
+        Assert.Equal(0, p.Hero.Armor);
+        g.Freeze(p.Board[0]);
+        g.Play(g.Cards.Get("TRL_533")).AssertOk();
+        Assert.Equal(8, p.Hero.Armor);
+        g.Give(p, g.Cards.Get("TRL_323"));
+        g.DealDamage(null, enemy, 1);
+        g.Play(g.Cards.Get("TRL_326"), enemy).AssertOk();
+        Assert.Empty(g.P2().Board);
+        var before = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_349")).AssertOk();
+        Assert.Equal(before, p.Hand.Count);
+        g.EquipWeapon(p, TestCards.Greataxe);
+        g.Play(g.Cards.Get("TRL_349")).AssertOk();
+        Assert.Equal(before + 1, p.Hand.Count);
+        Assert.Equal(CardType.Spell, p.Hand.Last().Definition.Type);
     }
 }

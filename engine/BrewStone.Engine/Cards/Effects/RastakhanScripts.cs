@@ -1,3 +1,5 @@
+using BrewStone.Engine.Entities;
+
 namespace BrewStone.Engine.Cards.Effects;
 
 internal static partial class BuiltInScripts
@@ -11,6 +13,9 @@ internal static partial class BuiltInScripts
         ("warMasterVoone", WarMasterVoone),
         ("kragwa", Kragwa),
         ("helplessHatchling", HelplessHatchling),
+        ("bogSlosher", BogSlosher), ("beastWithin", BeastWithin),
+        ("bwonsamdi", Bwonsamdi), ("drakkariTrickster", DrakkariTrickster),
+        ("maskedContender", MaskedContender), ("halazzi", Halazzi),
     };
 
     private static readonly Filter RastakhanBeast = new() { Type = CardType.Minion, Race = Race.Beast };
@@ -66,5 +71,54 @@ internal static partial class BuiltInScripts
         var beasts = ctx.Controller.Hand.Where(c => RastakhanBeast.Matches(c.Definition)).ToList();
         if (beasts.Count > 0)
             ctx.Game.ChangeCost(ctx.Game.Rng.Pick(beasts), -1);
+    }
+
+    private static void BogSlosher(EffectContext ctx)
+    {
+        if (ctx.Target is Minion target && ctx.Game.ReturnToHand(target) is { } returned)
+            ctx.Game.BuffInHand(returned, 2, 2);
+    }
+
+    private static void BeastWithin(EffectContext ctx)
+    {
+        if (ctx.Target is not Minion beast) return;
+        var enemies = ctx.Controller.Opponent.Board.Where(m => !m.IsDormant && !m.IsMortallyWounded).ToList();
+        if (enemies.Count > 0)
+            ctx.Game.ForceAttack(beast, ctx.Game.Rng.Pick(enemies));
+    }
+
+    private static void Bwonsamdi(EffectContext ctx)
+    {
+        var filter = new Filter { Type = CardType.Minion, Cost = 1 };
+        while (!ctx.Controller.IsHandFull)
+            if (ctx.Game.DrawMatching(ctx.Controller, filter) is null)
+                break;
+    }
+
+    private static void DrakkariTrickster(EffectContext ctx)
+    {
+        foreach (var player in new[] { ctx.Controller, ctx.Controller.Opponent })
+        {
+            var deck = player.Opponent.Deck;
+            if (deck.Count > 0)
+                ctx.Game.CopyCardToHand(player, ctx.Game.Rng.Pick(deck));
+        }
+    }
+
+    private static void MaskedContender(EffectContext ctx)
+    {
+        var player = ctx.Controller;
+        if (player.Secrets.Count >= Player.MaxSecrets) return;
+        var choices = player.Deck.Where(c => c.Definition.HasKeyword(Keyword.Secret)
+            && !player.Secrets.Any(active => active.Definition.Id == c.Definition.Id)).ToList();
+        if (choices.Count > 0)
+            ctx.Game.PutSecretFromDeck(ctx.Game.Rng.Pick(choices));
+    }
+
+    private static void Halazzi(EffectContext ctx)
+    {
+        var lynx = ctx.ScriptCard(0);
+        while (!ctx.Controller.IsHandFull)
+            ctx.Game.AddToHand(ctx.Controller, lynx);
     }
 }

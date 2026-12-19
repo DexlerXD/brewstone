@@ -53,6 +53,22 @@
     {"id": "TRL_348", "name": "Springpaw", "type": "minion", "battlecry": [{"do": "addToHand", "card": "TRL_348t"}]},
     {"id": "TRL_501", "name": "Auchenai Phantasm", "type": "minion", "battlecry": [{"do": "thisTurnRule", "rule": "healingDamages"}]},
     {"id": "TRL_505", "name": "Helpless Hatchling", "type": "minion", "deathrattle": [{"do": "script", "name": "helplessHatchling"}]},
-    {"id": "TRL_551", "name": "Reckless Diretroll", "type": "minion", "battlecry": [{"do": "script", "name": "discardLowestCost"}]}
+    {"id": "TRL_551", "name": "Reckless Diretroll", "type": "minion", "battlecry": [{"do": "script", "name": "discardLowestCost"}]},
+    {"id": "TRL_059", "name": "Bog Slosher", "type": "minion", "target": "friendlyMinion", "battlecry": [{"do": "script", "name": "bogSlosher", "to": "target"}]},
+    {"id": "TRL_071", "name": "Bloodsail Howler", "type": "minion", "battlecry": [{"do": "buff", "attack": 1, "health": 1, "to": "self", "per": "otherFriendlyMinions", "perWhere": {"race": "pirate"}}]},
+    {"id": "TRL_119", "name": "The Beast Within", "type": "spell", "target": {"type": "friendlyMinion", "where": {"race": "beast"}}, "effects": [{"do": "buff", "attack": 1, "health": 1, "to": "target"}, {"do": "script", "name": "beastWithin", "to": "target"}]},
+    {"id": "TRL_131", "name": "Sand Drudge", "type": "minion", "triggers": [{"on": "spellCast", "effects": [{"do": "summon", "card": "TRL_131t"}]}]},
+    {"id": "TRL_240", "name": "Savage Striker", "type": "minion", "target": "enemyMinion", "battlecry": [{"do": "damage", "amountFrom": "heroAttack", "to": "target"}]},
+    {"id": "TRL_260", "name": "Bwonsamdi, the Dead", "type": "minion", "battlecry": [{"do": "script", "name": "bwonsamdi"}]},
+    {"id": "TRL_311", "name": "Arcanosaur", "type": "minion", "highlightIf": {"playedLastTurn": {"race": "elemental"}}, "battlecry": [{"do": "damage", "amount": 3, "to": "allOtherMinions", "if": {"playedLastTurn": {"race": "elemental"}}}]},
+    {"id": "TRL_313", "name": "Scorch", "type": "spell", "target": "anyMinion", "effects": [{"do": "damage", "amount": 4, "to": "target"}], "costModifiers": [{"setTo": 1, "if": {"playedLastTurn": {"race": "elemental"}}}]},
+    {"id": "TRL_326", "name": "Smolderthorn Lancer", "type": "minion", "highlightIf": {"holding": {"race": "dragon"}}, "target": {"type": "enemyMinion", "if": {"holding": {"race": "dragon"}}, "where": {"damaged": true}}, "battlecry": [{"do": "destroy", "to": "target"}]},
+    {"id": "TRL_349", "name": "Bloodscalp Strategist", "type": "minion", "highlightIf": "hasWeapon", "battlecry": [{"do": "discover", "where": {"type": "spell"}, "if": "hasWeapon"}]},
+    {"id": "TRL_408", "name": "Grave Horror", "type": "minion", "costModifiers": [{"amount": -1, "per": "spellsCastThisGame"}]},
+    {"id": "TRL_522", "name": "Wartbringer", "type": "minion", "highlightIf": {"playedThisTurn": {"type": "spell", "min": 2}}, "target": {"type": "anyCharacter", "if": {"playedThisTurn": {"type": "spell", "min": 2}}}, "battlecry": [{"do": "damage", "amount": 2, "to": "target"}]},
+    {"id": "TRL_527", "name": "Drakkari Trickster", "type": "minion", "battlecry": [{"do": "script", "name": "drakkariTrickster"}]},
+    {"id": "TRL_530", "name": "Masked Contender", "type": "minion", "highlightIf": "hasSecret", "battlecry": [{"do": "script", "name": "maskedContender", "if": "hasSecret"}]},
+    {"id": "TRL_533", "name": "Ice Cream Peddler", "type": "minion", "highlightIf": {"control": {"frozen": true}}, "battlecry": [{"do": "gainArmor", "amount": 8, "if": {"control": {"frozen": true}}}]},
+    {"id": "TRL_900", "name": "Halazzi, the Lynx", "type": "minion", "battlecry": [{"do": "script", "name": "halazzi", "cards": ["TRL_348t"]}]}
   ]
 }
