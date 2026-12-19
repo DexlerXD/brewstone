@@ -353,6 +353,14 @@ public sealed class Minion : Character
             yield return given;
     }
 
+    internal void CopyEnchantmentsFrom(Minion original)
+    {
+        // An exact copy inherits the existing expiry, even if the printed Stealth already ended.
+        if (Definition.TemporaryStealth)
+            Enchantments.RemoveAll(e => e.SourceCardId == Definition.Id && e.Keywords == Keyword.Stealth && e.ExpiresAtStartOf != null);
+        Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+    }
+
     internal Minion(int id, Player controller, CardDefinition definition, long order)
         : base(id, controller)
     {
@@ -360,6 +368,11 @@ public sealed class Minion : Character
         BaseAttack = definition.Attack;
         BaseMaxHealth = definition.Health;
         Keywords = definition.Keywords;
+        if (definition.TemporaryStealth && Keywords.HasFlag(Keyword.Stealth))
+            Enchantments.Add(new Enchantment
+            {
+                SourceCardId = definition.Id, Keywords = Keyword.Stealth, ExpiresAtStartOf = controller.Index
+            });
         Order = order;
         IsSummoningSick = true;
     }

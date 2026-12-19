@@ -89,6 +89,11 @@
     {"id": "TRL_570", "name": "Soup Vendor", "type": "minion", "triggers": [{"on": "healed", "scope": "friendlyHero", "by": "friendly", "effects": [{"do": "script", "name": "soupVendor"}]}]},
     {"id": "TRL_566", "name": "Revenge of the Wild", "type": "spell", "effects": [{"do": "script", "name": "revengeOfTheWild"}]},
     {"id": "TRL_259", "name": "Princess Talanji", "type": "minion", "battlecry": [{"do": "script", "name": "princessTalanji"}]},
-    {"id": "TRL_246", "name": "Void Contract", "type": "spell", "effects": [{"do": "script", "name": "voidContract"}]}
+    {"id": "TRL_246", "name": "Void Contract", "type": "spell", "effects": [{"do": "script", "name": "voidContract"}]},
+    {"id": "TRL_223", "name": "Spirit of the Raptor", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "afterAttack", "scope": "friendlyHero", "effects": [{"do": "draw", "if": {"all": ["attackedMinion", "defenderDied"]}}]}]},
+    {"id": "TRL_901", "name": "Spirit of the Lynx", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionSummoned", "scope": "friendlyMinion", "where": {"race": "beast"}, "effects": [{"do": "buff", "attack": 1, "health": 1, "to": "eventSubject"}]}]},
+    {"id": "TRL_251", "name": "Spirit of the Bat", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionDied", "scope": "friendlyMinion", "effects": [{"do": "buffHand", "attack": 1, "health": 1, "random": 1}]}]},
+    {"id": "TRL_502", "name": "Spirit of the Dead", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "minionDied", "scope": "friendlyMinion", "effects": [{"do": "script", "name": "spiritOfTheDead"}]}]},
+    {"id": "TRL_060", "name": "Spirit of the Frog", "type": "minion", "temporaryStealth": true, "triggers": [{"on": "spellCast", "effects": [{"do": "script", "name": "spiritOfTheFrog"}]}]}
   ]
 }

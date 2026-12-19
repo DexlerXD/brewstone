@@ -606,7 +606,7 @@ public sealed partial class Game
     {
         var copy = Transform(minion, original.Definition);
         copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
-        copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+        copy.CopyEnchantmentsFrom(original);
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
@@ -862,7 +862,7 @@ public sealed partial class Game
             return null;
 
         copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
-        copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+        copy.CopyEnchantmentsFrom(original);
         copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
         copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);

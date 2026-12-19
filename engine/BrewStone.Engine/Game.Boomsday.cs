@@ -75,7 +75,7 @@ public sealed partial class Game
         return SummonFromCard(card, Math.Clamp(position ?? player.Board.Count, 0, player.Board.Count), prepare: copy =>
         {
             copy.MagneticUpgrades.AddRange(original.MagneticUpgrades.Select(u => u.Copy()));
-            copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
+            copy.CopyEnchantmentsFrom(original);
             copy.BaseAttack = original.BaseAttack; copy.BaseMaxHealth = original.BaseMaxHealth;
             copy.ChosenMinionId = original.ChosenMinionId; copy.ChosenCurseId = original.ChosenCurseId;
             copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);

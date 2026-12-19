@@ -178,6 +178,9 @@ public sealed record CardDefinition
     /// <summary>Only its controller can target it with spells and Hero Powers (Shimmering Courser).</summary>
     public bool ElusiveToEnemies { get; init; }
 
+    /// <summary>Printed Stealth expires at the start of the controller's next turn.</summary>
+    public bool TemporaryStealth { get; init; }
+
     /// <summary>Weapons: the hero can attack any number of times per turn (Fool's Bane).</summary>
     public bool UnlimitedAttacks { get; init; }
 

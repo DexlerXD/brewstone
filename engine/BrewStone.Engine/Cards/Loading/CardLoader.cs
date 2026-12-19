@@ -34,7 +34,7 @@ internal sealed class CardLoader
     private static readonly string[] BehaviourFields =
         { "highlightIf", "target", "effects", "battlecry", "deathrattle", "triggers", "auras", "heroPower", "onDiscard", "costModifiers", "costAuras", "handTriggers", "deckTriggers", "chooseOne", "chooseBoth",
           "quest", "startsDormant", "playerAuras", "attacksOnlyAfterHero", "attackEqualsHealth", "elusiveToEnemies",
-          "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
+          "temporaryStealth", "unlimitedAttacks", "cantAttackHeroes", "loseAttackVsMinions", "keepsEnchantments", "remembersKills", "attackFromArmor", "shiftsInHand",
           "mimicsEnemyHand", "identifyInHand", "startOfGame", "requires", "unplayable",
           "attacksOnlyAfterSpell", "interceptsAdjacentDamage", "spellDamageWhileDamaged", "isTreant", "copiesLastMinionPlayed", "discountsDeathrattlesWithDoom", "rotatingHeroPowers", "startingDeckPool" };
 
@@ -429,6 +429,7 @@ internal sealed class CardLoader
             AttackEqualsHealth = f.Bool("attackEqualsHealth"),
             ElusiveToEnemies = f.Bool("elusiveToEnemies"),
             UnlimitedAttacks = f.Bool("unlimitedAttacks"),
+            TemporaryStealth = f.Bool("temporaryStealth"),
             CantAttackHeroes = f.Bool("cantAttackHeroes"),
             LoseAttackVsMinions = f.Bool("loseAttackVsMinions"),
             KeepsEnchantments = f.Bool("keepsEnchantments"),

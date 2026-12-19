@@ -31,7 +31,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(90, cards.Count);
+        Assert.Equal(95, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -821,5 +821,74 @@ public class RastakhanBatchTests
         g.Play(g.Cards.Get("TRL_246")).AssertOk();
         Assert.Equal(expected, (p.Deck.Count, q.Deck.Count));
         Assert.Equal(before, (p.Hand.Count, q.Hand.Count));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Spirits_lose_stealth_on_the_owners_turn_and_lynx_keeps_buffing_beasts(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        foreach (var spirit in new[] { "TRL_901", "TRL_223", "TRL_060", "TRL_502", "TRL_251" })
+            g.Play(g.Cards.Get(spirit)).AssertOk();
+        Assert.All(p.Board, m => Assert.True(m.HasStealth));
+        g.EndTurn().AssertOk();
+        Assert.All(p.Board, m => Assert.True(m.HasStealth));
+        g.EndTurn().AssertOk();
+        Assert.All(p.Board, m => Assert.False(m.HasStealth));
+        var beast = g.PutOnBoard(p, g.Cards.Get("TRL_546"));
+        Assert.Equal((4, 6), (beast.Attack, beast.Health));
+        Assert.Equal(1, g.PutOnBoard(p, TestCards.Mote).Attack);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Bat_and_dead_respond_only_to_friendly_deaths(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_251"));
+        g.PutOnBoard(p, g.Cards.Get("TRL_502"));
+        var n = p.Deck.Count;
+        g.Destroy(g.PutOnBoard(g.P2(), TestCards.Brute));
+        g.Settle();
+        Assert.Equal(n, p.Deck.Count);
+        g.Destroy(g.PutOnBoard(p, TestCards.Brute));
+        g.Settle();
+        Assert.Equal(n + 1, p.Deck.Count);
+        var copy = Assert.Single(p.Deck, c => c.Definition.Id == TestCards.Brute.Id);
+        Assert.Equal(1, g.GetCost(copy));
+        Assert.Equal(1, Assert.Single(p.Hand, c => c.BuffAttack == 1).BuffHealth);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Raptor_draws_after_a_hero_kill_and_frog_draws_the_next_spell_cost(string id)
+    {
+        var g = Start(id, TestGame.Motes(12).Append(Databases[id].Get("TRL_249")));
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_223"));
+        g.PutOnBoard(p, g.Cards.Get("TRL_060"));
+        g.EquipWeapon(p, TestCards.Greataxe);
+        var enemy = g.PutOnBoard(g.P2(), TestCards.Brute);
+        var n = p.Hand.Count;
+        g.Attack(p.Hero.Id, enemy.Id).AssertOk();
+        Assert.Equal(n + 1, p.Hand.Count);
+        g.Play(g.Cards.Get("TRL_310")).AssertOk();
+        Assert.Equal(n + 2, p.Hand.Count);
+        Assert.Equal("TRL_249", p.Hand.Last().Definition.Id);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Spirit_copies_preserve_the_remaining_stealth_duration(string id)
+    {
+        var g = Start(id);
+        var original = g.PutOnBoard(g.P1(), g.Cards.Get("TRL_901"));
+        var copy = g.SummonCopy(original)!;
+        Assert.True(copy.HasStealth);
+        Assert.Single(copy.Enchantments, e => e.Keywords == Keyword.Stealth);
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        Assert.False(copy.HasStealth);
+        var revealed = g.SummonCopy(copy)!;
+        Assert.False(revealed.HasStealth);
+        Assert.DoesNotContain(revealed.Enchantments, e => e.Keywords == Keyword.Stealth);
     }
 }
