@@ -6,6 +6,10 @@ internal static partial class BuiltInScripts
 {
     public static IEnumerable<(string Name, Action<EffectContext> Script)> Rastakhan => new (string, Action<EffectContext>)[]
     {
+        ("stolenSteel", StolenSteel),
+        ("gurubashiHypemon", GurubashiHypemon),
+        ("newChallenger", NewChallenger),
+        ("griftah", Griftah),
         ("massHysteria", MassHysteria),
         ("highPriestessJeklik", ctx =>
         {
@@ -212,6 +216,43 @@ internal static partial class BuiltInScripts
         var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Minion, Cost = cost });
         if (pool.Count > 0)
             ctx.Game.Summon(ctx.Controller, ctx.Game.Rng.Pick(pool));
+    }
+
+    private static void StolenSteel(EffectContext ctx)
+    {
+        var pool = ctx.Game.RandomCardPool(new Filter { Type = CardType.Weapon })
+            .Where(c => !c.IsUsableBy(ctx.Controller.Hero.Definition.Class)).ToList();
+        if (Discover(ctx, pool) is { } weapon)
+            ctx.Game.AddToHand(ctx.Controller, weapon);
+    }
+
+    private static void GurubashiHypemon(EffectContext ctx)
+    {
+        var pool = ClassPool(ctx, new Filter { Type = CardType.Minion, HasBattlecry = true })
+            .Where(c => !IsComboCard(c) && c.ChooseOne.Count == 0).ToList();
+        if (Discover(ctx, pool, classWeighted: true) is not { } pick ||
+            ctx.Game.AddToHand(ctx.Controller, pick) is not { } copy) return;
+        ctx.Game.BuffInHand(copy, 1 - pick.Attack, 1 - pick.Health);
+        ctx.Game.ChangeCost(copy, 1 - pick.Cost);
+    }
+
+    private static void NewChallenger(EffectContext ctx)
+    {
+        if (ctx.Controller.IsBoardFull) return;
+        var pool = ClassPool(ctx, new Filter { Type = CardType.Minion, Cost = 6 });
+        if (Discover(ctx, pool, classWeighted: true) is { } pick)
+            ctx.Game.SummonPrepared(ctx.Controller, pick, null,
+                m => ctx.Game.GiveKeywords(m, Keyword.Taunt | Keyword.DivineShield));
+    }
+
+    private static void Griftah(EffectContext ctx)
+    {
+        var pool = ClassPool(ctx, null);
+        if (Discover(ctx, pool, classWeighted: true) is not { } first ||
+            Discover(ctx, pool, classWeighted: true) is not { } second) return;
+        if (ctx.Game.Rng.Next(2) == 1) (first, second) = (second, first);
+        ctx.Game.AddToHand(ctx.Controller, first);
+        ctx.Game.AddToHand(ctx.Controller.Opponent, second);
     }
 
     private static void MassHysteria(EffectContext ctx)

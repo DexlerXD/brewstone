@@ -32,7 +32,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(106, cards.Count);
+        Assert.Equal(110, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -1087,6 +1087,65 @@ public class RastakhanBatchTests
             Assert.Equal(full ? 1 : 0, p.Secrets.Count);
             Assert.Equal(full ? 7 : 2, p.Board.Count);
             if (!full) Assert.Equal(0, p.Board.Single(m => m != defender).Damage);
+        }
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Stolen_steel_offers_only_other_class_weapons(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var n = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_156")).AssertOk();
+        Assert.Equal(n + 1, p.Hand.Count);
+        var weapon = p.Hand.Last().Definition;
+        Assert.Equal(CardType.Weapon, weapon.Type);
+        Assert.False(weapon.IsUsableBy(p.Hero.Definition.Class));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hypemon_preserves_the_battlecry_on_a_one_cost_one_one(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_077")).AssertOk();
+        var copy = p.Hand.Last();
+        Assert.NotEmpty(copy.Definition.OnPlay);
+        Assert.Equal(CardType.Minion, copy.Definition.Type);
+        Assert.Equal(1, g.GetCost(copy));
+        Assert.Equal(1, copy.Definition.Attack + copy.BuffAttack);
+        Assert.Equal(1, copy.Definition.Health + copy.BuffHealth);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Challenger_summons_a_protected_six_drop_without_adding_it_to_hand(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var n = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_305")).AssertOk();
+        var defender = Assert.Single(p.Board);
+        Assert.Equal(6, defender.Definition.Cost);
+        Assert.True(defender.HasTaunt);
+        Assert.True(defender.HasKeyword(Keyword.DivineShield));
+        Assert.Equal(n, p.Hand.Count);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Griftah_gives_one_card_from_the_casters_pool_to_each_player(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var q = g.P2();
+        var counts = (p.Hand.Count + 1, q.Hand.Count + 1);
+        g.Play(g.Cards.Get("TRL_096")).AssertOk();
+        Assert.Equal(counts, (p.Hand.Count, q.Hand.Count));
+        foreach (var owner in g.Players)
+        {
+            var gift = owner.Hand.Last();
+            Assert.Same(owner, gift.Owner);
+            Assert.True(gift.Definition.IsUsableBy(p.Hero.Definition.Class));
+            Assert.False(gift.StartedInDeck);
         }
     }
 }
