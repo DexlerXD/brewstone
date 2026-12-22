@@ -7,8 +7,8 @@
   "requiredCardSet": "TROLL",
   "requiredCollectibleCards": 135,
   "requiredDeckableCards": 1183,
-  "requiredImplementedCards": 1182,
-  "isInDevelopment": true,
+  "requiredImplementedCards": 1181,
+  "isInDevelopment": false,
   "sets": ["CORE", "EXPERT1", "UNGORO", "ICECROWN", "LOOTAPALOOZA", "GILNEAS", "BOOMSDAY", "TROLL"],
   "banned": [
     // 2017 Hall of Fame

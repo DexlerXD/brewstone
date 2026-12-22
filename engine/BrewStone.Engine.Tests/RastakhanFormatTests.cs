@@ -10,12 +10,14 @@ public class RastakhanFormatTests
     [Theory]
     [InlineData("standard-rastakhan-release", "13.0.0.27845", "27845", "2018-11-29")]
     [InlineData("standard-rastakhan-final", "13.2.0.28855", "28855", "2019-02-05")]
-    public void Import_only_snapshots_extend_boomsday(string id, string patch, string build, string date)
+    public void Playable_snapshots_extend_boomsday(string id, string patch, string build, string date)
     {
         var previous = GameFormat.Get("standard-boomsday-final");
         var format = GameFormat.Get(id);
-        Assert.Contains(format, GameFormat.InDevelopment);
-        Assert.DoesNotContain(format, GameFormat.BuiltIn);
+        Assert.False(format.IsInDevelopment);
+        Assert.False(format.IsDefault);
+        Assert.DoesNotContain(format, GameFormat.InDevelopment);
+        Assert.Contains(format, GameFormat.BuiltIn);
         Assert.Equal(Version.Parse(patch), format.Rules.Patch);
         Assert.Equal((patch, build, date), (format.Patch, format.Build, format.Date));
         Assert.Equal(previous.Sets.Append("TROLL"), format.Sets);
@@ -23,7 +25,7 @@ public class RastakhanFormatTests
         Assert.Equal("TROLL", format.RequiredCardSet);
         Assert.Equal(135, format.RequiredCollectibleCards);
         Assert.Equal(1183, format.RequiredDeckableCards);
-        Assert.Equal(1182, format.RequiredImplementedCards);
+        Assert.Equal(1181, format.RequiredImplementedCards);
 
         // A choice and its separate transform target are both MINION in the 13.x data.
         var data = HearthstoneJsonConverter.Convert("""

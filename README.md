@@ -12,6 +12,10 @@
 и **The Boomsday Project (October 2018)**,
 данные **25770/27358**. [Запуск, готовые колоды и ограничения](docs/boomsday-playing.md).
 
+**Растахановы игрища** доступны для локальной и сетевой игры в двух срезах
+Rastakhan's Rumble (December 2018) и Rastakhan's Rumble (February 2019).
+[Запуск, коды колод и ограничения](docs/rastakhan-playing.md).
+
 ## Структура
 
 ```
