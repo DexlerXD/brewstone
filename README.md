@@ -53,7 +53,7 @@ server/
 
 ## Запуск
 
-Нужен .NET 8 SDK.
+Нужен .NET 10 SDK.
 
 ```bash
 dotnet test engine/BrewStone.Engine.Tests        # тесты (на своих, придуманных картах)
@@ -73,7 +73,7 @@ dotnet run --project engine/BrewStone.Cli -- play --data cards-cache/hsjson-2261
 
 ## Клиент (Godot)
 
-Godot 4.7 .NET (пакет `godot-mono`). Открыть папку `client/` в Godot и нажать «Запуск» (F5).
+Godot 4.8 .NET (пакет `godot-mono`). Открыть папку `client/` в Godot и нажать «Запуск» (F5).
 
 В меню:
 - **Данные карт** — у каждого формата свой билд данных: при выборе формата подхватывается
