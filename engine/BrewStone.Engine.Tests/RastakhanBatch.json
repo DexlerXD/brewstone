@@ -137,5 +137,16 @@
   {"attack": 4, "cardClass": "NEUTRAL", "collectible": true, "cost": 4, "health": 5, "id": "TRL_096", "mechanics": ["BATTLECRY"], "name": "TRL_096", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
   {"cardClass": "HUNTER", "collectible": true, "cost": 3, "id": "TRL_339", "name": "TRL_339", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
   {"cardClass": "SHAMAN", "collectible": true, "cost": 2, "id": "TRL_082", "name": "TRL_082", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "SPELL"},
-  {"attack": 8, "cardClass": "NEUTRAL", "collectible": true, "cost": 8, "health": 5, "id": "TRL_537", "mechanics": ["BATTLECRY"], "name": "TRL_537", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
+  {"attack": 8, "cardClass": "NEUTRAL", "collectible": true, "cost": 8, "health": 5, "id": "TRL_537", "mechanics": ["BATTLECRY"], "name": "TRL_537", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"armor": 5, "cardClass": "HUNTER", "collectible": true, "cost": 10, "health": 30, "id": "TRL_065", "mechanics": ["BATTLECRY"], "name": "TRL_065", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "HERO"},
+  {"cardClass": "HUNTER", "cost": 2, "id": "TRL_065h", "name": "TRL_065h", "set": "TROLL", "text": "Effect", "type": "HERO_POWER"},
+  {"attack": 1, "cardClass": "SHAMAN", "collectible": true, "cost": 3, "health": 3, "id": "TRL_085", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_085", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 1, "cardClass": "PALADIN", "collectible": true, "cost": 2, "health": 3, "id": "TRL_306", "mechanics": ["DEATHRATTLE"], "name": "TRL_306", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 5, "cardClass": "MAGE", "collectible": true, "cost": 8, "health": 5, "id": "TRL_318", "mechanics": ["BATTLECRY"], "name": "TRL_318", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 0, "cardClass": "WARRIOR", "collectible": true, "cost": 1, "health": 3, "id": "TRL_327", "mechanics": ["AURA", "STEALTH"], "name": "TRL_327", "rarity": "RARE", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 2, "cardClass": "ROGUE", "collectible": true, "cost": 5, "health": 2, "id": "TRL_409", "mechanics": ["BATTLECRY", "DEATHRATTLE"], "name": "TRL_409", "race": "BEAST", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 6, "cardClass": "NEUTRAL", "collectible": true, "cost": 5, "health": 5, "id": "TRL_532", "mechanics": ["TRIGGER_VISUAL"], "name": "TRL_532", "rarity": "EPIC", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"attack": 9, "cardClass": "NEUTRAL", "collectible": true, "cost": 10, "health": 6, "id": "TRL_541", "mechanics": ["DEATHRATTLE"], "name": "TRL_541", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"},
+  {"cardClass": "NEUTRAL", "cost": 1, "id": "TRL_541t", "mechanics": ["TOPDECK"], "name": "TRL_541t", "set": "TROLL", "text": "Effect", "type": "SPELL"},
+  {"attack": 5, "cardClass": "NEUTRAL", "collectible": true, "cost": 6, "health": 5, "id": "TRL_564", "mechanics": ["BATTLECRY"], "name": "TRL_564", "rarity": "LEGENDARY", "set": "TROLL", "text": "Effect", "type": "MINION"}
 ]

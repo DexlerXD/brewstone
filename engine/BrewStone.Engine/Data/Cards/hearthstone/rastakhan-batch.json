@@ -121,6 +121,17 @@
     {"id": "TRL_096", "name": "Griftah", "type": "minion", "battlecry": [{"do": "script", "name": "griftah"}]},
     {"id": "TRL_339", "name": "Master's Call", "type": "spell", "effects": [{"do": "script", "name": "mastersCall"}]},
     {"id": "TRL_082", "name": "Big Bad Voodoo", "type": "spell", "target": "friendlyMinion", "effects": [{"do": "giveDeathrattle", "to": "target", "effects": [{"do": "script", "name": "bigBadVoodoo"}]}]},
-    {"id": "TRL_537", "name": "Da Undatakah", "type": "minion", "battlecry": [{"do": "script", "name": "daUndatakah"}]}
+    {"id": "TRL_537", "name": "Da Undatakah", "type": "minion", "battlecry": [{"do": "script", "name": "daUndatakah"}]},
+    {"id": "TRL_065", "name": "Zul'jin", "type": "hero", "heroPower": "TRL_065h", "battlecry": [{"do": "script", "name": "zuljin"}]},
+    {"id": "TRL_065h", "name": "Berserker Throw", "type": "heroPower", "target": "anyCharacter", "effects": [{"do": "damage", "amount": 2, "to": "target"}]},
+    {"id": "TRL_085", "name": "Zentimo", "type": "minion", "playerAuras": ["spellsHitAdjacent"]},
+    {"id": "TRL_306", "name": "Immortal Prelate", "type": "minion", "deathrattle": [{"do": "script", "name": "immortalPrelate"}]},
+    {"id": "TRL_318", "name": "Hex Lord Malacrass", "type": "minion", "battlecry": [{"do": "script", "name": "malacrass"}]},
+    {"id": "TRL_327", "name": "Spirit of the Rhino", "type": "minion", "temporaryStealth": true, "playerAuras": ["newlySummonedRushImmune"]},
+    {"id": "TRL_409", "name": "Gral, the Shark", "type": "minion", "battlecry": [{"do": "script", "name": "gral"}], "deathrattle": [{"do": "script", "name": "returnGralMeal"}]},
+    {"id": "TRL_532", "name": "Mosh'Ogg Announcer", "type": "minion", "triggers": [{"on": "proposedAttacked", "scope": "self", "effects": [{"do": "script", "name": "announcer"}]}]},
+    {"id": "TRL_541", "name": "Hakkar, the Soulflayer", "type": "minion", "deathrattle": [{"do": "shuffleIntoDeck", "player": "both", "card": "TRL_541t"}]},
+    {"id": "TRL_541t", "name": "Corrupted Blood", "type": "spell", "castWhenDrawn": true, "effects": [{"do": "script", "name": "corruptedBloodRelease"}], "versions": [{"patch": "13.2", "effects": [{"do": "script", "name": "corruptedBlood"}]}]},
+    {"id": "TRL_564", "name": "Mojomaster Zihi", "type": "minion", "battlecry": [{"do": "script", "name": "zihi"}]}
   ]
 }

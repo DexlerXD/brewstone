@@ -359,6 +359,8 @@ public enum PlayerFlag
     DoubleHeroPower,
     HeroPowerHitsAdjacent,
     DoubleMinionBattlecriesAndCombos,
+    NewlySummonedRushImmune,
+    SpellsHitAdjacent,
     DoubleHealing,
     DoubleDeathrattles,
     SpellLifesteal,

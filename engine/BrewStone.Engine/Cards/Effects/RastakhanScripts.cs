@@ -13,6 +13,66 @@ internal static partial class BuiltInScripts
         ("mastersCall", MastersCall),
         ("bigBadVoodoo", BigBadVoodoo),
         ("daUndatakah", DaUndatakah),
+        ("zuljin", ctx =>
+        {
+            var spells = ctx.Controller.CardsPlayedThisGame.Where(c => c.Type == CardType.Spell).ToList();
+            ctx.Game.Rng.Shuffle(spells);
+            foreach (var spell in spells)
+            {
+                if (ctx.Game.Phase != GamePhase.Playing) break;
+                ctx.Game.CastSpellRandomly(ctx.Controller, spell);
+                ctx.Game.ForcedDeathPhase();
+            }
+        }),
+        ("malacrass", ctx =>
+        {
+            if (ctx.Source is not Minion self) return;
+            foreach (var card in ctx.Controller.OpeningHand.Where(c => c.Id != self.Definition.Id))
+                ctx.Game.AddToHand(ctx.Controller, card);
+        }),
+        ("zihi", ctx =>
+        {
+            foreach (var player in ctx.Game.Players)
+            {
+                if (player.MaxMana > 5) ctx.Game.DestroyManaCrystals(player, player.MaxMana - 5);
+                else if (player.MaxMana < 5) ctx.Game.GainManaCrystals(player, 5 - player.MaxMana, empty: true);
+                player.TemporaryManaCrystals = 0;
+            }
+        }),
+        ("corruptedBloodRelease", ctx =>
+        {
+            if (ctx.Source is Card blood) blood.ShuffleCopiesAfterDraw += 2;
+            new DamageEffect { Amount = 3, To = Selector.FriendlyHero }.Execute(ctx);
+        }),
+        ("corruptedBlood", ctx =>
+        {
+            if (ctx.Source is Card blood) blood.ShuffleCopiesAfterDraw += 2;
+            ctx.Game.DealDamage(ctx.Source, ctx.Controller.Hero, 3 * ctx.Game.SpellMultiplier(ctx), ctx.DamageKeywords);
+        }),
+        ("gral", ctx =>
+        {
+            if (ctx.Source is not Minion self) return;
+            var pool = ctx.Controller.Deck.Where(c => c.Definition.Type == CardType.Minion).ToList();
+            if (pool.Count == 0) return;
+            var meal = ctx.Game.Rng.Pick(pool);
+            ctx.Game.DestroyCardInHandOrDeck(meal);
+            self.Remembered.Add(meal.Definition);
+            ctx.Game.Buff(self, meal.Definition.Attack + meal.BuffAttack, meal.Definition.Health + meal.BuffHealth);
+        }),
+        ("returnGralMeal", ctx =>
+        {
+            if (ctx.Source is Minion self)
+                foreach (var meal in self.Remembered) ctx.Game.AddToHand(ctx.Controller, meal);
+        }),
+        ("announcer", ctx =>
+        {
+            if (ctx.Game.CurrentAttack is not { } attack || attack.Defender != ctx.Source
+                || attack.Attacker.Controller == ctx.Controller || ctx.Game.Rng.Next(2) != 0) return;
+            var others = ctx.Game.AllCharacters.Where(c => c != attack.Attacker && c != attack.Defender
+                && !c.IsMortallyWounded && c is not Minion { IsDormant: true }).ToList();
+            if (others.Count > 0) ctx.Game.RedirectAttack(ctx.Game.Rng.Pick(others));
+        }),
+        ("immortalPrelate", ImmortalPrelate),
         ("massHysteria", MassHysteria),
         ("highPriestessJeklik", ctx =>
         {
@@ -302,6 +362,24 @@ internal static partial class BuiltInScripts
             deaths.RemoveAt(index);
             ctx.Game.GiveDeathrattle(self, donor.Deathrattle, donor);
         }
+    }
+
+    private static void ImmortalPrelate(EffectContext ctx)
+    {
+        if (ctx.Source is not Minion self) return;
+        var card = ctx.Game.ShuffleCardIntoDeck(ctx.Controller, self.Definition);
+        card.BuffAttack = self.BaseAttack - self.Definition.Attack + self.BuffAttack;
+        card.BuffHealth = self.BaseMaxHealth - self.Definition.Health + self.BuffHealth;
+        var temporary = self.Enchantments.Where(e => e.ThisTurn || e.ExpiresAtStartOf != null)
+            .Aggregate(Keyword.None, (keywords, e) => keywords | e.Keywords);
+        card.ExtraKeywords = self.Keywords & ~(self.Definition.Keywords | temporary);
+        card.RetainedSpellDamage = self.BonusSpellDamage;
+        if (self.ExtraTriggers.Count > 0)
+            card.RetainedTriggers = self.ExtraTriggers.Select(t => (t.Trigger, t.Owner)).ToList();
+        card.Enchantments.AddRange(self.Enchantments.Where(e => !e.ThisTurn && e.ExpiresAtStartOf is null)
+            .Select(e => e.Copy()));
+        foreach (var (effects, _) in self.ExtraDeathrattles)
+            card.ExtraDeathrattles.Add(effects);
     }
 
     private static void MassHysteria(EffectContext ctx)

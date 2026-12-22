@@ -234,6 +234,9 @@ public sealed partial class Game
             }
             case CardType.Spell:
             {
+                var neighbours = target is Minion && HasFlag(player, PlayerFlag.SpellsHitAdjacent)
+                    ? Selectors.Resolve(Selector.AdjacentToTarget, new EffectContext(this, player, card, target)).ToArray()
+                    : Array.Empty<Character>();
                 // Spell Text phase; Counterspell stops only this and the Overload.
                 if (!card.IsCountered)
                 {
@@ -280,6 +283,16 @@ public sealed partial class Game
                         FireAfter(TriggerEvent.AfterPlay, card);
                 });
                 RepeatSpell(card, played, target);
+                if (!card.IsCountered)
+                {
+                    foreach (var neighbour in neighbours)
+                    {
+                        if (!IsInPlay(neighbour) || neighbour.IsMortallyWounded || neighbour is Minion { IsDormant: true }) continue;
+                        CastSpell(player, played with { ChooseOne = Array.Empty<string>() }, null, neighbour,
+                            retainTarget: true, randomChoices: false);
+                        EndOfPhase();
+                    }
+                }
                 break;
             }
             default:

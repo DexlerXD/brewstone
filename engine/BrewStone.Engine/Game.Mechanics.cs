@@ -427,9 +427,25 @@ public sealed partial class Game
         discardAtTurnEnd |= EffectSources.TryPeek(out var context)
             && context.Source is Card { Definition.CastWhenDrawn: true, DiscardAtTurnEndOf: not null };
         var (drawn, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
-        while (drawReplacement)
-            (_, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
+        FinishDraw(player, drawn, drawReplacement, discardAtTurnEnd);
         return drawn;
+    }
+
+    private void FinishDraw(Player player, Card? drawn, bool drawReplacement, bool discardAtTurnEnd)
+    {
+        // Keep new copies out of the entire replacement chain, including consecutive Bloods.
+        List<Card>? pending = null;
+        while (true)
+        {
+            if (drawn is { ShuffleCopiesAfterDraw: > 0 })
+                (pending ??= new()).Add(drawn);
+            if (!drawReplacement) break;
+            (drawn, drawReplacement) = DrawTopCard(player, discardAtTurnEnd);
+        }
+        if (pending is null) return;
+        foreach (var source in pending)
+            for (var i = 0; i < source.ShuffleCopiesAfterDraw; i++)
+                ShuffleIntoDeck(player, source.Definition);
     }
 
     private (Card? Drawn, bool DrawReplacement) DrawTopCard(Player player, bool discardAtTurnEnd = false)
@@ -541,6 +557,10 @@ public sealed partial class Game
         minion.BuffAttack = card.BuffAttack;
         minion.BuffHealth = card.BuffHealth;
         minion.Keywords |= card.ExtraKeywords;
+        minion.BonusSpellDamage = card.RetainedSpellDamage;
+        if (card.RetainedTriggers is { } triggers)
+            foreach (var (trigger, owner) in triggers)
+                minion.ExtraTriggers.Add((trigger, owner, NextOrder()));
         minion.Enchantments.AddRange(card.Enchantments.Select(e => e.Copy()));
         // Deathrattles the card got in hand enter play with it, after it.
         foreach (var deathrattle in card.ExtraDeathrattles)
@@ -569,6 +589,7 @@ public sealed partial class Game
 
         if (card.DestroyMinionAtTurnEnd)
             DoomAtTurnEnd(minion, player);
+        minion.SummonedThisTurn = true;
         player.Board.Insert(position, minion);
         minion.SummonStats = (minion.Attack, minion.Health); // before board auras (V15)
         _summonEvents.Add(minion);
@@ -595,6 +616,7 @@ public sealed partial class Game
         var position = player.Board.IndexOf(minion);
         var card = Register(new Card(NextId(), into, player));
         var replacement = Register(new Minion(card.Id, player, into, NextOrder()));
+        replacement.SummonedThisTurn = minion.SummonedThisTurn;
         replacement.IsSummoningSick = true;
 
         player.Board[position] = replacement;
@@ -916,8 +938,10 @@ public sealed partial class Game
         var card = Rng.Pick(matching);
         player.Deck.Remove(card);
         var (drawn, drawReplacement) = ResolveDraw(player, card, castWhenDrawn: Rules.CastsWhenDrawnDrawsNext);
-        if (drawReplacement)
-            DrawCard(player);
+        // Preserve the discard policy of a nested draw (e.g. a spell drawn by The Soularium).
+        var discardReplacement = EffectSources.TryPeek(out var context)
+            && context.Source is Card { Definition.CastWhenDrawn: true, DiscardAtTurnEndOf: not null };
+        FinishDraw(player, drawn, drawReplacement, discardReplacement);
         return drawn;
     }
 

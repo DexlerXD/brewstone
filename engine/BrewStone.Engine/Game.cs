@@ -235,6 +235,8 @@ public sealed partial class Game
                 Identify(card);
         }
 
+        foreach (var player in Players)
+            player.OpeningHand.AddRange(player.Hand.Select(c => c.Definition));
         AddToHand(second, _coin);
         StartingPowerChangesPending = false;
         foreach (var player in Players)
@@ -465,7 +467,10 @@ public sealed partial class Game
         foreach (var character in AllCharacters.Where(c => c.IsImmune))
             character.IsImmune = false;
         foreach (var minion in AllMinions)
+        {
             minion.CantAttackHeroesThisTurn = false;
+            minion.SummonedThisTurn = false;
+        }
         foreach (var each in Players)
         {
             if (each.Weapon is { } weapon)

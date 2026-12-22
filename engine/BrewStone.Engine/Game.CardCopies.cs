@@ -24,6 +24,8 @@ public sealed partial class Game
         copy.DiscardAtTurnEndOf = original.DiscardAtTurnEndOf;
         copy.Enchantments.AddRange(original.Enchantments.Select(e => e.Copy()));
         copy.ExtraDeathrattles.AddRange(original.ExtraDeathrattles);
+        copy.RetainedSpellDamage = original.RetainedSpellDamage;
+        copy.RetainedTriggers = original.RetainedTriggers?.ToList();
         foreach (var (key, value) in original.Counts)
             copy.Counts[key] = value;
     }

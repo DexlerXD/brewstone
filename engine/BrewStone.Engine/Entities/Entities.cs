@@ -66,6 +66,7 @@ public sealed class Card : Entity
 
     /// <summary>The card occupied the rightmost hand slot when its hand play was committed.</summary>
     internal bool WasRightmostWhenPlayed { get; set; }
+    internal int ShuffleCopiesAfterDraw { get; set; }
     internal int SpellDamageBonus { get; set; }
     internal bool CastsTwice { get; set; }
     internal bool SuppressSpellLifesteal { get; set; }
@@ -82,6 +83,10 @@ public sealed class Card : Entity
 
     /// <summary>Deathrattles the card will give its minion (Val'anyr: "when it dies, reequip this").</summary>
     public List<IReadOnlyList<Cards.Effects.EffectSpec>> ExtraDeathrattles { get; } = new();
+
+    // Enchantments carried from the battlefield back into the deck by Immortal Prelate.
+    internal int RetainedSpellDamage { get; set; }
+    internal List<(TriggerSpec Trigger, Player Owner)>? RetainedTriggers { get; set; }
 
     /// <summary>Shadow Reflection: becomes a copy of each card its owner plays (and keeps doing so).</summary>
     public bool ReflectsPlays { get; internal set; }
@@ -123,7 +128,9 @@ public abstract class Character : Entity
     private bool _immuneThisTurn;
     public bool IsImmune
     {
-        get => _immuneThisTurn || (this is Hero && Controller.HeroImmuneUntilNextTurn);
+        get => _immuneThisTurn || (this is Hero && Controller.HeroImmuneUntilNextTurn)
+            || (this is Minion { SummonedThisTurn: true } m
+                && Controller.AuraFlags[(int)PlayerFlag.NewlySummonedRushImmune] > 0 && m.HasKeyword(Keyword.Rush));
         internal set => _immuneThisTurn = value;
     }
 
@@ -259,6 +266,7 @@ public sealed class Minion : Character
     internal bool AlwaysSeenAsSummoned { get; set; }
 
     /// <summary>True on the turn the minion was summoned.</summary>
+    internal bool SummonedThisTurn { get; set; }
     public bool IsSummoningSick { get; internal set; }
 
     /// <summary>Charge (the spell), Charged Devilsaur: only minions can be attacked this turn.</summary>

@@ -1,5 +1,6 @@
 using BrewStone.Engine.Cards;
 using BrewStone.Engine.Cards.Import;
+using BrewStone.Engine.Cards.Effects;
 using BrewStone.Engine.Decks;
 
 namespace BrewStone.Engine.Tests;
@@ -32,7 +33,7 @@ public class RastakhanBatchTests
     public void Batch_is_implemented_and_earlier_builds_have_no_new_classic_cards(string id)
     {
         var cards = Databases[id].All.Where(c => c.HasImportedData && c.Collectible).ToList();
-        Assert.Equal(113, cards.Count);
+        Assert.Equal(122, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsImplemented, c.Id));
         var old = CardDatabase.ForFormat(GameFormat.Get("standard-boomsday-final"));
         foreach (var card in cards)
@@ -1200,5 +1201,190 @@ public class RastakhanBatchTests
         g.Settle();
         Assert.Equal(6, p.Board.Count);
         Assert.All(p.Board, m => Assert.Equal("TRL_503t", m.Definition.Id));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Hakkar_shuffles_for_both_players_and_blood_waits_for_the_replacement_draw(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Destroy(g.PutOnBoard(p, g.Cards.Get("TRL_541")));
+        g.Settle();
+        foreach (var owner in g.Players)
+            Assert.Single(owner.Deck, c => c.Definition.Id == "TRL_541t");
+        g.PutOnBoard(p, g.Cards.Get("TRL_343ct2"));
+        var blood = p.Deck.Single(c => c.Definition.Id == "TRL_541t");
+        p.Deck.Remove(blood);
+        p.Deck.Insert(0, blood);
+        var second = g.ShuffleCardIntoDeck(p, blood.Definition);
+        p.Deck.Remove(second);
+        p.Deck.Insert(0, second);
+        var n = p.Hand.Count;
+        g.DrawCard(p);
+        g.Settle();
+        Assert.Equal(n + 1, p.Hand.Count);
+        Assert.Equal(id.EndsWith("release") ? 22 : 24, p.Hero.Health);
+        Assert.Equal(4, p.Deck.Count(c => c.Definition.Id == "TRL_541t"));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Gral_eats_the_only_minion_and_returns_it_on_death(string id)
+    {
+        var g = Start(id, TestGame.Motes(4).Append(TestCards.Brute).Append(Databases[id].Get("TRL_307")));
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_409")).AssertOk();
+        var gral = Assert.Single(p.Board);
+        Assert.Equal((6, 7), (gral.Attack, gral.Health));
+        Assert.Equal("TRL_307", Assert.Single(p.Deck).Definition.Id);
+        g.Destroy(gral);
+        g.Settle();
+        Assert.Equal(TestCards.Brute.Id, p.Hand.Last().Definition.Id);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Prelate_returns_with_permanent_buffs_keywords_and_extra_deathrattles(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var prelate = g.PutOnBoard(p, g.Cards.Get("TRL_306"));
+        g.Buff(prelate, 2, 4);
+        g.GiveKeywords(prelate, Keyword.Taunt);
+        g.GiveKeywords(prelate, Keyword.Stealth, expiresAtStartOf: p.Index);
+        g.Buff(prelate, 5, 0, thisTurn: true);
+        prelate.BonusSpellDamage = 1;
+        prelate.ExtraTriggers.Add((new TriggerSpec { Event = TriggerEvent.TurnEnd,
+            Effects = new EffectSpec[] { new DrawEffect() }
+        }, p, g.NextOrder()));
+        g.Play(g.Cards.Get("TRL_082"), prelate).AssertOk();
+        g.Destroy(prelate);
+        g.Settle();
+        var shuffled = Assert.Single(p.Deck, c => c.Definition.Id == "TRL_306");
+        g.DrawSpecific(p, shuffled);
+        p.SetMana(2);
+        g.PlayCard(shuffled.Id).AssertOk();
+        var returned = p.Board.Last();
+        Assert.Equal((3, 7), (returned.Attack, returned.Health));
+        Assert.True(returned.HasTaunt);
+        Assert.Single(returned.ExtraDeathrattles);
+        Assert.False(returned.HasStealth);
+        Assert.Equal(1, returned.SpellDamage);
+        Assert.Same(p, Assert.Single(returned.ExtraTriggers).Owner);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Malacrass_uses_opening_hand_without_itself_or_the_first_turn_draw(string id)
+    {
+        var malacrass = Databases[id].Get("TRL_318");
+        var g = Start(id, new[] { malacrass, TestCards.Mote, TestCards.Brute, TestCards.Greataxe });
+        var p = g.P1();
+        p.SetMana(8);
+        g.PlayCard(p.Hand[0].Id).AssertOk();
+        Assert.Equal(new[] { TestCards.Mote.Id, TestCards.Brute.Id }, p.Hand.Skip(3).Select(c => c.Definition.Id));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Zihi_caps_both_mana_pools_and_does_not_refill_spent_mana(string id)
+    {
+        var g = Start(id);
+        g.P1().SetMana(10);
+        g.P2().SetMana(3);
+        g.Play(g.Cards.Get("TRL_564")).AssertOk();
+        Assert.Equal((5, 4), (g.P1().MaxMana, g.P1().Mana));
+        Assert.Equal((5, 3), (g.P2().MaxMana, g.P2().Mana));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Rhino_protects_only_current_turn_rush_minions_while_active(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        var rush = TestCards.Brute with { Keywords = Keyword.Rush };
+        var old = g.PutOnBoard(p, rush);
+        g.EndTurn().AssertOk();
+        g.EndTurn().AssertOk();
+        var fresh = g.PutOnBoard(p, rush);
+        var spirit = g.PutOnBoard(p, g.Cards.Get("TRL_327"));
+        Assert.False(old.IsImmune);
+        Assert.True(fresh.IsImmune);
+        g.DealDamage(null, fresh, 3);
+        Assert.Equal(0, fresh.Damage);
+        g.Silence(spirit);
+        g.Settle();
+        Assert.False(fresh.IsImmune);
+        g.PutOnBoard(p, g.Cards.Get("TRL_327"));
+        Assert.True(fresh.IsImmune);
+        g.EndTurn().AssertOk();
+        Assert.False(fresh.IsImmune);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Zentimo_recasts_only_on_neighbours_without_recursive_spread(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.PutOnBoard(p, g.Cards.Get("TRL_085"));
+        var victims = Enumerable.Range(0, 4).Select(_ => g.PutOnBoard(g.P2(), TestCards.Brute)).ToList();
+        g.Play(g.Cards.Get("TRL_313"), victims[1]).AssertOk();
+        Assert.Equal(new[] { 4, 4, 4, 0 }, victims.Select(m => m.Damage));
+        Assert.Equal(3, p.SpellsCastThisGame);
+        Assert.Single(p.CardsPlayedThisGame);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Zuljin_replays_played_spells_only_and_replaces_the_power(string id)
+    {
+        var g = Start(id);
+        var p = g.P1();
+        g.Play(g.Cards.Get("TRL_302")).AssertOk();
+        g.CastSpellRandomly(p, g.Cards.Get("TRL_310"));
+        var n = p.SpellsCastThisGame;
+        g.Play(g.Cards.Get("TRL_065")).AssertOk();
+        Assert.Equal(n + 1, p.SpellsCastThisGame);
+        Assert.Equal(5, p.Hero.Armor);
+        Assert.Equal("TRL_065h", p.HeroPower.Id);
+        p.SetMana(2);
+        g.UseHeroPower(g.P2().Hero.Id).AssertOk();
+        Assert.Equal(28, g.P2().Hero.Health);
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Announcer_can_redirect_or_receive_an_attack_across_seeds(string id)
+    {
+        var outcomes = new HashSet<int>();
+        for (ulong seed = 1; seed <= 16; seed++)
+        {
+            var g = TestGame.Start(seed: seed, cards: Databases[id], format: GameFormat.Get(id));
+            var attacker = g.PutOnBoard(g.P1(), TestCards.Mote);
+            var defender = g.PutOnBoard(g.P2(), g.Cards.Get("TRL_532"));
+            g.Attack(attacker.Id, defender.Id).AssertOk();
+            outcomes.Add(defender.Damage);
+            Assert.Equal(1, g.P1().Hero.Damage + g.P2().Hero.Damage + defender.Damage);
+        }
+        Assert.True(outcomes.SetEquals(new[] { 0, 1 }));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Last_blood_drawn_by_filter_causes_fatigue_before_adding_copies(string id)
+    {
+        var g = Start(id, TestGame.Motes(4).Append(Databases[id].Get("TRL_541t")));
+        var p = g.P1();
+        g.DrawMatching(p, new Filter { Type = CardType.Spell });
+        g.Settle();
+        Assert.Equal(26, p.Hero.Health);
+        Assert.Equal(1, p.Fatigue);
+        Assert.Equal(2, p.Deck.Count);
+        Assert.All(p.Deck, c => Assert.Equal("TRL_541t", c.Definition.Id));
+    }
+
+    [Theory, MemberData(nameof(Formats))]
+    public void Malacrass_does_not_duplicate_the_coin_for_the_second_player(string id)
+    {
+        var g = Start(id);
+        g.EndTurn().AssertOk();
+        var p = g.P2();
+        var n = p.Hand.Count;
+        g.Play(g.Cards.Get("TRL_318")).AssertOk();
+        Assert.Equal(n + 4, p.Hand.Count);
+        Assert.Single(p.Hand, c => c.Definition.Id == TestCards.CoinId);
     }
 }
