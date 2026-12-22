@@ -127,14 +127,14 @@ public partial class CardFace : Control
         var text = Texts.CardText(card, owner);
         if (text.Length > 0)
         {
-            var plain = text.Length;
+            var plain = Texts.StripBbcode(text).Length;
             var textSize = plain switch { > 150 => 10.5f, > 110 => 11.5f, > 70 => 12.5f, _ => 14f };
             var rich = new RichTextLabel
             {
                 BbcodeEnabled = true,
                 Text = "[center]" + text + "[/center]",
                 Position = V(12, 170),
-                Size = V(176, 80),
+                Size = V(176, card.Type is CardType.Minion or CardType.Weapon ? 66 : 80),
                 ScrollActive = false,
                 FitContent = false,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -146,6 +146,18 @@ public partial class CardFace : Control
             rich.AddThemeFontOverride("normal_font", Palette.Condensed);
             rich.AddThemeFontOverride("bold_font", Palette.CondensedBold);
             rich.AddThemeColorOverride("default_color", Palette.Text);
+            rich.AddThemeConstantOverride("line_separation", 0);
+            // Measure actual wrapped lines with the active fonts after entering the tree.
+            rich.Ready += () =>
+            {
+                var size = F(textSize);
+                while (size > 6 && rich.GetContentHeight() > rich.Size.Y)
+                {
+                    size--;
+                    rich.AddThemeFontSizeOverride("normal_font_size", size);
+                    rich.AddThemeFontSizeOverride("bold_font_size", size);
+                }
+            };
             AddChild(rich);
         }
 

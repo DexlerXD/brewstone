@@ -67,14 +67,18 @@ public static partial class Texts
     /// </summary>
     public static string CardText(CardInfo card, PlayerView? owner = null)
     {
-        var text = card.Text.Replace('_', '\u00a0');
+        var text = card.Text.Replace("характе-ристики", "характеристики").Replace('_', '\u00a0');
 
         // "@" splits the text into a version with numbers filled in ({0}: the next Jade Golem)
         // and a plain one; elsewhere (Spellstones) it starts the upgrade hint.
         var at = text.IndexOf('@');
         if (at >= 0)
         {
-            text = text.Contains('{')
+            // Progress cards have three parts: rules, remaining amount, ready.
+            // Neither progress suffix belongs to the printed text.
+            if (text.IndexOf('@', at + 1) >= 0 && text.AsSpan(at).Contains("{0}", StringComparison.Ordinal))
+                text = text[..at];
+            else text = text.Contains('{')
                 ? owner is not null ? text[..at] : text[(at + 1)..]
                 : text.Replace("@", " ");
         }
@@ -97,6 +101,8 @@ public static partial class Texts
         "Божественный щит", "Божественным щитом", "Неистовство ветра", "Маскировка", "Маскировкой",
         "Похищение жизни", "Яд", "Секрет", "Серия приемов", "Перегрузка", "Выберите эффект",
         "Исступление", "Задача", "Награда", "Раскопайте", "Адаптируется", "Адаптация",
+        "Натиск", "Натиском", "Магнетизм", "Сверхурон", "Эхо",
+        "Rush", "Magnetic", "Overkill", "Echo",
         "Battlecry", "Deathrattle", "Taunt", "Charge", "Divine Shield", "Windfury", "Stealth",
         "Poisonous", "Lifesteal", "Secret", "Combo", "Overload", "Choose One", "Enrage", "Discover", "Adapt",
     };
